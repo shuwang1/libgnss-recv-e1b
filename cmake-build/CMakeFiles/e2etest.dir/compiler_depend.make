@@ -110,6 +110,7 @@ e2etest: /lib/x86_64-linux-gnu/libc.so.6 \
   libgnss-codes.a \
   libgnss-coding.a \
   libgnssrecv.a \
+  liblog.a \
   libpffft.a
 
 
@@ -140,6 +141,8 @@ libgnss-coding.a:
 CMakeFiles/e2etest.dir/apps/e2etest.c.o:
 
 /usr/include/x86_64-linux-gnu/sys/types.h:
+
+liblog.a:
 
 /usr/include/x86_64-linux-gnu/sys/select.h:
 

@@ -66,6 +66,8 @@ CMAKE_BINARY_DIR = /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-buil
 all: CMakeFiles/gnss-codes.dir/all
 all: CMakeFiles/gnss-coding.dir/all
 all: CMakeFiles/pffft.dir/all
+all: CMakeFiles/log.dir/all
+all: CMakeFiles/unity.dir/all
 all: CMakeFiles/gnssrecv.dir/all
 all: CMakeFiles/e2etest.dir/all
 all: CMakeFiles/gen.dir/all
@@ -80,6 +82,8 @@ all: CMakeFiles/synthtest.dir/all
 codegen: CMakeFiles/gnss-codes.dir/codegen
 codegen: CMakeFiles/gnss-coding.dir/codegen
 codegen: CMakeFiles/pffft.dir/codegen
+codegen: CMakeFiles/log.dir/codegen
+codegen: CMakeFiles/unity.dir/codegen
 codegen: CMakeFiles/gnssrecv.dir/codegen
 codegen: CMakeFiles/e2etest.dir/codegen
 codegen: CMakeFiles/gen.dir/codegen
@@ -98,6 +102,8 @@ preinstall:
 clean: CMakeFiles/gnss-codes.dir/clean
 clean: CMakeFiles/gnss-coding.dir/clean
 clean: CMakeFiles/pffft.dir/clean
+clean: CMakeFiles/log.dir/clean
+clean: CMakeFiles/unity.dir/clean
 clean: CMakeFiles/gnssrecv.dir/clean
 clean: CMakeFiles/e2etest.dir/clean
 clean: CMakeFiles/gen.dir/clean
@@ -179,7 +185,7 @@ CMakeFiles/gnss-coding.dir/clean:
 CMakeFiles/pffft.dir/all:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/pffft.dir/build.make CMakeFiles/pffft.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/pffft.dir/build.make CMakeFiles/pffft.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=47,48 "Built target pffft"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=49,50 "Built target pffft"
 .PHONY : CMakeFiles/pffft.dir/all
 
 # Build rule for subdir invocation for target.
@@ -196,7 +202,7 @@ pffft: CMakeFiles/pffft.dir/rule
 # codegen rule for target.
 CMakeFiles/pffft.dir/codegen:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/pffft.dir/build.make CMakeFiles/pffft.dir/codegen
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=47,48 "Finished codegen for target pffft"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=49,50 "Finished codegen for target pffft"
 .PHONY : CMakeFiles/pffft.dir/codegen
 
 # clean rule for target.
@@ -205,12 +211,77 @@ CMakeFiles/pffft.dir/clean:
 .PHONY : CMakeFiles/pffft.dir/clean
 
 #=============================================================================
+# Target rules for target CMakeFiles/log.dir
+
+# All Build rule for target.
+CMakeFiles/log.dir/all:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/log.dir/build.make CMakeFiles/log.dir/depend
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/log.dir/build.make CMakeFiles/log.dir/build
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=47,48 "Built target log"
+.PHONY : CMakeFiles/log.dir/all
+
+# Build rule for subdir invocation for target.
+CMakeFiles/log.dir/rule: cmake_check_build_system
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 2
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/log.dir/all
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 0
+.PHONY : CMakeFiles/log.dir/rule
+
+# Convenience name for target.
+log: CMakeFiles/log.dir/rule
+.PHONY : log
+
+# codegen rule for target.
+CMakeFiles/log.dir/codegen:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/log.dir/build.make CMakeFiles/log.dir/codegen
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=47,48 "Finished codegen for target log"
+.PHONY : CMakeFiles/log.dir/codegen
+
+# clean rule for target.
+CMakeFiles/log.dir/clean:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/log.dir/build.make CMakeFiles/log.dir/clean
+.PHONY : CMakeFiles/log.dir/clean
+
+#=============================================================================
+# Target rules for target CMakeFiles/unity.dir
+
+# All Build rule for target.
+CMakeFiles/unity.dir/all:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/unity.dir/build.make CMakeFiles/unity.dir/depend
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/unity.dir/build.make CMakeFiles/unity.dir/build
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=57,58 "Built target unity"
+.PHONY : CMakeFiles/unity.dir/all
+
+# Build rule for subdir invocation for target.
+CMakeFiles/unity.dir/rule: cmake_check_build_system
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 2
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/unity.dir/all
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 0
+.PHONY : CMakeFiles/unity.dir/rule
+
+# Convenience name for target.
+unity: CMakeFiles/unity.dir/rule
+.PHONY : unity
+
+# codegen rule for target.
+CMakeFiles/unity.dir/codegen:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/unity.dir/build.make CMakeFiles/unity.dir/codegen
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=57,58 "Finished codegen for target unity"
+.PHONY : CMakeFiles/unity.dir/codegen
+
+# clean rule for target.
+CMakeFiles/unity.dir/clean:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/unity.dir/build.make CMakeFiles/unity.dir/clean
+.PHONY : CMakeFiles/unity.dir/clean
+
+#=============================================================================
 # Target rules for target CMakeFiles/gnssrecv.dir
 
 # All Build rule for target.
 CMakeFiles/gnssrecv.dir/all: CMakeFiles/gnss-codes.dir/all
 CMakeFiles/gnssrecv.dir/all: CMakeFiles/gnss-coding.dir/all
 CMakeFiles/gnssrecv.dir/all: CMakeFiles/pffft.dir/all
+CMakeFiles/gnssrecv.dir/all: CMakeFiles/log.dir/all
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/build
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=35,36,37,38,39,40,41,42,43,44 "Built target gnssrecv"
@@ -218,7 +289,7 @@ CMakeFiles/gnssrecv.dir/all: CMakeFiles/pffft.dir/all
 
 # Build rule for subdir invocation for target.
 CMakeFiles/gnssrecv.dir/rule: cmake_check_build_system
-	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 40
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 42
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/gnssrecv.dir/all
 	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 0
 .PHONY : CMakeFiles/gnssrecv.dir/rule
@@ -245,6 +316,8 @@ CMakeFiles/gnssrecv.dir/clean:
 CMakeFiles/e2etest.dir/all: CMakeFiles/gnss-codes.dir/all
 CMakeFiles/e2etest.dir/all: CMakeFiles/gnss-coding.dir/all
 CMakeFiles/e2etest.dir/all: CMakeFiles/pffft.dir/all
+CMakeFiles/e2etest.dir/all: CMakeFiles/log.dir/all
+CMakeFiles/e2etest.dir/all: CMakeFiles/unity.dir/all
 CMakeFiles/e2etest.dir/all: CMakeFiles/gnssrecv.dir/all
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/e2etest.dir/build.make CMakeFiles/e2etest.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/e2etest.dir/build.make CMakeFiles/e2etest.dir/build
@@ -253,7 +326,7 @@ CMakeFiles/e2etest.dir/all: CMakeFiles/gnssrecv.dir/all
 
 # Build rule for subdir invocation for target.
 CMakeFiles/e2etest.dir/rule: cmake_check_build_system
-	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 42
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 46
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/e2etest.dir/all
 	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 0
 .PHONY : CMakeFiles/e2etest.dir/rule
@@ -280,6 +353,7 @@ CMakeFiles/e2etest.dir/clean:
 CMakeFiles/gen.dir/all: CMakeFiles/gnss-codes.dir/all
 CMakeFiles/gen.dir/all: CMakeFiles/gnss-coding.dir/all
 CMakeFiles/gen.dir/all: CMakeFiles/pffft.dir/all
+CMakeFiles/gen.dir/all: CMakeFiles/log.dir/all
 CMakeFiles/gen.dir/all: CMakeFiles/gnssrecv.dir/all
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/gen.dir/build.make CMakeFiles/gen.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/gen.dir/build.make CMakeFiles/gen.dir/build
@@ -288,7 +362,7 @@ CMakeFiles/gen.dir/all: CMakeFiles/gnssrecv.dir/all
 
 # Build rule for subdir invocation for target.
 CMakeFiles/gen.dir/rule: cmake_check_build_system
-	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 42
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 44
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/gen.dir/all
 	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 0
 .PHONY : CMakeFiles/gen.dir/rule
@@ -315,6 +389,7 @@ CMakeFiles/gen.dir/clean:
 CMakeFiles/gnss-recv.dir/all: CMakeFiles/gnss-codes.dir/all
 CMakeFiles/gnss-recv.dir/all: CMakeFiles/gnss-coding.dir/all
 CMakeFiles/gnss-recv.dir/all: CMakeFiles/pffft.dir/all
+CMakeFiles/gnss-recv.dir/all: CMakeFiles/log.dir/all
 CMakeFiles/gnss-recv.dir/all: CMakeFiles/gnssrecv.dir/all
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnss-recv.dir/build.make CMakeFiles/gnss-recv.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnss-recv.dir/build.make CMakeFiles/gnss-recv.dir/build
@@ -323,7 +398,7 @@ CMakeFiles/gnss-recv.dir/all: CMakeFiles/gnssrecv.dir/all
 
 # Build rule for subdir invocation for target.
 CMakeFiles/gnss-recv.dir/rule: cmake_check_build_system
-	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 42
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 44
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/gnss-recv.dir/all
 	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 0
 .PHONY : CMakeFiles/gnss-recv.dir/rule
@@ -350,6 +425,8 @@ CMakeFiles/gnss-recv.dir/clean:
 CMakeFiles/inavtest.dir/all: CMakeFiles/gnss-codes.dir/all
 CMakeFiles/inavtest.dir/all: CMakeFiles/gnss-coding.dir/all
 CMakeFiles/inavtest.dir/all: CMakeFiles/pffft.dir/all
+CMakeFiles/inavtest.dir/all: CMakeFiles/log.dir/all
+CMakeFiles/inavtest.dir/all: CMakeFiles/unity.dir/all
 CMakeFiles/inavtest.dir/all: CMakeFiles/gnssrecv.dir/all
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/inavtest.dir/build.make CMakeFiles/inavtest.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/inavtest.dir/build.make CMakeFiles/inavtest.dir/build
@@ -358,7 +435,7 @@ CMakeFiles/inavtest.dir/all: CMakeFiles/gnssrecv.dir/all
 
 # Build rule for subdir invocation for target.
 CMakeFiles/inavtest.dir/rule: cmake_check_build_system
-	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 42
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 46
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/inavtest.dir/all
 	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 0
 .PHONY : CMakeFiles/inavtest.dir/rule
@@ -385,15 +462,16 @@ CMakeFiles/inavtest.dir/clean:
 CMakeFiles/readtest.dir/all: CMakeFiles/gnss-codes.dir/all
 CMakeFiles/readtest.dir/all: CMakeFiles/gnss-coding.dir/all
 CMakeFiles/readtest.dir/all: CMakeFiles/pffft.dir/all
+CMakeFiles/readtest.dir/all: CMakeFiles/log.dir/all
 CMakeFiles/readtest.dir/all: CMakeFiles/gnssrecv.dir/all
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/readtest.dir/build.make CMakeFiles/readtest.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/readtest.dir/build.make CMakeFiles/readtest.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=49,50 "Built target readtest"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=51,52 "Built target readtest"
 .PHONY : CMakeFiles/readtest.dir/all
 
 # Build rule for subdir invocation for target.
 CMakeFiles/readtest.dir/rule: cmake_check_build_system
-	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 42
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 44
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/readtest.dir/all
 	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 0
 .PHONY : CMakeFiles/readtest.dir/rule
@@ -405,7 +483,7 @@ readtest: CMakeFiles/readtest.dir/rule
 # codegen rule for target.
 CMakeFiles/readtest.dir/codegen:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/readtest.dir/build.make CMakeFiles/readtest.dir/codegen
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=49,50 "Finished codegen for target readtest"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=51,52 "Finished codegen for target readtest"
 .PHONY : CMakeFiles/readtest.dir/codegen
 
 # clean rule for target.
@@ -420,15 +498,17 @@ CMakeFiles/readtest.dir/clean:
 CMakeFiles/selftest.dir/all: CMakeFiles/gnss-codes.dir/all
 CMakeFiles/selftest.dir/all: CMakeFiles/gnss-coding.dir/all
 CMakeFiles/selftest.dir/all: CMakeFiles/pffft.dir/all
+CMakeFiles/selftest.dir/all: CMakeFiles/log.dir/all
+CMakeFiles/selftest.dir/all: CMakeFiles/unity.dir/all
 CMakeFiles/selftest.dir/all: CMakeFiles/gnssrecv.dir/all
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/selftest.dir/build.make CMakeFiles/selftest.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/selftest.dir/build.make CMakeFiles/selftest.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=51,52 "Built target selftest"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=53,54 "Built target selftest"
 .PHONY : CMakeFiles/selftest.dir/all
 
 # Build rule for subdir invocation for target.
 CMakeFiles/selftest.dir/rule: cmake_check_build_system
-	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 42
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 46
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/selftest.dir/all
 	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 0
 .PHONY : CMakeFiles/selftest.dir/rule
@@ -440,7 +520,7 @@ selftest: CMakeFiles/selftest.dir/rule
 # codegen rule for target.
 CMakeFiles/selftest.dir/codegen:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/selftest.dir/build.make CMakeFiles/selftest.dir/codegen
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=51,52 "Finished codegen for target selftest"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=53,54 "Finished codegen for target selftest"
 .PHONY : CMakeFiles/selftest.dir/codegen
 
 # clean rule for target.
@@ -455,15 +535,17 @@ CMakeFiles/selftest.dir/clean:
 CMakeFiles/synthtest.dir/all: CMakeFiles/gnss-codes.dir/all
 CMakeFiles/synthtest.dir/all: CMakeFiles/gnss-coding.dir/all
 CMakeFiles/synthtest.dir/all: CMakeFiles/pffft.dir/all
+CMakeFiles/synthtest.dir/all: CMakeFiles/log.dir/all
+CMakeFiles/synthtest.dir/all: CMakeFiles/unity.dir/all
 CMakeFiles/synthtest.dir/all: CMakeFiles/gnssrecv.dir/all
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/synthtest.dir/build.make CMakeFiles/synthtest.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/synthtest.dir/build.make CMakeFiles/synthtest.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=53,54 "Built target synthtest"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=55,56 "Built target synthtest"
 .PHONY : CMakeFiles/synthtest.dir/all
 
 # Build rule for subdir invocation for target.
 CMakeFiles/synthtest.dir/rule: cmake_check_build_system
-	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 42
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 46
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/synthtest.dir/all
 	$(CMAKE_COMMAND) -E cmake_progress_start /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles 0
 .PHONY : CMakeFiles/synthtest.dir/rule
@@ -475,7 +557,7 @@ synthtest: CMakeFiles/synthtest.dir/rule
 # codegen rule for target.
 CMakeFiles/synthtest.dir/codegen:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/synthtest.dir/build.make CMakeFiles/synthtest.dir/codegen
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=53,54 "Finished codegen for target synthtest"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=55,56 "Finished codegen for target synthtest"
 .PHONY : CMakeFiles/synthtest.dir/codegen
 
 # clean rule for target.

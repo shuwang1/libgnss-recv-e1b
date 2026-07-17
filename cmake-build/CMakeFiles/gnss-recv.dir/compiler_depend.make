@@ -108,6 +108,7 @@ gnss-recv: /lib/x86_64-linux-gnu/libc.so.6 \
   libgnss-codes.a \
   libgnss-coding.a \
   libgnssrecv.a \
+  liblog.a \
   libpffft.a
 
 
@@ -134,6 +135,8 @@ libgnss-coding.a:
 /usr/lib/gcc/x86_64-linux-gnu/13/include/stdbool.h:
 
 /usr/include/x86_64-linux-gnu/sys/types.h:
+
+liblog.a:
 
 /usr/include/x86_64-linux-gnu/sys/select.h:
 

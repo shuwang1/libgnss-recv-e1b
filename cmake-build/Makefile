@@ -166,6 +166,32 @@ pffft/fast:
 .PHONY : pffft/fast
 
 #=============================================================================
+# Target rules for targets named log
+
+# Build rule for target.
+log: cmake_check_build_system
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 log
+.PHONY : log
+
+# fast build rule for target.
+log/fast:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/log.dir/build.make CMakeFiles/log.dir/build
+.PHONY : log/fast
+
+#=============================================================================
+# Target rules for targets named unity
+
+# Build rule for target.
+unity: cmake_check_build_system
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 unity
+.PHONY : unity
+
+# fast build rule for target.
+unity/fast:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/unity.dir/build.make CMakeFiles/unity.dir/build
+.PHONY : unity/fast
+
+#=============================================================================
 # Target rules for targets named gnssrecv
 
 # Build rule for target.
@@ -1061,6 +1087,30 @@ lib/libgnss-coding/src/ldpc_matrices.c.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnss-coding.dir/build.make CMakeFiles/gnss-coding.dir/lib/libgnss-coding/src/ldpc_matrices.c.s
 .PHONY : lib/libgnss-coding/src/ldpc_matrices.c.s
 
+lib/log/src/log.o: lib/log/src/log.c.o
+.PHONY : lib/log/src/log.o
+
+# target to build an object file
+lib/log/src/log.c.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/log.dir/build.make CMakeFiles/log.dir/lib/log/src/log.c.o
+.PHONY : lib/log/src/log.c.o
+
+lib/log/src/log.i: lib/log/src/log.c.i
+.PHONY : lib/log/src/log.i
+
+# target to preprocess a source file
+lib/log/src/log.c.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/log.dir/build.make CMakeFiles/log.dir/lib/log/src/log.c.i
+.PHONY : lib/log/src/log.c.i
+
+lib/log/src/log.s: lib/log/src/log.c.s
+.PHONY : lib/log/src/log.s
+
+# target to generate assembly for a file
+lib/log/src/log.c.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/log.dir/build.make CMakeFiles/log.dir/lib/log/src/log.c.s
+.PHONY : lib/log/src/log.c.s
+
 lib/pffft/pffft.o: lib/pffft/pffft.c.o
 .PHONY : lib/pffft/pffft.o
 
@@ -1084,6 +1134,30 @@ lib/pffft/pffft.s: lib/pffft/pffft.c.s
 lib/pffft/pffft.c.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/pffft.dir/build.make CMakeFiles/pffft.dir/lib/pffft/pffft.c.s
 .PHONY : lib/pffft/pffft.c.s
+
+lib/unity/src/unity.o: lib/unity/src/unity.c.o
+.PHONY : lib/unity/src/unity.o
+
+# target to build an object file
+lib/unity/src/unity.c.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/unity.dir/build.make CMakeFiles/unity.dir/lib/unity/src/unity.c.o
+.PHONY : lib/unity/src/unity.c.o
+
+lib/unity/src/unity.i: lib/unity/src/unity.c.i
+.PHONY : lib/unity/src/unity.i
+
+# target to preprocess a source file
+lib/unity/src/unity.c.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/unity.dir/build.make CMakeFiles/unity.dir/lib/unity/src/unity.c.i
+.PHONY : lib/unity/src/unity.c.i
+
+lib/unity/src/unity.s: lib/unity/src/unity.c.s
+.PHONY : lib/unity/src/unity.s
+
+# target to generate assembly for a file
+lib/unity/src/unity.c.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/unity.dir/build.make CMakeFiles/unity.dir/lib/unity/src/unity.c.s
+.PHONY : lib/unity/src/unity.c.s
 
 src/bits.o: src/bits.c.o
 .PHONY : src/bits.o
@@ -1317,10 +1391,12 @@ help:
 	@echo "... gnss-recv"
 	@echo "... gnssrecv"
 	@echo "... inavtest"
+	@echo "... log"
 	@echo "... pffft"
 	@echo "... readtest"
 	@echo "... selftest"
 	@echo "... synthtest"
+	@echo "... unity"
 	@echo "... apps/e2etest.o"
 	@echo "... apps/e2etest.i"
 	@echo "... apps/e2etest.s"
@@ -1420,9 +1496,15 @@ help:
 	@echo "... lib/libgnss-coding/src/ldpc_matrices.o"
 	@echo "... lib/libgnss-coding/src/ldpc_matrices.i"
 	@echo "... lib/libgnss-coding/src/ldpc_matrices.s"
+	@echo "... lib/log/src/log.o"
+	@echo "... lib/log/src/log.i"
+	@echo "... lib/log/src/log.s"
 	@echo "... lib/pffft/pffft.o"
 	@echo "... lib/pffft/pffft.i"
 	@echo "... lib/pffft/pffft.s"
+	@echo "... lib/unity/src/unity.o"
+	@echo "... lib/unity/src/unity.i"
+	@echo "... lib/unity/src/unity.s"
 	@echo "... src/bits.o"
 	@echo "... src/bits.i"
 	@echo "... src/bits.s"

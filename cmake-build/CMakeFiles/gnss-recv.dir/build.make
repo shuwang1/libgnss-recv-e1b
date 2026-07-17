@@ -100,6 +100,7 @@ gnss-recv: libgnssrecv.a
 gnss-recv: libgnss-codes.a
 gnss-recv: libgnss-coding.a
 gnss-recv: libpffft.a
+gnss-recv: liblog.a
 gnss-recv: CMakeFiles/gnss-recv.dir/link.txt
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Linking C executable gnss-recv"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/gnss-recv.dir/link.txt --verbose=$(VERBOSE)

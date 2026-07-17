@@ -97,9 +97,11 @@ synthtest: CMakeFiles/synthtest.dir/apps/synthtest.c.o
 synthtest: CMakeFiles/synthtest.dir/build.make
 synthtest: CMakeFiles/synthtest.dir/compiler_depend.ts
 synthtest: libgnssrecv.a
+synthtest: libunity.a
 synthtest: libgnss-codes.a
 synthtest: libgnss-coding.a
 synthtest: libpffft.a
+synthtest: liblog.a
 synthtest: CMakeFiles/synthtest.dir/link.txt
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Linking C executable synthtest"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/synthtest.dir/link.txt --verbose=$(VERBOSE)

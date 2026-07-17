@@ -112,5 +112,6 @@ synthtest
  /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/libgnss-codes.a
  /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/libgnss-coding.a
  /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/libgnssrecv.a
+ /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/liblog.a
  /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/libpffft.a
 

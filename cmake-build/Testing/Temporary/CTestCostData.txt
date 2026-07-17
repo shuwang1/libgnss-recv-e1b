@@ -1,6 +1,0 @@
-e2etest 2 2.38063
-inavtest 2 0.000924774
-readtest 0 0
-selftest 2 0.000609705
-synthtest 2 1.96141
----

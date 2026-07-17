@@ -97,9 +97,11 @@ e2etest: CMakeFiles/e2etest.dir/apps/e2etest.c.o
 e2etest: CMakeFiles/e2etest.dir/build.make
 e2etest: CMakeFiles/e2etest.dir/compiler_depend.ts
 e2etest: libgnssrecv.a
+e2etest: libunity.a
 e2etest: libgnss-codes.a
 e2etest: libgnss-coding.a
 e2etest: libpffft.a
+e2etest: liblog.a
 e2etest: CMakeFiles/e2etest.dir/link.txt
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Linking C executable e2etest"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/e2etest.dir/link.txt --verbose=$(VERBOSE)

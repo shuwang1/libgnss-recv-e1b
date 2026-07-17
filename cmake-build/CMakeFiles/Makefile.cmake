@@ -50,6 +50,8 @@ set(CMAKE_DEPEND_INFO_FILES
   "CMakeFiles/gnss-codes.dir/DependInfo.cmake"
   "CMakeFiles/gnss-coding.dir/DependInfo.cmake"
   "CMakeFiles/pffft.dir/DependInfo.cmake"
+  "CMakeFiles/log.dir/DependInfo.cmake"
+  "CMakeFiles/unity.dir/DependInfo.cmake"
   "CMakeFiles/gnssrecv.dir/DependInfo.cmake"
   "CMakeFiles/e2etest.dir/DependInfo.cmake"
   "CMakeFiles/gen.dir/DependInfo.cmake"

@@ -1,1 +1,1 @@
-/usr/bin/cc  -Wall -Wextra -O2 -g -DNDEBUG -Wl,--dependency-file=CMakeFiles/synthtest.dir/link.d CMakeFiles/synthtest.dir/apps/synthtest.c.o -o synthtest  libgnssrecv.a libgnss-codes.a libgnss-coding.a libpffft.a -lm
+/usr/bin/cc  -Wall -Wextra -O2 -g -DNDEBUG -Wl,--dependency-file=CMakeFiles/synthtest.dir/link.d CMakeFiles/synthtest.dir/apps/synthtest.c.o -o synthtest  libgnssrecv.a libunity.a libgnss-codes.a libgnss-coding.a libpffft.a liblog.a -lm

@@ -6,6 +6,23 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_EXTENSIONS ON) # for gnu11
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wall -Wextra")
 
+# Build options
+option(FLOAT_CARR_PHASE "Use high-precision floating-point carrier phase instead of fixed-point" OFF)
+option(ENABLE_COVERAGE "Enable C++ code coverage reporting" OFF)
+
+if(ENABLE_COVERAGE)
+    message(STATUS "Coverage reporting enabled")
+
+    # Add flags to GCC/Clang compilers
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        add_compile_options(--coverage -O0 -g)
+        add_link_options(--coverage)
+    else()
+        message(WARNING "Coverage is only supported on GCC/Clang")
+    endif()
+endif()
+
+
 # Build type setup (default to RelWithDebInfo equivalent to -O2 -g)
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
@@ -15,6 +32,8 @@ endif()
 set(CODES_DIR lib/libgnss-codes)
 set(CODING_DIR lib/libgnss-coding)
 set(PFFFT_DIR lib/pffft)
+set(LOG_DIR lib/log)
+set(UNITY_DIR lib/unity)
 
 # --- Vendored Dependencies ---
 file(GLOB_RECURSE CODES_SRCS "${CODES_DIR}/src/*.c")
@@ -31,11 +50,21 @@ add_library(pffft STATIC "${PFFFT_DIR}/pffft.c")
 target_include_directories(pffft PUBLIC ${PFFFT_DIR})
 set_target_properties(pffft PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+file(GLOB LOG_SRCS "${LOG_DIR}/src/*.c")
+add_library(log STATIC ${LOG_SRCS})
+target_include_directories(log PUBLIC ${LOG_DIR}/inc)
+set_target_properties(log PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+file(GLOB UNITY_SRCS "${UNITY_DIR}/src/*.c")
+add_library(unity STATIC ${UNITY_SRCS})
+target_include_directories(unity PUBLIC ${UNITY_DIR}/inc)
+set_target_properties(unity PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # --- Receiver Library ---
-file(GLOB RECV_SRCS "src/*.c")
-add_library(gnssrecv STATIC ${RECV_SRCS})
-target_include_directories(gnssrecv PUBLIC inc src)
-target_link_libraries(gnssrecv PUBLIC gnss-codes gnss-coding pffft m)
+file(GLOB RECV_SRCS "source/*.c")
+add_library(libgnss-recv-e1b-core STATIC ${RECV_SRCS})
+target_include_directories(libgnss-recv-e1b-core PUBLIC include)
+target_link_libraries(libgnss-recv-e1b-core PUBLIC gnss-codes gnss-coding pffft log m)
 
 # --- Applications ---
 file(GLOB APP_SRCS "apps/*.c")
@@ -46,10 +75,11 @@ enable_testing()
 foreach(app_src ${APP_SRCS})
     get_filename_component(app_name ${app_src} NAME_WE)
     add_executable(${app_name} ${app_src})
-    target_link_libraries(${app_name} PRIVATE gnssrecv)
-    
+    target_link_libraries(${app_name} PRIVATE libgnss-recv-e1b-core)
+
     # Register only hermetic tests for CTest
     if(${app_name} MATCHES "^(selftest|inavtest|synthtest|e2etest)$")
         add_test(NAME ${app_name} COMMAND ${app_name})
+        target_link_libraries(${app_name} PRIVATE unity)
     endif()
 endforeach()

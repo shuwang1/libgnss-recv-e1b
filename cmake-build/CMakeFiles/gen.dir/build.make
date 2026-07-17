@@ -100,6 +100,7 @@ gen: libgnssrecv.a
 gen: libgnss-codes.a
 gen: libgnss-coding.a
 gen: libpffft.a
+gen: liblog.a
 gen: CMakeFiles/gen.dir/link.txt
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Linking C executable gen"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/gen.dir/link.txt --verbose=$(VERBOSE)

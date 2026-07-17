@@ -75,10 +75,13 @@ inavtest: /lib/x86_64-linux-gnu/libc.so.6 \
   libgnss-codes.a \
   libgnss-coding.a \
   libgnssrecv.a \
+  liblog.a \
   libpffft.a
 
 
 libpffft.a:
+
+liblog.a:
 
 libgnssrecv.a:
 

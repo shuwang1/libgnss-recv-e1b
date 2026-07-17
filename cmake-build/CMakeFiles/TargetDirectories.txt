@@ -1,6 +1,8 @@
 /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles/gnss-codes.dir
 /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles/gnss-coding.dir
 /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles/pffft.dir
+/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles/log.dir
+/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles/unity.dir
 /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles/gnssrecv.dir
 /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles/e2etest.dir
 /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles/gen.dir

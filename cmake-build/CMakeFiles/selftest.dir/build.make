@@ -97,9 +97,11 @@ selftest: CMakeFiles/selftest.dir/apps/selftest.c.o
 selftest: CMakeFiles/selftest.dir/build.make
 selftest: CMakeFiles/selftest.dir/compiler_depend.ts
 selftest: libgnssrecv.a
+selftest: libunity.a
 selftest: libgnss-codes.a
 selftest: libgnss-coding.a
 selftest: libpffft.a
+selftest: liblog.a
 selftest: CMakeFiles/selftest.dir/link.txt
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Linking C executable selftest"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/selftest.dir/link.txt --verbose=$(VERBOSE)

@@ -97,9 +97,11 @@ inavtest: CMakeFiles/inavtest.dir/apps/inavtest.c.o
 inavtest: CMakeFiles/inavtest.dir/build.make
 inavtest: CMakeFiles/inavtest.dir/compiler_depend.ts
 inavtest: libgnssrecv.a
+inavtest: libunity.a
 inavtest: libgnss-codes.a
 inavtest: libgnss-coding.a
 inavtest: libpffft.a
+inavtest: liblog.a
 inavtest: CMakeFiles/inavtest.dir/link.txt
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Linking C executable inavtest"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/inavtest.dir/link.txt --verbose=$(VERBOSE)
