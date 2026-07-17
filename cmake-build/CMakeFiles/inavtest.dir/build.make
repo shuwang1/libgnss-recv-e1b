@@ -96,7 +96,7 @@ inavtest_EXTERNAL_OBJECTS =
 inavtest: CMakeFiles/inavtest.dir/apps/inavtest.c.o
 inavtest: CMakeFiles/inavtest.dir/build.make
 inavtest: CMakeFiles/inavtest.dir/compiler_depend.ts
-inavtest: libgnssrecv.a
+inavtest: liblibgnss-recv-e1b-core.a
 inavtest: libunity.a
 inavtest: libgnss-codes.a
 inavtest: libgnss-coding.a

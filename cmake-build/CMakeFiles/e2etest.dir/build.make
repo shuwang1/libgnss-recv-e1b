@@ -96,7 +96,7 @@ e2etest_EXTERNAL_OBJECTS =
 e2etest: CMakeFiles/e2etest.dir/apps/e2etest.c.o
 e2etest: CMakeFiles/e2etest.dir/build.make
 e2etest: CMakeFiles/e2etest.dir/compiler_depend.ts
-e2etest: libgnssrecv.a
+e2etest: liblibgnss-recv-e1b-core.a
 e2etest: libunity.a
 e2etest: libgnss-codes.a
 e2etest: libgnss-coding.a

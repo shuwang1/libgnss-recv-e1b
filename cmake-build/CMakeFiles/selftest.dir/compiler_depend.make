@@ -99,7 +99,8 @@ selftest: /lib/x86_64-linux-gnu/libc.so.6 \
   libgnss-coding.a \
   libgnssrecv.a \
   liblog.a \
-  libpffft.a
+  libpffft.a \
+  libunity.a
 
 
 libpffft.a:
@@ -163,6 +164,8 @@ liblog.a:
 /usr/include/x86_64-linux-gnu/bits/types/time_t.h:
 
 /usr/include/x86_64-linux-gnu/bits/pthreadtypes-arch.h:
+
+libunity.a:
 
 /usr/include/x86_64-linux-gnu/bits/uintn-identity.h:
 

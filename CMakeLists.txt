@@ -67,7 +67,7 @@ target_include_directories(libgnss-recv-e1b-core PUBLIC include)
 target_link_libraries(libgnss-recv-e1b-core PUBLIC gnss-codes gnss-coding pffft log m)
 
 # --- Applications ---
-file(GLOB APP_SRCS "apps/*.c")
+file(GLOB APP_SRCS "examples/*.c")
 
 # Enable testing
 enable_testing()
@@ -82,4 +82,13 @@ foreach(app_src ${APP_SRCS})
         add_test(NAME ${app_name} COMMAND ${app_name})
         target_link_libraries(${app_name} PRIVATE unity)
     endif()
+endforeach()
+
+# --- Unit Tests ---
+file(GLOB UNIT_TEST_SRCS "tests/unit/*.c")
+foreach(test_src ${UNIT_TEST_SRCS})
+    get_filename_component(test_name ${test_src} NAME_WE)
+    add_executable(${test_name} ${test_src})
+    target_link_libraries(${test_name} PRIVATE libgnss-recv-e1b-core unity)
+    add_test(NAME ${test_name} COMMAND ${test_name})
 endforeach()

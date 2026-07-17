@@ -76,7 +76,8 @@ inavtest: /lib/x86_64-linux-gnu/libc.so.6 \
   libgnss-coding.a \
   libgnssrecv.a \
   liblog.a \
-  libpffft.a
+  libpffft.a \
+  libunity.a
 
 
 libpffft.a:
@@ -136,6 +137,8 @@ CMakeFiles/inavtest.dir/apps/inavtest.c.o:
 /usr/include/x86_64-linux-gnu/sys/cdefs.h:
 
 /usr/include/x86_64-linux-gnu/bits/long-double.h:
+
+libunity.a:
 
 /usr/include/x86_64-linux-gnu/bits/fp-logb.h:
 

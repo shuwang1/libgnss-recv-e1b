@@ -96,7 +96,7 @@ selftest_EXTERNAL_OBJECTS =
 selftest: CMakeFiles/selftest.dir/apps/selftest.c.o
 selftest: CMakeFiles/selftest.dir/build.make
 selftest: CMakeFiles/selftest.dir/compiler_depend.ts
-selftest: libgnssrecv.a
+selftest: liblibgnss-recv-e1b-core.a
 selftest: libunity.a
 selftest: libgnss-codes.a
 selftest: libgnss-coding.a

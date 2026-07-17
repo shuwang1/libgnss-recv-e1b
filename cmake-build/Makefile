@@ -192,17 +192,17 @@ unity/fast:
 .PHONY : unity/fast
 
 #=============================================================================
-# Target rules for targets named gnssrecv
+# Target rules for targets named libgnss-recv-e1b-core
 
 # Build rule for target.
-gnssrecv: cmake_check_build_system
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 gnssrecv
-.PHONY : gnssrecv
+libgnss-recv-e1b-core: cmake_check_build_system
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 libgnss-recv-e1b-core
+.PHONY : libgnss-recv-e1b-core
 
 # fast build rule for target.
-gnssrecv/fast:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/build
-.PHONY : gnssrecv/fast
+libgnss-recv-e1b-core/fast:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/build
+.PHONY : libgnss-recv-e1b-core/fast
 
 #=============================================================================
 # Target rules for targets named e2etest
@@ -231,19 +231,6 @@ gen/fast:
 .PHONY : gen/fast
 
 #=============================================================================
-# Target rules for targets named gnss-recv
-
-# Build rule for target.
-gnss-recv: cmake_check_build_system
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 gnss-recv
-.PHONY : gnss-recv
-
-# fast build rule for target.
-gnss-recv/fast:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnss-recv.dir/build.make CMakeFiles/gnss-recv.dir/build
-.PHONY : gnss-recv/fast
-
-#=============================================================================
 # Target rules for targets named inavtest
 
 # Build rule for target.
@@ -255,6 +242,19 @@ inavtest: cmake_check_build_system
 inavtest/fast:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/inavtest.dir/build.make CMakeFiles/inavtest.dir/build
 .PHONY : inavtest/fast
+
+#=============================================================================
+# Target rules for targets named main-cli
+
+# Build rule for target.
+main-cli: cmake_check_build_system
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 main-cli
+.PHONY : main-cli
+
+# fast build rule for target.
+main-cli/fast:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/main-cli.dir/build.make CMakeFiles/main-cli.dir/build
+.PHONY : main-cli/fast
 
 #=============================================================================
 # Target rules for targets named readtest
@@ -294,6 +294,32 @@ synthtest: cmake_check_build_system
 synthtest/fast:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/synthtest.dir/build.make CMakeFiles/synthtest.dir/build
 .PHONY : synthtest/fast
+
+#=============================================================================
+# Target rules for targets named test_bits
+
+# Build rule for target.
+test_bits: cmake_check_build_system
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 test_bits
+.PHONY : test_bits
+
+# fast build rule for target.
+test_bits/fast:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/test_bits.dir/build.make CMakeFiles/test_bits.dir/build
+.PHONY : test_bits/fast
+
+#=============================================================================
+# Target rules for targets named test_signal
+
+# Build rule for target.
+test_signal: cmake_check_build_system
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 test_signal
+.PHONY : test_signal
+
+# fast build rule for target.
+test_signal/fast:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/test_signal.dir/build.make CMakeFiles/test_signal.dir/build
+.PHONY : test_signal/fast
 
 apps/e2etest.o: apps/e2etest.c.o
 .PHONY : apps/e2etest.o
@@ -343,30 +369,6 @@ apps/gen.c.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/gen.dir/build.make CMakeFiles/gen.dir/apps/gen.c.s
 .PHONY : apps/gen.c.s
 
-apps/gnss-recv.o: apps/gnss-recv.c.o
-.PHONY : apps/gnss-recv.o
-
-# target to build an object file
-apps/gnss-recv.c.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnss-recv.dir/build.make CMakeFiles/gnss-recv.dir/apps/gnss-recv.c.o
-.PHONY : apps/gnss-recv.c.o
-
-apps/gnss-recv.i: apps/gnss-recv.c.i
-.PHONY : apps/gnss-recv.i
-
-# target to preprocess a source file
-apps/gnss-recv.c.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnss-recv.dir/build.make CMakeFiles/gnss-recv.dir/apps/gnss-recv.c.i
-.PHONY : apps/gnss-recv.c.i
-
-apps/gnss-recv.s: apps/gnss-recv.c.s
-.PHONY : apps/gnss-recv.s
-
-# target to generate assembly for a file
-apps/gnss-recv.c.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnss-recv.dir/build.make CMakeFiles/gnss-recv.dir/apps/gnss-recv.c.s
-.PHONY : apps/gnss-recv.c.s
-
 apps/inavtest.o: apps/inavtest.c.o
 .PHONY : apps/inavtest.o
 
@@ -390,6 +392,30 @@ apps/inavtest.s: apps/inavtest.c.s
 apps/inavtest.c.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/inavtest.dir/build.make CMakeFiles/inavtest.dir/apps/inavtest.c.s
 .PHONY : apps/inavtest.c.s
+
+apps/main-cli.o: apps/main-cli.c.o
+.PHONY : apps/main-cli.o
+
+# target to build an object file
+apps/main-cli.c.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/main-cli.dir/build.make CMakeFiles/main-cli.dir/apps/main-cli.c.o
+.PHONY : apps/main-cli.c.o
+
+apps/main-cli.i: apps/main-cli.c.i
+.PHONY : apps/main-cli.i
+
+# target to preprocess a source file
+apps/main-cli.c.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/main-cli.dir/build.make CMakeFiles/main-cli.dir/apps/main-cli.c.i
+.PHONY : apps/main-cli.c.i
+
+apps/main-cli.s: apps/main-cli.c.s
+.PHONY : apps/main-cli.s
+
+# target to generate assembly for a file
+apps/main-cli.c.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/main-cli.dir/build.make CMakeFiles/main-cli.dir/apps/main-cli.c.s
+.PHONY : apps/main-cli.c.s
 
 apps/readtest.o: apps/readtest.c.o
 .PHONY : apps/readtest.o
@@ -1159,221 +1185,269 @@ lib/unity/src/unity.c.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/unity.dir/build.make CMakeFiles/unity.dir/lib/unity/src/unity.c.s
 .PHONY : lib/unity/src/unity.c.s
 
-src/bits.o: src/bits.c.o
-.PHONY : src/bits.o
+source/bits.o: source/bits.c.o
+.PHONY : source/bits.o
 
 # target to build an object file
-src/bits.c.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/bits.c.o
-.PHONY : src/bits.c.o
+source/bits.c.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/bits.c.o
+.PHONY : source/bits.c.o
 
-src/bits.i: src/bits.c.i
-.PHONY : src/bits.i
+source/bits.i: source/bits.c.i
+.PHONY : source/bits.i
 
 # target to preprocess a source file
-src/bits.c.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/bits.c.i
-.PHONY : src/bits.c.i
+source/bits.c.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/bits.c.i
+.PHONY : source/bits.c.i
 
-src/bits.s: src/bits.c.s
-.PHONY : src/bits.s
+source/bits.s: source/bits.c.s
+.PHONY : source/bits.s
 
 # target to generate assembly for a file
-src/bits.c.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/bits.c.s
-.PHONY : src/bits.c.s
+source/bits.c.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/bits.c.s
+.PHONY : source/bits.c.s
 
-src/channel.o: src/channel.c.o
-.PHONY : src/channel.o
+source/channel.o: source/channel.c.o
+.PHONY : source/channel.o
 
 # target to build an object file
-src/channel.c.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/channel.c.o
-.PHONY : src/channel.c.o
+source/channel.c.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/channel.c.o
+.PHONY : source/channel.c.o
 
-src/channel.i: src/channel.c.i
-.PHONY : src/channel.i
+source/channel.i: source/channel.c.i
+.PHONY : source/channel.i
 
 # target to preprocess a source file
-src/channel.c.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/channel.c.i
-.PHONY : src/channel.c.i
+source/channel.c.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/channel.c.i
+.PHONY : source/channel.c.i
 
-src/channel.s: src/channel.c.s
-.PHONY : src/channel.s
+source/channel.s: source/channel.c.s
+.PHONY : source/channel.s
 
 # target to generate assembly for a file
-src/channel.c.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/channel.c.s
-.PHONY : src/channel.c.s
+source/channel.c.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/channel.c.s
+.PHONY : source/channel.c.s
 
-src/dsp.o: src/dsp.c.o
-.PHONY : src/dsp.o
+source/dsp.o: source/dsp.c.o
+.PHONY : source/dsp.o
 
 # target to build an object file
-src/dsp.c.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/dsp.c.o
-.PHONY : src/dsp.c.o
+source/dsp.c.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/dsp.c.o
+.PHONY : source/dsp.c.o
 
-src/dsp.i: src/dsp.c.i
-.PHONY : src/dsp.i
+source/dsp.i: source/dsp.c.i
+.PHONY : source/dsp.i
 
 # target to preprocess a source file
-src/dsp.c.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/dsp.c.i
-.PHONY : src/dsp.c.i
+source/dsp.c.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/dsp.c.i
+.PHONY : source/dsp.c.i
 
-src/dsp.s: src/dsp.c.s
-.PHONY : src/dsp.s
+source/dsp.s: source/dsp.c.s
+.PHONY : source/dsp.s
 
 # target to generate assembly for a file
-src/dsp.c.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/dsp.c.s
-.PHONY : src/dsp.c.s
+source/dsp.c.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/dsp.c.s
+.PHONY : source/dsp.c.s
 
-src/ephemeris.o: src/ephemeris.c.o
-.PHONY : src/ephemeris.o
+source/ephemeris.o: source/ephemeris.c.o
+.PHONY : source/ephemeris.o
 
 # target to build an object file
-src/ephemeris.c.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/ephemeris.c.o
-.PHONY : src/ephemeris.c.o
+source/ephemeris.c.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/ephemeris.c.o
+.PHONY : source/ephemeris.c.o
 
-src/ephemeris.i: src/ephemeris.c.i
-.PHONY : src/ephemeris.i
+source/ephemeris.i: source/ephemeris.c.i
+.PHONY : source/ephemeris.i
 
 # target to preprocess a source file
-src/ephemeris.c.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/ephemeris.c.i
-.PHONY : src/ephemeris.c.i
+source/ephemeris.c.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/ephemeris.c.i
+.PHONY : source/ephemeris.c.i
 
-src/ephemeris.s: src/ephemeris.c.s
-.PHONY : src/ephemeris.s
+source/ephemeris.s: source/ephemeris.c.s
+.PHONY : source/ephemeris.s
 
 # target to generate assembly for a file
-src/ephemeris.c.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/ephemeris.c.s
-.PHONY : src/ephemeris.c.s
+source/ephemeris.c.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/ephemeris.c.s
+.PHONY : source/ephemeris.c.s
 
-src/fft.o: src/fft.c.o
-.PHONY : src/fft.o
+source/fft.o: source/fft.c.o
+.PHONY : source/fft.o
 
 # target to build an object file
-src/fft.c.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/fft.c.o
-.PHONY : src/fft.c.o
+source/fft.c.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/fft.c.o
+.PHONY : source/fft.c.o
 
-src/fft.i: src/fft.c.i
-.PHONY : src/fft.i
+source/fft.i: source/fft.c.i
+.PHONY : source/fft.i
 
 # target to preprocess a source file
-src/fft.c.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/fft.c.i
-.PHONY : src/fft.c.i
+source/fft.c.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/fft.c.i
+.PHONY : source/fft.c.i
 
-src/fft.s: src/fft.c.s
-.PHONY : src/fft.s
+source/fft.s: source/fft.c.s
+.PHONY : source/fft.s
 
 # target to generate assembly for a file
-src/fft.c.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/fft.c.s
-.PHONY : src/fft.c.s
+source/fft.c.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/fft.c.s
+.PHONY : source/fft.c.s
 
-src/inav.o: src/inav.c.o
-.PHONY : src/inav.o
+source/inav.o: source/inav.c.o
+.PHONY : source/inav.o
 
 # target to build an object file
-src/inav.c.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/inav.c.o
-.PHONY : src/inav.c.o
+source/inav.c.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/inav.c.o
+.PHONY : source/inav.c.o
 
-src/inav.i: src/inav.c.i
-.PHONY : src/inav.i
+source/inav.i: source/inav.c.i
+.PHONY : source/inav.i
 
 # target to preprocess a source file
-src/inav.c.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/inav.c.i
-.PHONY : src/inav.c.i
+source/inav.c.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/inav.c.i
+.PHONY : source/inav.c.i
 
-src/inav.s: src/inav.c.s
-.PHONY : src/inav.s
+source/inav.s: source/inav.c.s
+.PHONY : source/inav.s
 
 # target to generate assembly for a file
-src/inav.c.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/inav.c.s
-.PHONY : src/inav.c.s
+source/inav.c.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/inav.c.s
+.PHONY : source/inav.c.s
 
-src/receiver.o: src/receiver.c.o
-.PHONY : src/receiver.o
+source/receiver.o: source/receiver.c.o
+.PHONY : source/receiver.o
 
 # target to build an object file
-src/receiver.c.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/receiver.c.o
-.PHONY : src/receiver.c.o
+source/receiver.c.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/receiver.c.o
+.PHONY : source/receiver.c.o
 
-src/receiver.i: src/receiver.c.i
-.PHONY : src/receiver.i
+source/receiver.i: source/receiver.c.i
+.PHONY : source/receiver.i
 
 # target to preprocess a source file
-src/receiver.c.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/receiver.c.i
-.PHONY : src/receiver.c.i
+source/receiver.c.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/receiver.c.i
+.PHONY : source/receiver.c.i
 
-src/receiver.s: src/receiver.c.s
-.PHONY : src/receiver.s
+source/receiver.s: source/receiver.c.s
+.PHONY : source/receiver.s
 
 # target to generate assembly for a file
-src/receiver.c.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/receiver.c.s
-.PHONY : src/receiver.c.s
+source/receiver.c.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/receiver.c.s
+.PHONY : source/receiver.c.s
 
-src/recording.o: src/recording.c.o
-.PHONY : src/recording.o
+source/recording.o: source/recording.c.o
+.PHONY : source/recording.o
 
 # target to build an object file
-src/recording.c.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/recording.c.o
-.PHONY : src/recording.c.o
+source/recording.c.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/recording.c.o
+.PHONY : source/recording.c.o
 
-src/recording.i: src/recording.c.i
-.PHONY : src/recording.i
+source/recording.i: source/recording.c.i
+.PHONY : source/recording.i
 
 # target to preprocess a source file
-src/recording.c.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/recording.c.i
-.PHONY : src/recording.c.i
+source/recording.c.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/recording.c.i
+.PHONY : source/recording.c.i
 
-src/recording.s: src/recording.c.s
-.PHONY : src/recording.s
+source/recording.s: source/recording.c.s
+.PHONY : source/recording.s
 
 # target to generate assembly for a file
-src/recording.c.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/recording.c.s
-.PHONY : src/recording.c.s
+source/recording.c.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/recording.c.s
+.PHONY : source/recording.c.s
 
-src/signal.o: src/signal.c.o
-.PHONY : src/signal.o
+source/signal.o: source/signal.c.o
+.PHONY : source/signal.o
 
 # target to build an object file
-src/signal.c.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/signal.c.o
-.PHONY : src/signal.c.o
+source/signal.c.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/signal.c.o
+.PHONY : source/signal.c.o
 
-src/signal.i: src/signal.c.i
-.PHONY : src/signal.i
+source/signal.i: source/signal.c.i
+.PHONY : source/signal.i
 
 # target to preprocess a source file
-src/signal.c.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/signal.c.i
-.PHONY : src/signal.c.i
+source/signal.c.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/signal.c.i
+.PHONY : source/signal.c.i
 
-src/signal.s: src/signal.c.s
-.PHONY : src/signal.s
+source/signal.s: source/signal.c.s
+.PHONY : source/signal.s
 
 # target to generate assembly for a file
-src/signal.c.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/gnssrecv.dir/build.make CMakeFiles/gnssrecv.dir/src/signal.c.s
-.PHONY : src/signal.c.s
+source/signal.c.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/libgnss-recv-e1b-core.dir/build.make CMakeFiles/libgnss-recv-e1b-core.dir/source/signal.c.s
+.PHONY : source/signal.c.s
+
+tests/unit/test_bits.o: tests/unit/test_bits.c.o
+.PHONY : tests/unit/test_bits.o
+
+# target to build an object file
+tests/unit/test_bits.c.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/test_bits.dir/build.make CMakeFiles/test_bits.dir/tests/unit/test_bits.c.o
+.PHONY : tests/unit/test_bits.c.o
+
+tests/unit/test_bits.i: tests/unit/test_bits.c.i
+.PHONY : tests/unit/test_bits.i
+
+# target to preprocess a source file
+tests/unit/test_bits.c.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/test_bits.dir/build.make CMakeFiles/test_bits.dir/tests/unit/test_bits.c.i
+.PHONY : tests/unit/test_bits.c.i
+
+tests/unit/test_bits.s: tests/unit/test_bits.c.s
+.PHONY : tests/unit/test_bits.s
+
+# target to generate assembly for a file
+tests/unit/test_bits.c.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/test_bits.dir/build.make CMakeFiles/test_bits.dir/tests/unit/test_bits.c.s
+.PHONY : tests/unit/test_bits.c.s
+
+tests/unit/test_signal.o: tests/unit/test_signal.c.o
+.PHONY : tests/unit/test_signal.o
+
+# target to build an object file
+tests/unit/test_signal.c.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/test_signal.dir/build.make CMakeFiles/test_signal.dir/tests/unit/test_signal.c.o
+.PHONY : tests/unit/test_signal.c.o
+
+tests/unit/test_signal.i: tests/unit/test_signal.c.i
+.PHONY : tests/unit/test_signal.i
+
+# target to preprocess a source file
+tests/unit/test_signal.c.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/test_signal.dir/build.make CMakeFiles/test_signal.dir/tests/unit/test_signal.c.i
+.PHONY : tests/unit/test_signal.c.i
+
+tests/unit/test_signal.s: tests/unit/test_signal.c.s
+.PHONY : tests/unit/test_signal.s
+
+# target to generate assembly for a file
+tests/unit/test_signal.c.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/test_signal.dir/build.make CMakeFiles/test_signal.dir/tests/unit/test_signal.c.s
+.PHONY : tests/unit/test_signal.c.s
 
 # Help Target
 help:
@@ -1388,14 +1462,16 @@ help:
 	@echo "... gen"
 	@echo "... gnss-codes"
 	@echo "... gnss-coding"
-	@echo "... gnss-recv"
-	@echo "... gnssrecv"
 	@echo "... inavtest"
+	@echo "... libgnss-recv-e1b-core"
 	@echo "... log"
+	@echo "... main-cli"
 	@echo "... pffft"
 	@echo "... readtest"
 	@echo "... selftest"
 	@echo "... synthtest"
+	@echo "... test_bits"
+	@echo "... test_signal"
 	@echo "... unity"
 	@echo "... apps/e2etest.o"
 	@echo "... apps/e2etest.i"
@@ -1403,12 +1479,12 @@ help:
 	@echo "... apps/gen.o"
 	@echo "... apps/gen.i"
 	@echo "... apps/gen.s"
-	@echo "... apps/gnss-recv.o"
-	@echo "... apps/gnss-recv.i"
-	@echo "... apps/gnss-recv.s"
 	@echo "... apps/inavtest.o"
 	@echo "... apps/inavtest.i"
 	@echo "... apps/inavtest.s"
+	@echo "... apps/main-cli.o"
+	@echo "... apps/main-cli.i"
+	@echo "... apps/main-cli.s"
 	@echo "... apps/readtest.o"
 	@echo "... apps/readtest.i"
 	@echo "... apps/readtest.s"
@@ -1505,33 +1581,39 @@ help:
 	@echo "... lib/unity/src/unity.o"
 	@echo "... lib/unity/src/unity.i"
 	@echo "... lib/unity/src/unity.s"
-	@echo "... src/bits.o"
-	@echo "... src/bits.i"
-	@echo "... src/bits.s"
-	@echo "... src/channel.o"
-	@echo "... src/channel.i"
-	@echo "... src/channel.s"
-	@echo "... src/dsp.o"
-	@echo "... src/dsp.i"
-	@echo "... src/dsp.s"
-	@echo "... src/ephemeris.o"
-	@echo "... src/ephemeris.i"
-	@echo "... src/ephemeris.s"
-	@echo "... src/fft.o"
-	@echo "... src/fft.i"
-	@echo "... src/fft.s"
-	@echo "... src/inav.o"
-	@echo "... src/inav.i"
-	@echo "... src/inav.s"
-	@echo "... src/receiver.o"
-	@echo "... src/receiver.i"
-	@echo "... src/receiver.s"
-	@echo "... src/recording.o"
-	@echo "... src/recording.i"
-	@echo "... src/recording.s"
-	@echo "... src/signal.o"
-	@echo "... src/signal.i"
-	@echo "... src/signal.s"
+	@echo "... source/bits.o"
+	@echo "... source/bits.i"
+	@echo "... source/bits.s"
+	@echo "... source/channel.o"
+	@echo "... source/channel.i"
+	@echo "... source/channel.s"
+	@echo "... source/dsp.o"
+	@echo "... source/dsp.i"
+	@echo "... source/dsp.s"
+	@echo "... source/ephemeris.o"
+	@echo "... source/ephemeris.i"
+	@echo "... source/ephemeris.s"
+	@echo "... source/fft.o"
+	@echo "... source/fft.i"
+	@echo "... source/fft.s"
+	@echo "... source/inav.o"
+	@echo "... source/inav.i"
+	@echo "... source/inav.s"
+	@echo "... source/receiver.o"
+	@echo "... source/receiver.i"
+	@echo "... source/receiver.s"
+	@echo "... source/recording.o"
+	@echo "... source/recording.i"
+	@echo "... source/recording.s"
+	@echo "... source/signal.o"
+	@echo "... source/signal.i"
+	@echo "... source/signal.s"
+	@echo "... tests/unit/test_bits.o"
+	@echo "... tests/unit/test_bits.i"
+	@echo "... tests/unit/test_bits.s"
+	@echo "... tests/unit/test_signal.o"
+	@echo "... tests/unit/test_signal.i"
+	@echo "... tests/unit/test_signal.s"
 .PHONY : help
 
 

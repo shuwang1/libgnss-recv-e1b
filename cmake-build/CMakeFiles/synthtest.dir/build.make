@@ -96,7 +96,7 @@ synthtest_EXTERNAL_OBJECTS =
 synthtest: CMakeFiles/synthtest.dir/apps/synthtest.c.o
 synthtest: CMakeFiles/synthtest.dir/build.make
 synthtest: CMakeFiles/synthtest.dir/compiler_depend.ts
-synthtest: libgnssrecv.a
+synthtest: liblibgnss-recv-e1b-core.a
 synthtest: libunity.a
 synthtest: libgnss-codes.a
 synthtest: libgnss-coding.a

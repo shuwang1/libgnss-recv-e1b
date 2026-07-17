@@ -1,1 +1,1 @@
-/usr/bin/cc  -Wall -Wextra -O2 -g -DNDEBUG -Wl,--dependency-file=CMakeFiles/selftest.dir/link.d CMakeFiles/selftest.dir/apps/selftest.c.o -o selftest  libgnssrecv.a libunity.a libgnss-codes.a libgnss-coding.a libpffft.a liblog.a -lm
+/usr/bin/cc  -Wall -Wextra -O2 -g -DNDEBUG -Wl,--dependency-file=CMakeFiles/selftest.dir/link.d CMakeFiles/selftest.dir/apps/selftest.c.o -o selftest  liblibgnss-recv-e1b-core.a libunity.a libgnss-codes.a libgnss-coding.a libpffft.a liblog.a -lm

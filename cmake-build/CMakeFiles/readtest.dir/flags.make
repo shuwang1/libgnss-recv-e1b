@@ -4,7 +4,7 @@
 # compile C with /usr/bin/cc
 C_DEFINES = 
 
-C_INCLUDES = -I/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/inc -I/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/src -I/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/lib/libgnss-codes/inc -I/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/lib/libgnss-coding/inc -I/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/lib/pffft -I/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/lib/log/inc
+C_INCLUDES = -I/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/include -I/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/lib/libgnss-codes/inc -I/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/lib/libgnss-coding/inc -I/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/lib/pffft -I/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/lib/log/inc
 
 C_FLAGS =  -Wall -Wextra -O2 -g -DNDEBUG -std=gnu11
 

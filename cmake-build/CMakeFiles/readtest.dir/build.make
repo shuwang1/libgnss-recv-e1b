@@ -96,7 +96,7 @@ readtest_EXTERNAL_OBJECTS =
 readtest: CMakeFiles/readtest.dir/apps/readtest.c.o
 readtest: CMakeFiles/readtest.dir/build.make
 readtest: CMakeFiles/readtest.dir/compiler_depend.ts
-readtest: libgnssrecv.a
+readtest: liblibgnss-recv-e1b-core.a
 readtest: libgnss-codes.a
 readtest: libgnss-coding.a
 readtest: libpffft.a

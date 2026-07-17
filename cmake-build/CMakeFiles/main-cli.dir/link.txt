@@ -1,0 +1,1 @@
+/usr/bin/cc  -Wall -Wextra -O2 -g -DNDEBUG -Wl,--dependency-file=CMakeFiles/main-cli.dir/link.d "CMakeFiles/main-cli.dir/apps/main-cli.c.o" -o main-cli  liblibgnss-recv-e1b-core.a libgnss-codes.a libgnss-coding.a libpffft.a liblog.a -lm

@@ -96,7 +96,7 @@ gen_EXTERNAL_OBJECTS =
 gen: CMakeFiles/gen.dir/apps/gen.c.o
 gen: CMakeFiles/gen.dir/build.make
 gen: CMakeFiles/gen.dir/compiler_depend.ts
-gen: libgnssrecv.a
+gen: liblibgnss-recv-e1b-core.a
 gen: libgnss-codes.a
 gen: libgnss-coding.a
 gen: libpffft.a

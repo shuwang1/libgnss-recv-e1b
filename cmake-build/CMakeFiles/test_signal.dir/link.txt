@@ -1,0 +1,1 @@
+/usr/bin/cc  -Wall -Wextra -O2 -g -DNDEBUG -Wl,--dependency-file=CMakeFiles/test_signal.dir/link.d CMakeFiles/test_signal.dir/tests/unit/test_signal.c.o -o test_signal  liblibgnss-recv-e1b-core.a libunity.a libgnss-codes.a libgnss-coding.a libpffft.a liblog.a -lm
