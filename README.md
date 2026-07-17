@@ -1,6 +1,6 @@
 # libgnss-recv-e1b
 
-[![CI](https://github.com/shuwang1/libgnss-recv-e1b/actions/workflows/ci.yml/badge.svg)](https://github.com/shuwang1/libgnss-recv-e1b/actions/workflows/ci.yml)
+[![CI](https://github.com/shuwang1/libgnss-recv-e1b/actions/workflows/ci.yml/badge.svg)](https://github.com/shuwang1/libgnss-recv-e1b/actions/workflows/ci.yml)[![Documentation](https://github.com/shuwang1/libgnss-recv-e1b/actions/workflows/docs.yml/badge.svg)](https://github.com/shuwang1/libgnss-recv-e1b/actions/workflows/docs.yml)
 
 A Galileo **E1-B** software receiver in C — a focused port of the Rust
 [`gnss-rcv`](../gnss-rcv) receiver. It turns raw SDR IQ samples into per-satellite
