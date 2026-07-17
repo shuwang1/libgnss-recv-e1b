@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "gr_receiver.h"
+#include "receiver.h"
 #include "log.h"   /* libgnss-codes logging */
 
 static double parse_hz(const char *s)

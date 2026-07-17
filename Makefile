@@ -48,11 +48,11 @@ APPS     = $(APP_SRCS:apps/%.c=$(BUILD)/%)
 all: $(APPS)
 
 # Build + run the hermetic tests (no recording needed).
-test: $(BUILD)/gr_selftest $(BUILD)/gr_inavtest $(BUILD)/gr_synthtest $(BUILD)/gr_e2etest
-	@echo "=== gr_selftest ==="  && $(BUILD)/gr_selftest  2>/dev/null
-	@echo "=== gr_inavtest ==="  && $(BUILD)/gr_inavtest  2>/dev/null
-	@echo "=== gr_synthtest ===" && $(BUILD)/gr_synthtest 2>/dev/null | grep -E '==|PASS|FAIL'
-	@echo "=== gr_e2etest ==="   && $(BUILD)/gr_e2etest   2>/dev/null | grep -E '==|PASS|FAIL'
+test: $(BUILD)/selftest $(BUILD)/inavtest $(BUILD)/synthtest $(BUILD)/e2etest
+	@echo "=== selftest ==="  && $(BUILD)/selftest  2>/dev/null
+	@echo "=== inavtest ==="  && $(BUILD)/inavtest  2>/dev/null
+	@echo "=== synthtest ===" && $(BUILD)/synthtest 2>/dev/null | grep -E '==|PASS|FAIL'
+	@echo "=== e2etest ==="   && $(BUILD)/e2etest   2>/dev/null | grep -E '==|PASS|FAIL'
 
 # --- link the app(s) --------------------------------------------------------
 $(BUILD)/%: apps/%.c $(LIBRECV) $(LIBCODES) $(LIBCODING) $(PFFFT_OBJ)

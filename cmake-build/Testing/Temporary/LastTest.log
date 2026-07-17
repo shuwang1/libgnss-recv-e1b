@@ -1,0 +1,121 @@
+Start testing: Jul 16 19:46 PDT
+----------------------------------------------------------
+1/4 Testing: e2etest
+1/4 Test: e2etest
+Command: "/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/e2etest"
+Directory: /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build
+"e2etest" start time: Jul 16 19:46 PDT
+Output:
+----------------------------------------------------------
+19:46:24 DEBUG /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/lib/libgnss-codes/src/Galileo/galileo_codes.c:343: gencode_E1B: prn=12
+19:46:29 DEBUG /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/lib/libgnss-codes/src/Galileo/galileo_codes.c:343: gencode_E1B: prn=12
+E12: LOCK cn0=63.4 dopp= -800 code_off=   1 ts=0.012
+E12: TRCK ts=1.01 cn0=62.4 dopp=-797.2 code_off_us=0.756 trim_ns=0.00 words=0
+E12: TRCK ts=2.01 cn0=61.9 dopp=-800.0 code_off_us=1.266 trim_ns=0.56 words=0
+E12: TRCK ts=3.01 cn0=61.7 dopp=-800.0 code_off_us=1.773 trim_ns=0.41 words=0
+E12: TRCK ts=4.01 cn0=61.6 dopp=-800.0 code_off_us=2.282 trim_ns=0.55 words=1
+E12: TRCK ts=5.01 cn0=61.4 dopp=-800.0 code_off_us=2.788 trim_ns=-0.26 words=1
+E12: TRCK ts=6.01 cn0=61.4 dopp=-800.0 code_off_us=3.296 trim_ns=-0.29 words=2
+E12: TRCK ts=7.01 cn0=61.4 dopp=-800.0 code_off_us=3.804 trim_ns=0.05 words=2
+E12: TRCK ts=8.01 cn0=61.4 dopp=-800.0 code_off_us=4.313 trim_ns=0.11 words=3
+E12: TRCK ts=9.01 cn0=61.4 dopp=-800.0 code_off_us=4.821 trim_ns=0.01 words=3
+E12: TRCK ts=10.01 cn0=61.4 dopp=-800.0 code_off_us=5.325 trim_ns=-0.84 words=4
+E12: TRCK ts=11.01 cn0=61.4 dopp=-800.0 code_off_us=5.835 trim_ns=-0.07 words=4
+E12: TRCK ts=12.01 cn0=61.4 dopp=-800.0 code_off_us=6.343 trim_ns=-0.14 words=5
+E12: TRCK ts=13.01 cn0=61.4 dopp=-800.0 code_off_us=6.849 trim_ns=-0.53 words=5
+
+== E2E E1-B PRN12 (dopp=-800, 14s) ==
+  cn0=61.4  words_ok=5  eph_pages=5/5  valid=1  anchored=1
+== PASS ==
+<end of output>
+Test time =   4.76 sec
+----------------------------------------------------------
+Test Passed.
+"e2etest" end time: Jul 16 19:46 PDT
+"e2etest" time elapsed: 00:00:04
+----------------------------------------------------------
+
+2/4 Testing: inavtest
+2/4 Test: inavtest
+Command: "/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/inavtest"
+Directory: /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build
+"inavtest" start time: Jul 16 19:46 PDT
+Output:
+----------------------------------------------------------
+== inavtest ==
+== PASS (0 failures) ==
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"inavtest" end time: Jul 16 19:46 PDT
+"inavtest" time elapsed: 00:00:00
+----------------------------------------------------------
+
+3/4 Testing: selftest
+3/4 Test: selftest
+Command: "/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/selftest"
+Directory: /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build
+"selftest" start time: Jul 16 19:46 PDT
+Output:
+----------------------------------------------------------
+19:46:29 DEBUG /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/lib/libgnss-codes/src/Galileo/galileo_codes.c:343: gencode_E1B: prn=1
+19:46:29 DEBUG /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/lib/libgnss-codes/src/Galileo/galileo_codes.c:343: gencode_E1B: prn=2
+19:46:29 DEBUG /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/lib/libgnss-codes/src/Galileo/galileo_codes.c:343: gencode_E1B: prn=3
+19:46:29 DEBUG /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/lib/libgnss-codes/src/Galileo/galileo_codes.c:343: gencode_E1B: prn=4
+19:46:29 DEBUG /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/lib/libgnss-codes/src/Galileo/galileo_codes.c:343: gencode_E1B: prn=5
+19:46:29 DEBUG /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/lib/libgnss-codes/src/Galileo/galileo_codes.c:343: gencode_E1B: prn=1
+== selftest ==
+[signal]
+  PRN01: len=8184 bipolar=1 dc_sum=0 first8=[1 -1 1 -1 1 -1 1 -1]
+  PRN02: len=8184 bipolar=1 dc_sum=0 first8=[1 -1 -1 1 -1 1 1 -1]
+  PRN03: len=8184 bipolar=1 dc_sum=0 first8=[1 -1 1 -1 1 -1 -1 1]
+  PRN04: len=8184 bipolar=1 dc_sum=0 first8=[1 -1 1 -1 -1 1 -1 1]
+  PRN05: len=8184 bipolar=1 dc_sum=0 first8=[1 -1 1 -1 1 -1 -1 1]
+  PRN01 autocorr peak = 8184 (expect 8184)
+[bits]
+  bits: ok
+== PASS (0 failures) ==
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"selftest" end time: Jul 16 19:46 PDT
+"selftest" time elapsed: 00:00:00
+----------------------------------------------------------
+
+4/4 Testing: synthtest
+4/4 Test: synthtest
+Command: "/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build/synthtest"
+Directory: /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/cmake-build
+"synthtest" start time: Jul 16 19:46 PDT
+Output:
+----------------------------------------------------------
+19:46:29 DEBUG /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/lib/libgnss-codes/src/Galileo/galileo_codes.c:343: gencode_E1B: prn=12
+19:46:33 DEBUG /home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/lib/libgnss-codes/src/Galileo/galileo_codes.c:343: gencode_E1B: prn=12
+E12: LOCK cn0=59.9 dopp= 1120 code_off=10312 ts=0.012
+E12: TRCK ts=1.01 cn0=57.9 dopp=1112.1 code_off_us=2519.415 trim_ns=0.00 words=0
+E12: TRCK ts=2.01 cn0=56.9 dopp=1109.5 code_off_us=2518.708 trim_ns=-1.21 words=0
+E12: TRCK ts=3.01 cn0=56.5 dopp=1109.5 code_off_us=2517.959 trim_ns=-14.60 words=0
+E12: TRCK ts=4.01 cn0=56.2 dopp=1109.5 code_off_us=2517.181 trim_ns=-32.53 words=0
+E12: TRCK ts=5.01 cn0=56.2 dopp=1109.5 code_off_us=2516.379 trim_ns=-52.67 words=0
+E12: TRCK ts=6.01 cn0=56.1 dopp=1109.6 code_off_us=2515.581 trim_ns=-65.32 words=0
+E12: TRCK ts=7.01 cn0=56.1 dopp=1109.5 code_off_us=2514.781 trim_ns=-74.94 words=0
+E12: TRCK ts=8.01 cn0=56.0 dopp=1109.5 code_off_us=2513.983 trim_ns=-80.42 words=0
+E12: half-rate false lock corrected +125 Hz -> 1234 Hz ts=8.0
+E12: TRCK ts=9.01 cn0=58.7 dopp=1234.5 code_off_us=2513.138 trim_ns=-73.89 words=0
+E12: TRCK ts=10.01 cn0=59.9 dopp=1234.5 code_off_us=2512.331 trim_ns=-58.24 words=0
+E12: TRCK ts=11.01 cn0=60.4 dopp=1234.5 code_off_us=2511.547 trim_ns=-40.39 words=0
+
+== synth E1-B PRN12: dopp=1234.5 Hz, code_off=3028.080 chips ==
+  lock_ts=0.01 s  tracked=11.99 s  final cn0=60.4  final dopp=1234.5 Hz (err -0.0)
+== PASS ==
+<end of output>
+Test time =   3.92 sec
+----------------------------------------------------------
+Test Passed.
+"synthtest" end time: Jul 16 19:46 PDT
+"synthtest" time elapsed: 00:00:03
+----------------------------------------------------------
+
+End testing: Jul 16 19:46 PDT

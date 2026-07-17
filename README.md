@@ -33,7 +33,7 @@ Vendored under `lib/`:
 - **`libgnss-codes`** (submodule) — `gencode_E1B` supplies the 4092-chip E1-B
   memory code; we apply BOC(1,1) on top.
 - **`libgnss-coding`** (submodule) — linked for CRC/coding utilities. (The 196-bit
-  I/NAV CRC-24Q is bit-serial, so it is implemented directly in `gr_inav.c`.)
+  I/NAV CRC-24Q is bit-serial, so it is implemented directly in `inav.c`.)
 - **`pffft`** (vendored source) — the FFT for acquisition.
 
 ## Build
@@ -70,28 +70,28 @@ build/gnss-recv -f capture.2xi16 -t 2xi16 --fs 10M --fi 420K --sats 1,4,9,11,19 
 
 ```
 inc/                 public headers (reserved)
-src/  gr_constants   scale/physical constants
-      gr_bits        nav bit-field readers
-      gr_signal      E1-B spreading replica (gencode_E1B + BOC(1,1))
-      gr_dsp / gr_fft correlation, carrier mixing, PFFFT wrapper
-      gr_recording   IQ file reader (sample formats)
-      gr_channel     acquisition + tracking state machine
-      gr_inav        I/NAV Viterbi/CRC/framing + ephemeris extraction
-      gr_ephemeris   decoded ephemeris struct
-      gr_receiver    top-level pipeline + JSON/human reporting
-apps/ gnss-recv      CLI; gr_gen (synthetic generator); gr_*test (hermetic tests)
+src/  constants   scale/physical constants
+      bits        nav bit-field readers
+      signal      E1-B spreading replica (gencode_E1B + BOC(1,1))
+      dsp / fft correlation, carrier mixing, PFFFT wrapper
+      recording   IQ file reader (sample formats)
+      channel     acquisition + tracking state machine
+      inav        I/NAV Viterbi/CRC/framing + ephemeris extraction
+      ephemeris   decoded ephemeris struct
+      receiver    top-level pipeline + JSON/human reporting
+apps/ gnss-recv      CLI; gen (synthetic generator); *test (hermetic tests)
 lib/  libgnss-codes, libgnss-coding (submodules), pffft (vendored)
 ```
 
 ## Tests
 
 `make test` runs, with no recording required:
-- `gr_selftest` — spreading code + bit-field primitives.
-- `gr_inavtest` — FEC round-trip, interleaver, CRC, streaming decode under all
+- `selftest` — spreading code + bit-field primitives.
+- `inavtest` — FEC round-trip, interleaver, CRC, streaming decode under all
   carrier ambiguities, full ephemeris encode→decode.
-- `gr_synthtest` — synthesize one E1-B SV, verify acquire + track + half-rate snap.
-- `gr_e2etest` — synthesize an E1-B SV carrying a real I/NAV ephemeris and verify
+- `synthtest` — synthesize one E1-B SV, verify acquire + track + half-rate snap.
+- `e2etest` — synthesize an E1-B SV carrying a real I/NAV ephemeris and verify
   the full chain decodes a valid ephemeris.
 
-`apps/gr_gen` writes a synthetic multi-SV E1-B `2xf32` recording for exercising
+`apps/gen` writes a synthetic multi-SV E1-B `2xf32` recording for exercising
 the CLI end to end.

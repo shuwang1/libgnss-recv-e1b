@@ -1,0 +1,1 @@
+/usr/bin/cc  -Wall -Wextra -O2 -g -DNDEBUG -Wl,--dependency-file=CMakeFiles/e2etest.dir/link.d CMakeFiles/e2etest.dir/apps/e2etest.c.o -o e2etest  libgnssrecv.a libgnss-codes.a libgnss-coding.a libpffft.a -lm
