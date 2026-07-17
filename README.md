@@ -2,8 +2,7 @@
 
 [![CI](https://github.com/shuwang1/libgnss-recv-e1b/actions/workflows/ci.yml/badge.svg)](https://github.com/shuwang1/libgnss-recv-e1b/actions/workflows/ci.yml)[![Documentation](https://github.com/shuwang1/libgnss-recv-e1b/actions/workflows/docs.yml/badge.svg)](https://github.com/shuwang1/libgnss-recv-e1b/actions/workflows/docs.yml)
 
-A Galileo **E1-B** software receiver in C — a focused port of the Rust
-[`gnss-rcv`](../gnss-rcv) receiver. It turns raw SDR IQ samples into per-satellite
+A Galileo **E1-B** software receiver in C, it turns raw SDR IQ samples into per-satellite
 **measurements and decoded ephemerides**: acquisition → tracking → I/NAV decode.
 Positioning (the least-squares fix) is intentionally out of scope — the receiver
 emits the measurements + ephemeris an external solver (e.g. RTKLIB) consumes.
