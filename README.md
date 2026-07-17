@@ -1,6 +1,6 @@
 # libgnss-recv-e1b
 
-[![CI](https://github.com/shuwang1/libgnss-recv-e1b/actions/workflows/ci.yml/badge.svg)](https://github.com/shuwang1/libgnss-recv-e1b/actions/workflows/ci.yml)[![Documentation](https://github.com/shuwang1/libgnss-recv-e1b/actions/workflows/docs.yml/badge.svg)](https://github.com/shuwang1/libgnss-recv-e1b/actions/workflows/docs.yml)
+[![CI](https://github.com/shuwang1/libgnss-recv-e1b/actions/workflows/ci.yml/badge.svg)](https://github.com/shuwang1/libgnss-recv-e1b/actions/workflows/ci.yml)[![Dependabot Updates](https://github.com/shuwang1/libgnss-recv-e1b/actions/workflows/dependabot/dependabot-updates/badge.svg)](https://github.com/shuwang1/libgnss-recv-e1b/actions/workflows/dependabot/dependabot-updates)[![Documentation](https://github.com/shuwang1/libgnss-recv-e1b/actions/workflows/docs.yml/badge.svg)](https://github.com/shuwang1/libgnss-recv-e1b/actions/workflows/docs.yml)
 
 A Galileo **E1-B** software receiver in C, it turns raw SDR IQ samples into per-satellite
 **measurements and decoded ephemerides**: acquisition → tracking → I/NAV decode.
