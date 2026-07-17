@@ -1,0 +1,9 @@
+[submodule "lib/libgnss-coding"]
+	path = lib/libgnss-coding
+	url = git@gitlab.com:shuwang1/libgnss-coding.git
+[submodule "lib/libgnss-codes"]
+	path = lib/libgnss-codes
+	url = git@gitlab.com:shuwang1/libgnss-code.git
+[submodule "lib/pffft"]
+	path = lib/pffft
+	url = git@github.com:marton78/pffft.git
