@@ -14,7 +14,7 @@ IQ samples ──▶ Acquisition ──▶ Tracking ──▶ I/NAV decode ─�
 
 ## Scope
 
-Ported (Galileo E1-B only):
+Galileo E1-B only:
 - **Acquisition** — FFT code-phase × Doppler search (BOC(1,1) replica), CN0 estimate.
 - **Tracking** — carrier FLL + Costas PLL, code DLL with a PI rate-trim integrator,
   carrier-aided code loop, and the Galileo **half-symbol-rate false-lock monitor**.
