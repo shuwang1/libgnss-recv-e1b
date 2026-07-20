@@ -109,3 +109,7 @@ if(EXISTS ${GEN_DIR}/source/mac/inav-msg.c)
     target_link_libraries(test_gen_recv PRIVATE libgnss-recv-e1b-core gnss-gen-e1b-mac)
     add_test(NAME test_gen_recv COMMAND test_gen_recv)
 endif()
+
+# --- Integration Test (galileo-sdr-sim → receiver, requires pre-generated ishort) ---
+add_executable(test_sdr_sim_recv tests/validation/test_sdr_sim_recv.c)
+target_link_libraries(test_sdr_sim_recv PRIVATE libgnss-recv-e1b-core)
