@@ -38,20 +38,31 @@ Vendored under `lib/`:
   (bit-serial, for non-byte-aligned frames such as the 196-bit I/NAV page).
   The receiver's `inav.c` carries its own bit-serial CRC-24Q for the I/NAV
   decode path; both implementations are verified equivalent.
-- **`pffft`** (vendored source) — the FFT for acquisition.
+- **`pffft`** (vendored source) — the FFT engine for acquisition.
+- **`log`** (vendored) — minimal logging library.
+- **`unity`** (vendored) — ThrowTheSwitch Unity test framework.
+
+System requirements: C11 compiler (GCC or Clang), CMake ≥ 3.10, libm.
+See [INSTALL.md](INSTALL.md) for detailed build instructions.
 
 ## Build
 
 ```sh
-git submodule update --init --recursive   # first time
-make            # builds build/gnss-recv and the test apps
-make test       # runs the hermetic tests (no recording needed)
+git submodule update --init --recursive
+cmake -B build
+cmake --build build
+```
+
+Run the hermetic test suite (no recording file needed):
+
+```sh
+cd build && ctest --output-on-failure
 ```
 
 ## Usage
 
 ```sh
-build/gnss-recv -f <recording> -t <fmt> --fs <hz> [--fi <hz>] [options]
+build/main-cli -f <recording> -t <fmt> --fs <hz> [--fi <hz>] [options]
 ```
 
 | option | meaning |
@@ -67,42 +78,69 @@ build/gnss-recv -f <recording> -t <fmt> --fs <hz> [--fi <hz>] [options]
 Example (a Galileo-carrying L1 capture):
 
 ```sh
-build/gnss-recv -f capture.2xi16 -t 2xi16 --fs 10M --fi 420K --sats 1,4,9,11,19 -x --json -
+build/main-cli -f capture.2xi16 -t 2xi16 --fs 10M --fi 420K --sats 1,4,9,11,19 -x --json -
 ```
 
 ## Layout
 
 ```
-inc/                 public headers (reserved)
-src/  constants   scale/physical constants
-      bits        nav bit-field readers
-      signal      E1-B spreading replica (gencode_E1B + BOC(1,1))
-      dsp / fft correlation, carrier mixing, PFFFT wrapper
-      recording   IQ file reader (sample formats)
-      channel     acquisition + tracking state machine
-      inav        I/NAV Viterbi/CRC/framing + ephemeris extraction
-      ephemeris   decoded ephemeris struct
-      receiver    top-level pipeline + JSON/human reporting
-apps/ gnss-recv      CLI; gen (synthetic generator); *test (hermetic tests)
-lib/  libgnss-codes, libgnss-coding (submodules), pffft (vendored)
+include/             public headers
+  bits.h             nav bit-field readers (MSB-first)
+  channel.h          per-PRN acquisition + tracking state machine
+  constants.h        scale/physical constants (ICD LSB values)
+  dsp.h              complex sample types, correlation, Doppler mixing
+  ephemeris.h        decoded broadcast ephemeris struct + validation
+  fft.h              PFFFT wrapper (complex FFT plans)
+  inav.h             I/NAV Viterbi/CRC/framing + ephemeris extraction
+  logger.h           logging framework (leveled + callback-based)
+  receiver.h         top-level pipeline + JSON/human reporting
+  recording.h        IQ file reader (9 sample formats)
+  signal.h           E1-B spreading replica (gencode_E1B + BOC(1,1))
+source/              implementations (one .c per header)
+  coding/            standalone FEC reference (Viterbi, Hamming; not in core lib)
+examples/            CLI app + hermetic test programs
+  main-cli.c         command-line receiver
+  gen.c              synthetic multi-SV recording generator
+  selftest.c         spreading code + bit-field sanity
+  inavtest.c         FEC/CRC/interleaver/streaming-decode round-trips
+  synthtest.c        single-SV acquire + track verification
+  e2etest.c          full chain: synth → ephemeris decode
+  readtest.c         recording read consistency (needs a file argument)
+tests/
+  unit/              Unity unit tests (7 files, 55 tests)
+  validation/        integration tests (generator → receiver)
+lib/                 vendored dependencies (git submodules)
 ```
 
 ## Tests
 
-`make test` runs, with no recording required:
-- `selftest` — spreading code + bit-field primitives.
-- `inavtest` — FEC round-trip, interleaver, CRC, streaming decode under all
-  carrier ambiguities, full ephemeris encode→decode.
-- `synthtest` — synthesize one E1-B SV, verify acquire + track + half-rate snap.
-- `e2etest` — synthesize an E1-B SV carrying a real I/NAV ephemeris and verify
-  the full chain decodes a valid ephemeris.
-- `test_gen_recv` — **integration test** with the
-  [libgnss-gen-e1b](../libgnss-gen-e1b) signal generator: the generator's
-  I/NAV encoder (FEC, interleaving, CRC-24Q) produces navigation pages, its
-  PHY synthesizes BOC(1,1) IQ samples with Doppler and AWGN, and this
-  receiver's full acquisition → tracking → I/NAV decode chain recovers a
-  valid ephemeris. Built automatically when the generator repo is present
-  at `../libgnss-gen-e1b`.
+### Hermetic tests (`examples/`, no recording needed)
 
-`apps/gen` writes a synthetic multi-SV E1-B `2xf32` recording for exercising
+| test | what it verifies |
+|---|---|
+| `selftest` | spreading code + bit-field primitives |
+| `inavtest` | FEC round-trip, interleaver, CRC, streaming decode under all carrier ambiguities, full ephemeris encode→decode |
+| `synthtest` | synthesize one E1-B SV, verify acquire + track + half-rate snap |
+| `e2etest` | synthesize an E1-B SV carrying a real I/NAV ephemeris, verify the full chain decodes a valid ephemeris |
+
+### Unit tests (`tests/unit/`, Unity framework)
+
+| test | tests | covers |
+|---|---|---|
+| `test_bits` | 7 | `gr_getbitu`, `gr_getbits`, `gr_getbitu2`, `gr_getbits2`, `gr_setbitu`, `gr_xor_bits` |
+| `test_signal` | 2 | BOC(1,1) code bipolarity, DC balance, autocorrelation peak |
+| `test_dsp` | 13 | complex arithmetic, norm, correlate, max_with_idx, doppler_shift |
+| `test_fft` | 6 | next_pow2, impulse/random round-trip, Parseval, aligned alloc |
+| `test_ephemeris` | 9 | init, page popcount, is_valid acceptance/rejection paths |
+| `test_inav` | 12 | CRC-24Q, conv encoder, interleaver, Viterbi (clean + error correction), encode/decode round-trip |
+| `test_recording` | 6 | format parsing, name round-trip, 2xi16/2xf32 file read, missing-file error |
+
+### Integration tests (`tests/validation/`)
+
+| test | description |
+|---|---|
+| `test_gen_recv` | **libgnss-gen-e1b → receiver**: generator's I/NAV encoder + PHY synthesizer → receiver's full decode chain. Built automatically when `../libgnss-gen-e1b` is present. |
+| `test_sdr_sim_recv` | **galileo-sdr-sim → receiver**: reads a pre-generated `ishort` file and runs the receiver's full pipeline. Requires a signal file argument. |
+
+`examples/gen` writes a synthetic multi-SV E1-B `2xf32` recording for exercising
 the CLI end to end.
