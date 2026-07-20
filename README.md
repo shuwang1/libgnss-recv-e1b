@@ -33,8 +33,11 @@ PocketSDR RAW16 image-reject input path.
 Vendored under `lib/`:
 - **`libgnss-codes`** (submodule) — `gencode_E1B` supplies the 4092-chip E1-B
   memory code; we apply BOC(1,1) on top.
-- **`libgnss-coding`** (submodule) — linked for CRC/coding utilities. (The 196-bit
-  I/NAV CRC-24Q is bit-serial, so it is implemented directly in `inav.c`.)
+- **`libgnss-coding`** (submodule) — CRC/coding utilities. Provides
+  `calc_crc24q` (table-driven, byte-aligned) and `calc_crc24q_bits`
+  (bit-serial, for non-byte-aligned frames such as the 196-bit I/NAV page).
+  The receiver's `inav.c` carries its own bit-serial CRC-24Q for the I/NAV
+  decode path; both implementations are verified equivalent.
 - **`pffft`** (vendored source) — the FFT for acquisition.
 
 ## Build
@@ -93,6 +96,13 @@ lib/  libgnss-codes, libgnss-coding (submodules), pffft (vendored)
 - `synthtest` — synthesize one E1-B SV, verify acquire + track + half-rate snap.
 - `e2etest` — synthesize an E1-B SV carrying a real I/NAV ephemeris and verify
   the full chain decodes a valid ephemeris.
+- `test_gen_recv` — **integration test** with the
+  [libgnss-gen-e1b](../libgnss-gen-e1b) signal generator: the generator's
+  I/NAV encoder (FEC, interleaving, CRC-24Q) produces navigation pages, its
+  PHY synthesizes BOC(1,1) IQ samples with Doppler and AWGN, and this
+  receiver's full acquisition → tracking → I/NAV decode chain recovers a
+  valid ephemeris. Built automatically when the generator repo is present
+  at `../libgnss-gen-e1b`.
 
 `apps/gen` writes a synthetic multi-SV E1-B `2xf32` recording for exercising
 the CLI end to end.
