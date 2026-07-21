@@ -1,5 +1,6 @@
 #include "channel.h"
 #include "constants.h"
+#include "logger.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -138,7 +139,7 @@ static e1b_cd_t prompt_from_back(const e1b_channel_t *ch, int k) { return ch->pr
 static void idle_start(e1b_channel_t *ch)
 {
     if (ch->state == E1B_ST_TRACK && ch->verbose)
-        fprintf(stderr, "E%02d: LOST cn0=%.1f ts=%.3f\n", ch->prn, ch->cn0, ch->ts_sec);
+        LOG_W("E%02d: LOST cn0=%.1f ts=%.3f", ch->prn, ch->cn0, ch->ts_sec);
     acq_free_grid(ch);
     ch->state = E1B_ST_IDLE;
     ch->num_idl_periods = 0;
@@ -172,8 +173,8 @@ static void tracking_start(e1b_channel_t *ch, double doppler_hz, double cn0,
                            double code_off_sec, int code_offset_idx)
 {
     if (ch->verbose)
-        fprintf(stderr, "E%02d: LOCK cn0=%.1f dopp=%5.0f code_off=%4d ts=%.3f\n",
-                ch->prn, cn0, doppler_hz, code_offset_idx, ch->ts_sec);
+        LOG_I("E%02d: LOCK cn0=%.1f dopp=%5.0f code_off=%4d ts=%.3f",
+              ch->prn, cn0, doppler_hz, code_offset_idx, ch->ts_sec);
     tracking_init(ch);
     ch->state = E1B_ST_TRACK;
     ch->num_acq_fails = 0;
@@ -427,8 +428,8 @@ static void monitor_code_carrier_consistency(e1b_channel_t *ch)
         ch->doppler_hz += k * stephz;
         ch->err_phase = 0.0;
         if (ch->verbose)
-            fprintf(stderr, "E%02d: half-rate false lock corrected %+.0f Hz -> %.0f Hz ts=%.1f\n",
-                    ch->prn, k * stephz, ch->doppler_hz, ch->ts_sec);
+            LOG_W("E%02d: half-rate false lock corrected %+.0f Hz -> %.0f Hz ts=%.1f",
+                  ch->prn, k * stephz, ch->doppler_hz, ch->ts_sec);
     }
     ch->tx_phase_ref_ts = ch->ts_sec;
     ch->tx_phase_ref = tx_phase;
@@ -471,9 +472,9 @@ static void tracking_process(e1b_channel_t *ch, const e1b_cf_t *window)
     ch->meas.cn0 = ch->cn0;
 
     if (ch->verbose && ch->num_trk_periods % 250 == 0)
-        fprintf(stderr, "E%02d: TRCK ts=%.2f cn0=%.1f dopp=%.1f code_off_us=%.3f trim_ns=%.2f words=%lu\n",
-                ch->prn, ch->ts_sec, ch->cn0, ch->doppler_hz,
-                ch->code_off_sec * 1e6, ch->code_rate_trim * 1e9, ch->nav.words_ok);
+        LOG_I("E%02d: TRCK ts=%.2f cn0=%.1f dopp=%.1f code_off_us=%.3f trim_ns=%.2f words=%lu",
+              ch->prn, ch->ts_sec, ch->cn0, ch->doppler_hz,
+              ch->code_off_sec * 1e6, ch->code_rate_trim * 1e9, ch->nav.words_ok);
 
     if (ch->cn0 < CN0_THRESHOLD_LOST)
         idle_start(ch);
@@ -482,6 +483,7 @@ static void tracking_process(e1b_channel_t *ch, const e1b_cf_t *window)
 void e1b_channel_process(e1b_channel_t *ch, const e1b_cf_t *window, double ts_sec)
 {
     ch->ts_sec = ts_sec;
+    logger_set_sim_time(ts_sec);
     switch (ch->state) {
     case E1B_ST_ACQ:   acquisition_process(ch, window); break;
     case E1B_ST_TRACK: tracking_process(ch, window); break;
