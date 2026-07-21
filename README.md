@@ -107,7 +107,7 @@ examples/            CLI app + hermetic test programs
   e2etest.c          full chain: synth → ephemeris decode
   readtest.c         recording read consistency (needs a file argument)
 tests/
-  unit/              Unity unit tests (7 files, 55 tests)
+  unit/              Unity unit tests (10 files, 84 tests)
   validation/        integration tests (generator → receiver)
 lib/                 vendored dependencies (git submodules)
 ```
@@ -134,6 +134,9 @@ lib/                 vendored dependencies (git submodules)
 | `test_ephemeris` | 9 | init, page popcount, is_valid acceptance/rejection paths |
 | `test_inav` | 12 | CRC-24Q, conv encoder, interleaver, Viterbi (clean + error correction), encode/decode round-trip |
 | `test_recording` | 6 | format parsing, name round-trip, 2xi16/2xf32 file read, missing-file error |
+| `test_channel` | 12 | init/free lifecycle, PRN validation, code_sp rounding, state machine (idle→acq→idle backoff), signal params, nav init |
+| `test_logger` | 11 | init, level filtering, sim time, file mirroring, semantic macros, gnss_log callback/level/userdata |
+| `test_receiver` | 6 | init/free lifecycle, missing file, multi-PRN, config propagation, code_sp consistency, tiny-file run |
 
 ### Integration tests (`tests/validation/`)
 
