@@ -1,13 +1,13 @@
 #include "ephemeris.h"
 #include <string.h>
 
-void gr_ephemeris_init(gr_ephemeris_t *e, int prn)
+void e1b_ephemeris_init(e1b_ephemeris_t *e, int prn)
 {
     memset(e, 0, sizeof(*e));
     e->prn = prn;
 }
 
-bool gr_ephemeris_is_valid(const gr_ephemeris_t *e)
+bool e1b_ephemeris_is_valid(const e1b_ephemeris_t *e)
 {
     /* Uses orbit/clock *values* (never legitimately 0) as the "decoded" signal,
      * NOT toc/toe (genuinely 0 at the Sunday-00:00 week boundary). Mirrors
@@ -21,7 +21,7 @@ bool gr_ephemeris_is_valid(const gr_ephemeris_t *e)
         && e->f0 != 0.0;           /* clock decoded (word 4)                */
 }
 
-int gr_ephemeris_pages(const gr_ephemeris_t *e)
+int e1b_ephemeris_pages(const e1b_ephemeris_t *e)
 {
     return __builtin_popcount(e->eph_mask);
 }

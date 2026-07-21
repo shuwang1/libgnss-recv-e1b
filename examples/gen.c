@@ -35,8 +35,8 @@ int main(int argc, char **argv)
     int nsv = 3;
     double noise_sigma = 0.12;
 
-    gr_ephemeris_t eph;
-    gr_ephemeris_init(&eph, 0);
+    e1b_ephemeris_t eph;
+    e1b_ephemeris_init(&eph, 0);
     eph.iode=42; eph.toe=36000; eph.toc=36000; eph.week=1234; eph.tow=36030;
     eph.a=29600000.0; eph.ecc=1.5e-4; eph.i0=0.96; eph.m0=0.5;
     eph.omg0=0.3; eph.omg=-1.0; eph.omg_dot=-5.0e-9; eph.deln=2.6e-9;
@@ -50,18 +50,18 @@ int main(int argc, char **argv)
     int si = 0;
     for (int r = 0; r < reps; r++)
         for (uint8_t wt = 1; wt <= 5; wt++) {
-            gr_inav_word_t w; gr_inav_encode_word(&eph, wt, &w);
-            gr_inav_encode_page(&w, stream + si); si += 500;
+            e1b_inav_word_t w; e1b_inav_encode_word(&eph, wt, &w);
+            e1b_inav_encode_page(&w, stream + si); si += 500;
         }
 
-    gr_signal_e1b_t sig[8];
-    for (int i = 0; i < nsv; i++) gr_signal_e1b_init(&sig[i], svs[i].prn);
+    e1b_signal_e1b_t sig[8];
+    for (int i = 0; i < nsv; i++) e1b_signal_e1b_init(&sig[i], svs[i].prn);
 
     long total = (long)(seconds * fs);
     FILE *fp = fopen(out, "wb");
     if (!fp) { fprintf(stderr, "cannot open %s\n", out); return 1; }
 
-    const double fc = GR_L1_HZ;
+    const double fc = E1B_L1_HZ;
     float *chunk = malloc(sizeof(float) * 2 * 65536);
     long done = 0;
     while (done < total) {
@@ -71,10 +71,10 @@ int main(int argc, char **argv)
             double t = (double)n / fs;
             double re = 0.0, im = 0.0;
             for (int s = 0; s < nsv; s++) {
-                double subrate = GR_E1_SUBCHIP_RATE * (1.0 + svs[s].dopp / fc);
+                double subrate = E1B_E1_SUBCHIP_RATE * (1.0 + svs[s].dopp / fc);
                 double chip = subrate * t + svs[s].off * 2.0; /* off in chips -> sub-chips */
-                long period_idx = (long)floor(chip / GR_E1_CODE_LEN);
-                long idx = ((long)floor(chip)) % GR_E1_CODE_LEN; if (idx<0) idx+=GR_E1_CODE_LEN;
+                long period_idx = (long)floor(chip / E1B_E1_CODE_LEN);
+                long idx = ((long)floor(chip)) % E1B_E1_CODE_LEN; if (idx<0) idx+=E1B_E1_CODE_LEN;
                 uint8_t sym = stream[((period_idx % stream_len)+stream_len)%stream_len];
                 double d = sym ? 1.0 : -1.0;
                 double c = d * sig[s].code[idx];

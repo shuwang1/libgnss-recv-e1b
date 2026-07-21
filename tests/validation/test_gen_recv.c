@@ -112,11 +112,11 @@ int main(void)
     }
 
     /* ---- 3. synthesize IQ via the generator's PHY ---- */
-    int  code_sp       = (int)(fs * GR_E1_CODE_PERIOD);
-    long total_periods = (long)(duration / GR_E1_CODE_PERIOD);
+    int  code_sp       = (int)(fs * E1B_E1_CODE_PERIOD);
+    long total_periods = (long)(duration / E1B_E1_CODE_PERIOD);
     long total_samples = total_periods * code_sp;
 
-    gr_cf_t *buf = (gr_cf_t *)malloc((size_t)total_samples * sizeof(gr_cf_t));
+    e1b_cf_t *buf = (e1b_cf_t *)malloc((size_t)total_samples * sizeof(e1b_cf_t));
     if (!buf) { printf("alloc FAIL (%ld samples)\n", total_samples); return 1; }
 
     gen_e1b_synth_cfg_t cfg = {
@@ -132,28 +132,28 @@ int main(void)
     if (nsamp < 0) { printf("PHY synth FAIL\n"); return 1; }
 
     /* ---- 4. run the receiver channel ---- */
-    gr_channel_t ch;
-    gr_channel_init(&ch, prn, fs, 0.0, false, true);
-    gr_channel_admit_acquisition(&ch);
+    e1b_channel_t ch;
+    e1b_channel_init(&ch, prn, fs, 0.0, false, true);
+    e1b_channel_admit_acquisition(&ch);
 
     for (long k = 1; k < total_periods; k++) {
-        gr_channel_process(&ch, buf + (k - 1) * code_sp,
-                           (double)k * GR_E1_CODE_PERIOD);
-        if (gr_channel_wants_acq(&ch))
-            gr_channel_admit_acquisition(&ch);
+        e1b_channel_process(&ch, buf + (k - 1) * code_sp,
+                           (double)k * E1B_E1_CODE_PERIOD);
+        if (e1b_channel_wants_acq(&ch))
+            e1b_channel_admit_acquisition(&ch);
     }
 
     /* ---- 5. verify decoded ephemeris ---- */
-    const gr_ephemeris_t *e = &ch.nav.eph;
+    const e1b_ephemeris_t *e = &ch.nav.eph;
 
     printf("\n== gen→recv E1-B PRN%d  dopp=%.0f Hz  %.0fs  CN0=%.0f ==\n",
            prn, doppler, duration, cn0);
     printf("  cn0=%.1f  words_ok=%lu  eph_pages=%d/5  valid=%d  anchored=%d\n",
-           ch.cn0, ch.nav.words_ok, gr_ephemeris_pages(e),
-           gr_ephemeris_is_valid(e), ch.nav.has_anchor);
+           ch.cn0, ch.nav.words_ok, e1b_ephemeris_pages(e),
+           e1b_ephemeris_is_valid(e), ch.nav.has_anchor);
 
     int ok = 1;
-    if (!gr_ephemeris_is_valid(e)) {
+    if (!e1b_ephemeris_is_valid(e)) {
         printf("  FAIL: no valid ephemeris\n"); ok = 0;
     } else {
         if (e->week != 1234)
@@ -173,7 +173,7 @@ int main(void)
     }
     printf("== %s ==\n\n", ok ? "PASS" : "FAIL");
 
-    gr_channel_free(&ch);
+    e1b_channel_free(&ch);
     free(buf);
     free(stream);
     return ok ? 0 : 1;

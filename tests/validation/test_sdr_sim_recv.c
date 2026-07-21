@@ -24,10 +24,10 @@ int main(int argc, char *argv[])
 
     const char *path = argv[1];
 
-    gr_receiver_config_t cfg;
+    e1b_receiver_config_t cfg;
     memset(&cfg, 0, sizeof(cfg));
     cfg.path = path;
-    cfg.fmt  = GR_IQ_2XI16;
+    cfg.fmt  = E1B_IQ_2XI16;
     cfg.fs   = 2484000.0;
     cfg.fi   = 0.0;
     cfg.invert_spectrum = false;
@@ -57,24 +57,24 @@ int main(int argc, char *argv[])
     for (int i = 0; i < cfg.n_prns; i++) printf(" %d", cfg.prns[i]);
     printf("\n\n");
 
-    gr_receiver_t rx;
-    if (gr_receiver_init(&rx, &cfg) != 0) {
+    e1b_receiver_t rx;
+    if (e1b_receiver_init(&rx, &cfg) != 0) {
         printf("FAIL: could not open recording\n");
         return 1;
     }
 
-    gr_receiver_run(&rx);
+    e1b_receiver_run(&rx);
 
     /* Count decoded ephemerides */
     int n_valid = 0;
     int n_tracked = 0;
     printf("\n== Results ==\n");
     for (int i = 0; i < rx.n_chans; i++) {
-        const gr_channel_t *ch = &rx.chans[i];
-        const gr_ephemeris_t *e = &ch->nav.eph;
-        int valid = gr_ephemeris_is_valid(e);
-        int pages = gr_ephemeris_pages(e);
-        if (ch->state == GR_ST_TRACK || ch->trk_streak > 0) n_tracked++;
+        const e1b_channel_t *ch = &rx.chans[i];
+        const e1b_ephemeris_t *e = &ch->nav.eph;
+        int valid = e1b_ephemeris_is_valid(e);
+        int pages = e1b_ephemeris_pages(e);
+        if (ch->state == E1B_ST_TRACK || ch->trk_streak > 0) n_tracked++;
         if (valid) n_valid++;
         printf("  E%02d: cn0=%5.1f  words_ok=%-4lu eph=%d/5  valid=%d  anchored=%d\n",
                ch->prn, ch->cn0, ch->nav.words_ok, pages, valid, ch->nav.has_anchor);
@@ -86,6 +86,6 @@ int main(int argc, char *argv[])
     int ok = (n_valid > 0);
     printf("== %s ==\n", ok ? "PASS" : "FAIL");
 
-    gr_receiver_free(&rx);
+    e1b_receiver_free(&rx);
     return ok ? 0 : 1;
 }

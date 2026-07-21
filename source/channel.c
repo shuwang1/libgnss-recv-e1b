@@ -29,30 +29,30 @@
 
 static double dll_tau(double disc_gain) { return 0.25 / (B_DLL * disc_gain); }
 
-static double cd_norm(gr_cd_t c) { return sqrt(c.re * c.re + c.im * c.im); }
-static double cd_norm_sqr(gr_cd_t c) { return c.re * c.re + c.im * c.im; }
+static double cd_norm(e1b_cd_t c) { return sqrt(c.re * c.re + c.im * c.im); }
+static double cd_norm_sqr(e1b_cd_t c) { return c.re * c.re + c.im * c.im; }
 
 /* Resample the ±1 BOC replica to code_sp real samples (ZOH). */
-static void resample_code(const gr_channel_t *ch, float *out)
+static void resample_code(const e1b_channel_t *ch, float *out)
 {
     for (int i = 0; i < ch->code_sp; i++)
         out[i] = (float)ch->sig.code[(long)i * ch->code_len / ch->code_sp];
 }
 
-int gr_channel_init(gr_channel_t *ch, int prn, double fs, double fi,
+int e1b_channel_init(e1b_channel_t *ch, int prn, double fs, double fi,
                     bool invert_spectrum, bool verbose)
 {
     memset(ch, 0, sizeof(*ch));
-    if (gr_signal_e1b_init(&ch->sig, prn) != 0)
+    if (e1b_signal_e1b_init(&ch->sig, prn) != 0)
         return -1;
     ch->prn = prn;
-    ch->fc = GR_L1_HZ;
+    ch->fc = E1B_L1_HZ;
     ch->fs = fs;
     ch->fi = fi;
     ch->invert_spectrum = invert_spectrum;
     ch->verbose = verbose;
-    ch->code_sec = GR_E1_CODE_PERIOD;
-    ch->code_len = GR_E1_CODE_LEN;                    /* 8184 BOC sub-chips */
+    ch->code_sec = E1B_E1_CODE_PERIOD;
+    ch->code_len = E1B_E1_CODE_LEN;                    /* 8184 BOC sub-chips */
     /* Round (not truncate): fs from a "4.092M" CLI arg is 4091999.999... in
      * double, so truncation gives 16367 instead of 16368 and the period is one
      * sample short every code period (the code walks off in seconds). The
@@ -60,93 +60,93 @@ int gr_channel_init(gr_channel_t *ch, int prn, double fs, double fi,
      * rate-trim integrator. */
     ch->code_sp = (int)llround(fs * ch->code_sec);
     ch->tau_dll = dll_tau(DLL_DISC_GAIN_BOC);
-    ch->state = GR_ST_IDLE;
-    ch->acq_n = (int)gr_next_pow2((size_t)2 * ch->code_sp);
+    ch->state = E1B_ST_IDLE;
+    ch->acq_n = (int)e1b_next_pow2((size_t)2 * ch->code_sp);
 
-    if (gr_fft_init(&ch->fft, ch->acq_n) != 0)
+    if (e1b_fft_init(&ch->fft, ch->acq_n) != 0)
         return -1;
 
     /* Acquisition replica: resampled ±1 code, zero-padded to acq_n, forward FFT. */
-    ch->replica_fft = gr_fft_alloc(ch->acq_n);
-    gr_cf_t *rc = gr_fft_alloc(ch->acq_n);
-    if (!ch->replica_fft || !rc) { gr_fft_dealloc(rc); return -1; }
-    memset(rc, 0, (size_t)ch->acq_n * sizeof(gr_cf_t));
+    ch->replica_fft = e1b_fft_alloc(ch->acq_n);
+    e1b_cf_t *rc = e1b_fft_alloc(ch->acq_n);
+    if (!ch->replica_fft || !rc) { e1b_fft_dealloc(rc); return -1; }
+    memset(rc, 0, (size_t)ch->acq_n * sizeof(e1b_cf_t));
     for (int i = 0; i < ch->code_sp; i++)
-        rc[i] = gr_cf((float)ch->sig.code[(long)i * ch->code_len / ch->code_sp], 0.0f);
-    gr_fft_forward(&ch->fft, rc, ch->replica_fft);
-    gr_fft_dealloc(rc);
+        rc[i] = e1b_cf((float)ch->sig.code[(long)i * ch->code_len / ch->code_sp], 0.0f);
+    e1b_fft_forward(&ch->fft, rc, ch->replica_fft);
+    e1b_fft_dealloc(rc);
 
-    ch->acq_mix    = gr_fft_alloc(ch->acq_n);
-    ch->acq_fftbuf = gr_fft_alloc(ch->acq_n);
+    ch->acq_mix    = e1b_fft_alloc(ch->acq_n);
+    ch->acq_fftbuf = e1b_fft_alloc(ch->acq_n);
     ch->prn_code   = (float *)malloc((size_t)ch->code_sp * sizeof(float));
-    ch->scratch    = (gr_cf_t *)malloc((size_t)ch->code_sp * sizeof(gr_cf_t));
+    ch->scratch    = (e1b_cf_t *)malloc((size_t)ch->code_sp * sizeof(e1b_cf_t));
     if (!ch->acq_mix || !ch->acq_fftbuf || !ch->prn_code || !ch->scratch)
         return -1;
     resample_code(ch, ch->prn_code);
 
-    gr_inav_init(&ch->nav, prn);
-    ch->state = GR_ST_IDLE;
+    e1b_inav_init(&ch->nav, prn);
+    ch->state = E1B_ST_IDLE;
     ch->wants_acq = true;   /* born idle, wanting to search */
     return 0;
 }
 
-static void acq_free_grid(gr_channel_t *ch)
+static void acq_free_grid(e1b_channel_t *ch)
 {
     if (ch->sum_p) {
-        for (int i = 0; i < GR_DOPPLER_SPREAD_BINS; i++)
+        for (int i = 0; i < E1B_DOPPLER_SPREAD_BINS; i++)
             free(ch->sum_p[i]);
         free(ch->sum_p);
         ch->sum_p = NULL;
     }
 }
 
-void gr_channel_free(gr_channel_t *ch)
+void e1b_channel_free(e1b_channel_t *ch)
 {
     acq_free_grid(ch);
-    gr_fft_dealloc(ch->replica_fft);
-    gr_fft_dealloc(ch->acq_mix);
-    gr_fft_dealloc(ch->acq_fftbuf);
+    e1b_fft_dealloc(ch->replica_fft);
+    e1b_fft_dealloc(ch->acq_mix);
+    e1b_fft_dealloc(ch->acq_fftbuf);
     free(ch->prn_code);
     free(ch->scratch);
-    gr_fft_free(&ch->fft);
+    e1b_fft_free(&ch->fft);
 }
 
-bool gr_channel_is_tracking(const gr_channel_t *ch) { return ch->state == GR_ST_TRACK; }
-bool gr_channel_is_acquiring(const gr_channel_t *ch) { return ch->state == GR_ST_ACQ; }
-bool gr_channel_wants_acq(const gr_channel_t *ch)
+bool e1b_channel_is_tracking(const e1b_channel_t *ch) { return ch->state == E1B_ST_TRACK; }
+bool e1b_channel_is_acquiring(const e1b_channel_t *ch) { return ch->state == E1B_ST_ACQ; }
+bool e1b_channel_wants_acq(const e1b_channel_t *ch)
 {
-    return ch->wants_acq && ch->state == GR_ST_IDLE;
+    return ch->wants_acq && ch->state == E1B_ST_IDLE;
 }
-bool gr_channel_ephemeris_complete(const gr_channel_t *ch)
+bool e1b_channel_ephemeris_complete(const e1b_channel_t *ch)
 {
-    return gr_ephemeris_is_valid(&ch->nav.eph);
+    return e1b_ephemeris_is_valid(&ch->nav.eph);
 }
 
 /* === prompt ring === */
-static void prompt_push(gr_channel_t *ch, gr_cd_t v)
+static void prompt_push(e1b_channel_t *ch, e1b_cd_t v)
 {
-    if (ch->prompt_count == GR_PROMPT_RING) {
-        memmove(&ch->prompt[0], &ch->prompt[1], (GR_PROMPT_RING - 1) * sizeof(gr_cd_t));
+    if (ch->prompt_count == E1B_PROMPT_RING) {
+        memmove(&ch->prompt[0], &ch->prompt[1], (E1B_PROMPT_RING - 1) * sizeof(e1b_cd_t));
         ch->prompt_count--;
     }
     ch->prompt[ch->prompt_count++] = v;
 }
-static gr_cd_t prompt_back(const gr_channel_t *ch) { return ch->prompt[ch->prompt_count - 1]; }
-static gr_cd_t prompt_from_back(const gr_channel_t *ch, int k) { return ch->prompt[ch->prompt_count - 1 - k]; }
+static e1b_cd_t prompt_back(const e1b_channel_t *ch) { return ch->prompt[ch->prompt_count - 1]; }
+static e1b_cd_t prompt_from_back(const e1b_channel_t *ch, int k) { return ch->prompt[ch->prompt_count - 1 - k]; }
 
 /* === state transitions === */
-static void idle_start(gr_channel_t *ch)
+static void idle_start(e1b_channel_t *ch)
 {
-    if (ch->state == GR_ST_TRACK && ch->verbose)
+    if (ch->state == E1B_ST_TRACK && ch->verbose)
         fprintf(stderr, "E%02d: LOST cn0=%.1f ts=%.3f\n", ch->prn, ch->cn0, ch->ts_sec);
     acq_free_grid(ch);
-    ch->state = GR_ST_IDLE;
+    ch->state = E1B_ST_IDLE;
     ch->num_idl_periods = 0;
     ch->num_trk_periods = 0;
     ch->num_acq_periods = 0;
 }
 
-static void tracking_init(gr_channel_t *ch)
+static void tracking_init(e1b_channel_t *ch)
 {
     ch->doppler_hz = 0.0;
     ch->cn0 = 0.0;
@@ -165,17 +165,17 @@ static void tracking_init(gr_channel_t *ch)
     ch->num_tx_codes = 0.0;
     ch->prompt_count = 0;
     memset(&ch->meas, 0, sizeof(ch->meas));
-    gr_inav_reset(&ch->nav);
+    e1b_inav_reset(&ch->nav);
 }
 
-static void tracking_start(gr_channel_t *ch, double doppler_hz, double cn0,
+static void tracking_start(e1b_channel_t *ch, double doppler_hz, double cn0,
                            double code_off_sec, int code_offset_idx)
 {
     if (ch->verbose)
         fprintf(stderr, "E%02d: LOCK cn0=%.1f dopp=%5.0f code_off=%4d ts=%.3f\n",
                 ch->prn, cn0, doppler_hz, code_offset_idx, ch->ts_sec);
     tracking_init(ch);
-    ch->state = GR_ST_TRACK;
+    ch->state = E1B_ST_TRACK;
     ch->num_acq_fails = 0;
     ch->locks += 1;
     ch->trk_streak = 0;
@@ -186,35 +186,35 @@ static void tracking_start(gr_channel_t *ch, double doppler_hz, double cn0,
 }
 
 /* === acquisition === */
-static void acquisition_start(gr_channel_t *ch)
+static void acquisition_start(e1b_channel_t *ch)
 {
     acq_free_grid(ch);
-    ch->sum_p = (float **)calloc(GR_DOPPLER_SPREAD_BINS, sizeof(float *));
-    for (int i = 0; i < GR_DOPPLER_SPREAD_BINS; i++)
+    ch->sum_p = (float **)calloc(E1B_DOPPLER_SPREAD_BINS, sizeof(float *));
+    for (int i = 0; i < E1B_DOPPLER_SPREAD_BINS; i++)
         ch->sum_p[i] = (float *)calloc((size_t)ch->code_sp, sizeof(float));
     ch->num_acq_periods = 0;
     ch->num_idl_periods = 0;
     ch->num_trk_periods = 0;
-    ch->state = GR_ST_ACQ;
+    ch->state = E1B_ST_ACQ;
 }
 
-static void acquisition_process(gr_channel_t *ch, const gr_cf_t *window)
+static void acquisition_process(e1b_channel_t *ch, const e1b_cf_t *window)
 {
-    const double step_hz = 2.0 * GR_DOPPLER_SPREAD_HZ / GR_DOPPLER_SPREAD_BINS;
+    const double step_hz = 2.0 * E1B_DOPPLER_SPREAD_HZ / E1B_DOPPLER_SPREAD_BINS;
     const int two_sp = 2 * ch->code_sp;
 
-    for (int b = 0; b < GR_DOPPLER_SPREAD_BINS; b++) {
-        double doppler_hz = -GR_DOPPLER_SPREAD_HZ + b * step_hz;
-        memset(ch->acq_mix, 0, (size_t)ch->acq_n * sizeof(gr_cf_t));
-        memcpy(ch->acq_mix, window, (size_t)two_sp * sizeof(gr_cf_t));
-        gr_doppler_shift(ch->acq_mix, two_sp, ch->fi + doppler_hz, 0.0, ch->fs);
-        gr_fft_forward(&ch->fft, ch->acq_mix, ch->acq_fftbuf);
+    for (int b = 0; b < E1B_DOPPLER_SPREAD_BINS; b++) {
+        double doppler_hz = -E1B_DOPPLER_SPREAD_HZ + b * step_hz;
+        memset(ch->acq_mix, 0, (size_t)ch->acq_n * sizeof(e1b_cf_t));
+        memcpy(ch->acq_mix, window, (size_t)two_sp * sizeof(e1b_cf_t));
+        e1b_doppler_shift(ch->acq_mix, two_sp, ch->fi + doppler_hz, 0.0, ch->fs);
+        e1b_fft_forward(&ch->fft, ch->acq_mix, ch->acq_fftbuf);
         for (int k = 0; k < ch->acq_n; k++)
-            ch->acq_fftbuf[k] = gr_cf_mul_conj(ch->acq_fftbuf[k], ch->replica_fft[k]);
-        gr_fft_inverse(&ch->fft, ch->acq_fftbuf, ch->acq_mix);
+            ch->acq_fftbuf[k] = e1b_cf_mul_conj(ch->acq_fftbuf[k], ch->replica_fft[k]);
+        e1b_fft_inverse(&ch->fft, ch->acq_fftbuf, ch->acq_mix);
         float *row = ch->sum_p[b];
         for (int k = 0; k < ch->code_sp; k++)
-            row[k] += gr_cf_norm_sqr(ch->acq_mix[k]);
+            row[k] += e1b_cf_norm_sqr(ch->acq_mix[k]);
     }
 
     ch->num_acq_periods += 1;
@@ -224,16 +224,16 @@ static void acquisition_process(gr_channel_t *ch, const gr_cf_t *window)
     /* Peak over the (Doppler, code-phase) surface + total power for the C/N0. */
     int idx = 0, code_offset_idx = 0;
     double p_peak = 0.0, p_total = 0.0;
-    for (int b = 0; b < GR_DOPPLER_SPREAD_BINS; b++) {
+    for (int b = 0; b < E1B_DOPPLER_SPREAD_BINS; b++) {
         const float *row = ch->sum_p[b];
         size_t j; float v;
-        gr_max_with_idx(row, (size_t)ch->code_sp, &j, &v);
+        e1b_max_with_idx(row, (size_t)ch->code_sp, &j, &v);
         if (v > p_peak) { idx = b; p_peak = v; code_offset_idx = (int)j; }
         for (int k = 0; k < ch->code_sp; k++) p_total += row[k];
     }
-    double doppler_hz = -GR_DOPPLER_SPREAD_HZ + idx * step_hz;
+    double doppler_hz = -E1B_DOPPLER_SPREAD_HZ + idx * step_hz;
     double code_off_sec = (double)code_offset_idx / ch->code_sp * ch->code_sec;
-    double p_avg = p_total / ch->code_sp / GR_DOPPLER_SPREAD_BINS;
+    double p_avg = p_total / ch->code_sp / E1B_DOPPLER_SPREAD_BINS;
     double cn0 = 10.0 * log10((p_peak - p_avg) / p_avg / ch->code_sec);
     ch->acq_cn0 = cn0;
 
@@ -246,7 +246,7 @@ static void acquisition_process(gr_channel_t *ch, const gr_cf_t *window)
     }
 }
 
-static void idle_process(gr_channel_t *ch)
+static void idle_process(e1b_channel_t *ch)
 {
     ch->num_idl_periods += 1;
     double idle = (ch->num_acq_fails <= ACQ_FAIL_GRACE)
@@ -258,24 +258,24 @@ static void idle_process(gr_channel_t *ch)
         ch->wants_acq = true;
 }
 
-void gr_channel_admit_acquisition(gr_channel_t *ch)
+void e1b_channel_admit_acquisition(e1b_channel_t *ch)
 {
     ch->wants_acq = false;
     acquisition_start(ch);
 }
 
 /* === tracking === */
-static double trk_elapsed(const gr_channel_t *ch)
+static double trk_elapsed(const e1b_channel_t *ch)
 {
     return ch->num_trk_periods * ch->code_sec;
 }
 
 /* Fused E/P/L/noise correlation (channel.rs correlate). */
-static void correlate(const gr_cf_t *sig, const float *code, int len,
+static void correlate(const e1b_cf_t *sig, const float *code, int len,
                       int pos, int pos_noise,
-                      gr_cd_t *p, gr_cd_t *e, gr_cd_t *l, gr_cd_t *nz)
+                      e1b_cd_t *p, e1b_cd_t *e, e1b_cd_t *l, e1b_cd_t *nz)
 {
-    gr_cd_t P = {0,0}, E = {0,0}, L = {0,0}, N = {0,0};
+    e1b_cd_t P = {0,0}, E = {0,0}, L = {0,0}, N = {0,0};
     for (int j = 0; j < len; j++) {
         float sr = sig[j].re, si = sig[j].im, cj = code[j];
         P.re += sr * cj; P.im += si * cj;
@@ -296,7 +296,7 @@ static void correlate(const gr_cf_t *sig, const float *code, int len,
     *p = P; *e = E; *l = L; *nz = N;
 }
 
-static void advance_code_and_carrier_phase(gr_channel_t *ch)
+static void advance_code_and_carrier_phase(e1b_channel_t *ch)
 {
     double tau = ch->code_sec;
     double fc_cur = ch->fi + ch->doppler_hz;
@@ -319,8 +319,8 @@ static void advance_code_and_carrier_phase(gr_channel_t *ch)
     ch->last_code_off_samples = code_off;
 }
 
-static void tracking_compute_correlation(gr_channel_t *ch, const gr_cf_t *window,
-                                         gr_cd_t *p, gr_cd_t *e, gr_cd_t *l, gr_cd_t *nz)
+static void tracking_compute_correlation(e1b_channel_t *ch, const e1b_cf_t *window,
+                                         e1b_cd_t *p, e1b_cd_t *e, e1b_cd_t *l, e1b_cd_t *nz)
 {
     int n = ch->code_sp;
     int code_idx = (int)ch->last_code_off_samples;   /* trunc toward zero */
@@ -328,8 +328,8 @@ static void tracking_compute_correlation(gr_channel_t *ch, const gr_cf_t *window
     if (lo < 0) lo = 0;
     if (lo + n > 2 * n) lo = 2 * n - n; /* clamp within the 2-period window */
 
-    memcpy(ch->scratch, window + lo, (size_t)n * sizeof(gr_cf_t));
-    gr_doppler_shift(ch->scratch, n, ch->fi + ch->doppler_hz, ch->phi, ch->fs);
+    memcpy(ch->scratch, window + lo, (size_t)n * sizeof(e1b_cf_t));
+    e1b_doppler_shift(ch->scratch, n, ch->fi + ch->doppler_hz, ch->phi, ch->fs);
 
     double sp_per_chip = ch->code_sec * ch->fs / ch->code_len;
     int pos = (int)(SP_CORR * sp_per_chip);
@@ -339,11 +339,11 @@ static void tracking_compute_correlation(gr_channel_t *ch, const gr_cf_t *window
     correlate(ch->scratch, ch->prn_code, n, pos, pos_noise, p, e, l, nz);
 }
 
-static void run_fll(gr_channel_t *ch)
+static void run_fll(e1b_channel_t *ch)
 {
     if (ch->num_trk_periods < 2) return;
-    gr_cd_t c1 = prompt_from_back(ch, 0);
-    gr_cd_t c2 = prompt_from_back(ch, 1);
+    e1b_cd_t c1 = prompt_from_back(ch, 0);
+    e1b_cd_t c2 = prompt_from_back(ch, 1);
     double dot = c1.re * c2.re + c1.im * c2.im;
     double cross = c1.re * c2.im - c1.im * c2.re;
     if (dot == 0.0) return;
@@ -352,7 +352,7 @@ static void run_fll(gr_channel_t *ch)
     ch->doppler_hz -= b / 0.25 * err_freq;
 }
 
-static void run_pll(gr_channel_t *ch, gr_cd_t p)
+static void run_pll(e1b_channel_t *ch, e1b_cd_t p)
 {
     if (p.re == 0.0) return;
     double err_phase = atan(p.im / p.re) / 2.0 / M_PI;
@@ -361,7 +361,7 @@ static void run_pll(gr_channel_t *ch, gr_cd_t p)
     ch->err_phase = err_phase;
 }
 
-static void run_dll(gr_channel_t *ch, gr_cd_t e, gr_cd_t l)
+static void run_dll(e1b_channel_t *ch, e1b_cd_t e, e1b_cd_t l)
 {
     int n = (int)(T_DLL / ch->code_sec);
     if (n < 1) n = 1;
@@ -388,7 +388,7 @@ static void run_dll(gr_channel_t *ch, gr_cd_t e, gr_cd_t l)
     ch->sum_corr_l = 0.0;
 }
 
-static void update_cn0(gr_channel_t *ch, gr_cd_t p, gr_cd_t nz)
+static void update_cn0(e1b_channel_t *ch, e1b_cd_t p, e1b_cd_t nz)
 {
     ch->sum_corr_p += cd_norm_sqr(p);
     ch->sum_corr_noise += cd_norm_sqr(nz);
@@ -406,7 +406,7 @@ static void update_cn0(gr_channel_t *ch, gr_cd_t p, gr_cd_t nz)
 }
 
 /* Galileo half-symbol-rate Costas false-lock monitor (channel.rs). */
-static void monitor_code_carrier_consistency(gr_channel_t *ch)
+static void monitor_code_carrier_consistency(e1b_channel_t *ch)
 {
     double tx_phase = trk_elapsed(ch) - ch->code_off_sec;
     if (ch->tx_phase_ref == 0.0) {
@@ -434,10 +434,10 @@ static void monitor_code_carrier_consistency(gr_channel_t *ch)
     ch->tx_phase_ref = tx_phase;
 }
 
-static void tracking_process(gr_channel_t *ch, const gr_cf_t *window)
+static void tracking_process(e1b_channel_t *ch, const e1b_cf_t *window)
 {
     advance_code_and_carrier_phase(ch);
-    gr_cd_t p, e, l, nz;
+    e1b_cd_t p, e, l, nz;
     tracking_compute_correlation(ch, window, &p, &e, &l, &nz);
 
     prompt_push(ch, p);
@@ -465,7 +465,7 @@ static void tracking_process(gr_channel_t *ch, const gr_cf_t *window)
     update_cn0(ch, p, nz);
 
     if (trk_elapsed(ch) >= T_NPULLIN)
-        gr_inav_feed(&ch->nav, p.re, ch->ts_sec, ch->meas.trk_phase);
+        e1b_inav_feed(&ch->nav, p.re, ch->ts_sec, ch->meas.trk_phase);
 
     monitor_code_carrier_consistency(ch);
     ch->meas.cn0 = ch->cn0;
@@ -479,12 +479,12 @@ static void tracking_process(gr_channel_t *ch, const gr_cf_t *window)
         idle_start(ch);
 }
 
-void gr_channel_process(gr_channel_t *ch, const gr_cf_t *window, double ts_sec)
+void e1b_channel_process(e1b_channel_t *ch, const e1b_cf_t *window, double ts_sec)
 {
     ch->ts_sec = ts_sec;
     switch (ch->state) {
-    case GR_ST_ACQ:   acquisition_process(ch, window); break;
-    case GR_ST_TRACK: tracking_process(ch, window); break;
-    case GR_ST_IDLE:  idle_process(ch); break;
+    case E1B_ST_ACQ:   acquisition_process(ch, window); break;
+    case E1B_ST_TRACK: tracking_process(ch, window); break;
+    case E1B_ST_IDLE:  idle_process(ch); break;
     }
 }

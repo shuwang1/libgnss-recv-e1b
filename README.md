@@ -127,7 +127,7 @@ lib/                 vendored dependencies (git submodules)
 
 | test | tests | covers |
 |---|---|---|
-| `test_bits` | 7 | `gr_getbitu`, `gr_getbits`, `gr_getbitu2`, `gr_getbits2`, `gr_setbitu`, `gr_xor_bits` |
+| `test_bits` | 7 | `e1b_getbitu`, `e1b_getbits`, `e1b_getbitu2`, `e1b_getbits2`, `e1b_setbitu`, `e1b_xor_bits` |
 | `test_signal` | 2 | BOC(1,1) code bipolarity, DC balance, autocorrelation peak |
 | `test_dsp` | 13 | complex arithmetic, norm, correlate, max_with_idx, doppler_shift |
 | `test_fft` | 6 | next_pow2, impulse/random round-trip, Parseval, aligned alloc |

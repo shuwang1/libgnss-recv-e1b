@@ -6,8 +6,8 @@
  * plus derived GST seconds; the scope of this port stops at emitting the
  * ephemeris, so no orbit propagation / Epoch algebra is needed here.
  */
-#ifndef GR_EPHEMERIS_H
-#define GR_EPHEMERIS_H
+#ifndef E1B_EPHEMERIS_H
+#define E1B_EPHEMERIS_H
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -61,14 +61,14 @@ typedef struct {
      * broadcast ephemeris.
      */
     uint8_t eph_mask;
-} gr_ephemeris_t;
+} e1b_ephemeris_t;
 
-void gr_ephemeris_init(gr_ephemeris_t *e, int prn);
+void e1b_ephemeris_init(e1b_ephemeris_t *e, int prn);
 
 /* True once orbit+clock decoded into a physically plausible set. */
-bool gr_ephemeris_is_valid(const gr_ephemeris_t *e);
+bool e1b_ephemeris_is_valid(const e1b_ephemeris_t *e);
 
 /* Number of distinct ephemeris-bearing I/NAV words decoded (word types 1-5). */
-int gr_ephemeris_pages(const gr_ephemeris_t *e);
+int e1b_ephemeris_pages(const e1b_ephemeris_t *e);
 
-#endif /* GR_EPHEMERIS_H */
+#endif /* E1B_EPHEMERIS_H */

@@ -20,9 +20,9 @@ static double urand(void) { rng ^= rng<<13; rng ^= rng>>7; rng ^= rng<<17;
 static double gauss(void) { double u1=urand(),u2=urand(); if(u1<1e-12)u1=1e-12;
     return sqrt(-2.0*log(u1))*cos(2.0*M_PI*u2); }
 
-static void sample_eph(gr_ephemeris_t *e)
+static void sample_eph(e1b_ephemeris_t *e)
 {
-    gr_ephemeris_init(e, 12);
+    e1b_ephemeris_init(e, 12);
     e->iode=42; e->toe=36000; e->toc=36000; e->week=1234; e->tow=36030;
     e->a=29600000.0; e->ecc=1.5e-4; e->i0=0.96; e->m0=0.5;
     e->omg0=0.3; e->omg=-1.0; e->omg_dot=-5.0e-9; e->deln=2.6e-9;
@@ -40,7 +40,7 @@ int main(void)
     const double duration = 14.0;
     const double amp = 1.0, noise_sigma = 0.22;
 
-    gr_ephemeris_t src; sample_eph(&src);
+    e1b_ephemeris_t src; sample_eph(&src);
 
     /* Build a continuous I/NAV symbol stream: words 1-5, several reps. */
     const int reps = 4;
@@ -49,52 +49,52 @@ int main(void)
     int si = 0;
     for (int rep = 0; rep < reps; rep++)
         for (uint8_t wt = 1; wt <= 5; wt++) {
-            gr_inav_word_t w; gr_inav_encode_word(&src, wt, &w);
-            gr_inav_encode_page(&w, stream + si);
+            e1b_inav_word_t w; e1b_inav_encode_word(&src, wt, &w);
+            e1b_inav_encode_page(&w, stream + si);
             si += 500;
         }
 
-    gr_signal_e1b_t sig;
-    gr_signal_e1b_init(&sig, prn);
-    int code_sp = (int)(fs * GR_E1_CODE_PERIOD);
-    long total_periods = (long)(duration / GR_E1_CODE_PERIOD);
+    e1b_signal_e1b_t sig;
+    e1b_signal_e1b_init(&sig, prn);
+    int code_sp = (int)(fs * E1B_E1_CODE_PERIOD);
+    long total_periods = (long)(duration / E1B_E1_CODE_PERIOD);
     long total = total_periods * code_sp;
-    gr_cf_t *buf = (gr_cf_t *)malloc((size_t)total * sizeof(gr_cf_t));
+    e1b_cf_t *buf = (e1b_cf_t *)malloc((size_t)total * sizeof(e1b_cf_t));
     if (!buf) { printf("alloc FAIL (%ld samples)\n", total); return 1; }
 
-    const double fc = GR_L1_HZ;
-    const double subchip_rate = GR_E1_SUBCHIP_RATE * (1.0 + doppler / fc);
+    const double fc = E1B_L1_HZ;
+    const double subchip_rate = E1B_E1_SUBCHIP_RATE * (1.0 + doppler / fc);
     for (long n = 0; n < total; n++) {
         double t = (double)n / fs;
         double chip = subchip_rate * t;                 /* sub-chips elapsed  */
-        long period_idx = (long)floor(chip / GR_E1_CODE_LEN);
-        long idx = ((long)floor(chip)) % GR_E1_CODE_LEN;
-        if (idx < 0) idx += GR_E1_CODE_LEN;
+        long period_idx = (long)floor(chip / E1B_E1_CODE_LEN);
+        long idx = ((long)floor(chip)) % E1B_E1_CODE_LEN;
+        if (idx < 0) idx += E1B_E1_CODE_LEN;
         uint8_t s = stream[period_idx % stream_len];
         double d = s ? 1.0 : -1.0;                       /* data symbol -> +/-1 */
         double c = d * sig.code[idx];
         double ph = 2.0 * M_PI * (fi + doppler) * t;
-        buf[n] = gr_cf((float)(amp*c*cos(ph) + noise_sigma*gauss()),
+        buf[n] = e1b_cf((float)(amp*c*cos(ph) + noise_sigma*gauss()),
                        (float)(amp*c*sin(ph) + noise_sigma*gauss()));
     }
 
-    gr_channel_t ch;
-    gr_channel_init(&ch, prn, fs, fi, false, true);
-    gr_channel_admit_acquisition(&ch);
+    e1b_channel_t ch;
+    e1b_channel_init(&ch, prn, fs, fi, false, true);
+    e1b_channel_admit_acquisition(&ch);
 
     for (long k = 1; k < total_periods; k++) {
-        gr_channel_process(&ch, buf + (k - 1) * code_sp, (double)k * GR_E1_CODE_PERIOD);
-        if (gr_channel_wants_acq(&ch)) gr_channel_admit_acquisition(&ch);
+        e1b_channel_process(&ch, buf + (k - 1) * code_sp, (double)k * E1B_E1_CODE_PERIOD);
+        if (e1b_channel_wants_acq(&ch)) e1b_channel_admit_acquisition(&ch);
     }
 
-    const gr_ephemeris_t *e = &ch.nav.eph;
+    const e1b_ephemeris_t *e = &ch.nav.eph;
     printf("\n== E2E E1-B PRN%d (dopp=%.0f, %.0fs) ==\n", prn, doppler, duration);
     printf("  cn0=%.1f  words_ok=%lu  eph_pages=%d/5  valid=%d  anchored=%d\n",
-           ch.cn0, ch.nav.words_ok, gr_ephemeris_pages(e),
-           gr_ephemeris_is_valid(e), ch.nav.has_anchor);
+           ch.cn0, ch.nav.words_ok, e1b_ephemeris_pages(e),
+           e1b_ephemeris_is_valid(e), ch.nav.has_anchor);
 
     int ok = 1;
-    if (!gr_ephemeris_is_valid(e)) { printf("  FAIL: no valid ephemeris\n"); ok = 0; }
+    if (!e1b_ephemeris_is_valid(e)) { printf("  FAIL: no valid ephemeris\n"); ok = 0; }
     else {
         if (e->week != src.week) { printf("  FAIL: week %u != %u\n", e->week, src.week); ok = 0; }
         if (e->toe != src.toe)   { printf("  FAIL: toe %u != %u\n", e->toe, src.toe); ok = 0; }
@@ -106,7 +106,7 @@ int main(void)
     }
     printf("== %s ==\n", ok ? "PASS" : "FAIL");
 
-    gr_channel_free(&ch);
+    e1b_channel_free(&ch);
     free(buf); free(stream);
     return ok ? 0 : 1;
 }

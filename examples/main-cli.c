@@ -44,9 +44,9 @@ int main(int argc, char **argv)
 {
     log_set_quiet(true);   /* silence libgnss-codes DEBUG spam */
 
-    gr_receiver_config_t cfg;
+    e1b_receiver_config_t cfg;
     memset(&cfg, 0, sizeof(cfg));
-    cfg.fmt = GR_IQ_2XF32;
+    cfg.fmt = E1B_IQ_2XF32;
     cfg.fs = 4.092e6;
     cfg.fi = 0.0;
     const char *json_path = NULL;
@@ -56,7 +56,7 @@ int main(int argc, char **argv)
         const char *a = argv[i];
         if (!strcmp(a, "-f") && i + 1 < argc) cfg.path = argv[++i];
         else if (!strcmp(a, "-t") && i + 1 < argc) {
-            cfg.fmt = gr_iq_format_from_str(argv[++i]);
+            cfg.fmt = e1b_iq_format_from_str(argv[++i]);
             have_fmt = true;
         }
         else if (!strcmp(a, "--fs") && i + 1 < argc) cfg.fs = parse_hz(argv[++i]);
@@ -80,32 +80,32 @@ int main(int argc, char **argv)
     }
 
     if (!cfg.path || !have_fmt) { usage(argv[0]); return 2; }
-    if (cfg.fmt == GR_IQ_UNKNOWN) { fprintf(stderr, "unknown -t format\n"); return 2; }
+    if (cfg.fmt == E1B_IQ_UNKNOWN) { fprintf(stderr, "unknown -t format\n"); return 2; }
     if (cfg.n_prns == 0)
         for (int p = 1; p <= 36; p++) cfg.prns[cfg.n_prns++] = p;
 
-    gr_receiver_t rx;
-    if (gr_receiver_init(&rx, &cfg) != 0) {
+    e1b_receiver_t rx;
+    if (e1b_receiver_init(&rx, &cfg) != 0) {
         fprintf(stderr, "failed to initialize receiver (open '%s'?)\n", cfg.path);
         return 1;
     }
     fprintf(stderr, "file: %s  %s  fs=%.3fMHz fi=%.3fMHz  %.1f s  %d PRNs\n",
-            cfg.path, gr_iq_format_name(cfg.fmt), cfg.fs / 1e6, cfg.fi / 1e6,
+            cfg.path, e1b_iq_format_name(cfg.fmt), cfg.fs / 1e6, cfg.fi / 1e6,
             rx.rec.total_sec, cfg.n_prns);
 
-    gr_receiver_run(&rx);
-    gr_receiver_report_human(&rx, stderr);
+    e1b_receiver_run(&rx);
+    e1b_receiver_report_human(&rx, stderr);
 
     if (json_path) {
         if (!strcmp(json_path, "-")) {
-            gr_receiver_report_json(&rx, stdout);
+            e1b_receiver_report_json(&rx, stdout);
         } else {
             FILE *jf = fopen(json_path, "w");
-            if (jf) { gr_receiver_report_json(&rx, jf); fclose(jf); }
+            if (jf) { e1b_receiver_report_json(&rx, jf); fclose(jf); }
             else fprintf(stderr, "could not open json '%s'\n", json_path);
         }
     }
 
-    gr_receiver_free(&rx);
+    e1b_receiver_free(&rx);
     return 0;
 }

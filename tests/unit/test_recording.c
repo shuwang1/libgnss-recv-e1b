@@ -11,27 +11,27 @@ void tearDown(void) {}
 /* ---- format parsing ---- */
 
 void test_format_from_str(void) {
-    TEST_ASSERT_EQUAL_INT(GR_IQ_2XF32,    gr_iq_format_from_str("2xf32"));
-    TEST_ASSERT_EQUAL_INT(GR_IQ_2XI16,    gr_iq_format_from_str("2xi16"));
-    TEST_ASSERT_EQUAL_INT(GR_IQ_2XI16_BE, gr_iq_format_from_str("2xi16-be"));
-    TEST_ASSERT_EQUAL_INT(GR_IQ_2XI8,     gr_iq_format_from_str("2xi8"));
-    TEST_ASSERT_EQUAL_INT(GR_IQ_RTLSDR,   gr_iq_format_from_str("rtlsdr-file"));
-    TEST_ASSERT_EQUAL_INT(GR_IQ_I8,       gr_iq_format_from_str("i8"));
-    TEST_ASSERT_EQUAL_INT(GR_IQ_4BIT,     gr_iq_format_from_str("4bit"));
-    TEST_ASSERT_EQUAL_INT(GR_IQ_2BIT,     gr_iq_format_from_str("2bit"));
-    TEST_ASSERT_EQUAL_INT(GR_IQ_1BIT,     gr_iq_format_from_str("1bit"));
+    TEST_ASSERT_EQUAL_INT(E1B_IQ_2XF32,    e1b_iq_format_from_str("2xf32"));
+    TEST_ASSERT_EQUAL_INT(E1B_IQ_2XI16,    e1b_iq_format_from_str("2xi16"));
+    TEST_ASSERT_EQUAL_INT(E1B_IQ_2XI16_BE, e1b_iq_format_from_str("2xi16-be"));
+    TEST_ASSERT_EQUAL_INT(E1B_IQ_2XI8,     e1b_iq_format_from_str("2xi8"));
+    TEST_ASSERT_EQUAL_INT(E1B_IQ_RTLSDR,   e1b_iq_format_from_str("rtlsdr-file"));
+    TEST_ASSERT_EQUAL_INT(E1B_IQ_I8,       e1b_iq_format_from_str("i8"));
+    TEST_ASSERT_EQUAL_INT(E1B_IQ_4BIT,     e1b_iq_format_from_str("4bit"));
+    TEST_ASSERT_EQUAL_INT(E1B_IQ_2BIT,     e1b_iq_format_from_str("2bit"));
+    TEST_ASSERT_EQUAL_INT(E1B_IQ_1BIT,     e1b_iq_format_from_str("1bit"));
 }
 
 void test_format_from_str_unknown(void) {
-    TEST_ASSERT_EQUAL_INT(GR_IQ_UNKNOWN, gr_iq_format_from_str("garbage"));
-    TEST_ASSERT_EQUAL_INT(GR_IQ_UNKNOWN, gr_iq_format_from_str(""));
+    TEST_ASSERT_EQUAL_INT(E1B_IQ_UNKNOWN, e1b_iq_format_from_str("garbage"));
+    TEST_ASSERT_EQUAL_INT(E1B_IQ_UNKNOWN, e1b_iq_format_from_str(""));
 }
 
 void test_format_name_roundtrip(void) {
-    for (int f = GR_IQ_2XF32; f < GR_IQ_UNKNOWN; f++) {
-        const char *name = gr_iq_format_name((gr_iq_format_t)f);
+    for (int f = E1B_IQ_2XF32; f < E1B_IQ_UNKNOWN; f++) {
+        const char *name = e1b_iq_format_name((e1b_iq_format_t)f);
         TEST_ASSERT_NOT_NULL(name);
-        TEST_ASSERT_EQUAL_INT(f, gr_iq_format_from_str(name));
+        TEST_ASSERT_EQUAL_INT(f, e1b_iq_format_from_str(name));
     }
 }
 
@@ -49,11 +49,11 @@ void test_recording_read_2xi16(void) {
     fwrite(raw, sizeof(int16_t), N * 2, fp);
     fclose(fp);
 
-    gr_recording_t rec;
-    TEST_ASSERT_EQUAL_INT(0, gr_recording_open(&rec, path, GR_IQ_2XI16, 1e6));
+    e1b_recording_t rec;
+    TEST_ASSERT_EQUAL_INT(0, e1b_recording_open(&rec, path, E1B_IQ_2XI16, 1e6));
 
-    gr_cf_t out[N];
-    TEST_ASSERT_EQUAL_INT(0, gr_recording_read(&rec, 0, N, out));
+    e1b_cf_t out[N];
+    TEST_ASSERT_EQUAL_INT(0, e1b_recording_read(&rec, 0, N, out));
 
     for (int i = 0; i < N; i++) {
         float exp_re = (float)raw[2*i]   / 32767.0f;
@@ -62,7 +62,7 @@ void test_recording_read_2xi16(void) {
         TEST_ASSERT_FLOAT_WITHIN(1e-4f, exp_im, out[i].im);
     }
 
-    gr_recording_close(&rec);
+    e1b_recording_close(&rec);
     remove(path);
 }
 
@@ -80,25 +80,25 @@ void test_recording_read_2xf32(void) {
     fwrite(raw, sizeof(float), N * 2, fp);
     fclose(fp);
 
-    gr_recording_t rec;
-    TEST_ASSERT_EQUAL_INT(0, gr_recording_open(&rec, path, GR_IQ_2XF32, 2e6));
+    e1b_recording_t rec;
+    TEST_ASSERT_EQUAL_INT(0, e1b_recording_open(&rec, path, E1B_IQ_2XF32, 2e6));
 
-    gr_cf_t out[N];
-    TEST_ASSERT_EQUAL_INT(0, gr_recording_read(&rec, 0, N, out));
+    e1b_cf_t out[N];
+    TEST_ASSERT_EQUAL_INT(0, e1b_recording_read(&rec, 0, N, out));
 
     for (int i = 0; i < N; i++) {
         TEST_ASSERT_FLOAT_WITHIN(1e-6f, raw[2*i],   out[i].re);
         TEST_ASSERT_FLOAT_WITHIN(1e-6f, raw[2*i+1], out[i].im);
     }
 
-    gr_recording_close(&rec);
+    e1b_recording_close(&rec);
     remove(path);
 }
 
 void test_recording_open_nonexistent(void) {
-    gr_recording_t rec;
-    TEST_ASSERT_EQUAL_INT(-1, gr_recording_open(&rec, "/tmp/no_such_file_xyz.bin",
-                                                 GR_IQ_2XI16, 1e6));
+    e1b_recording_t rec;
+    TEST_ASSERT_EQUAL_INT(-1, e1b_recording_open(&rec, "/tmp/no_such_file_xyz.bin",
+                                                 E1B_IQ_2XI16, 1e6));
 }
 
 int main(void) {

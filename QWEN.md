@@ -31,10 +31,10 @@ No Makefile — use CMake directly.
 
 ## Key conventions
 
-- **Prefix**: all public symbols use `gr_` (e.g. `gr_channel_t`, `gr_inav_feed`).
-- **Constants**: `GR_` prefix, ICD LSB scales via `GR_P2(n)` = 2⁻ⁿ.
-- **Semicircles**: `GR_SC2RAD = 3.1415926535898` (truncated pi per Galileo ICD — do NOT "fix" to M_PI).
-- **Complex samples**: `gr_cf_t {float re, im}`, layout-compatible with PFFFT.
+- **Prefix**: all public symbols use `e1b_` (e.g. `e1b_channel_t`, `e1b_inav_feed`).
+- **Constants**: `E1B_` prefix, ICD LSB scales via `E1B_P2(n)` = 2⁻ⁿ.
+- **Semicircles**: `E1B_SC2RAD = 3.1415926535898` (truncated pi per Galileo ICD — do NOT "fix" to M_PI).
+- **Complex samples**: `e1b_cf_t {float re, im}`, layout-compatible with PFFFT.
 - **I/NAV CRC**: bit-serial CRC-24Q (poly 0x864CFB) in `inav.c` — the 196-bit page is not byte-aligned, so the table-driven `calc_crc24q` from libgnss-coding does not apply directly.
 - **Tests**: Unity framework, `setUp`/`tearDown` stubs required, no double-precision assertions (Unity built without `UNITY_INCLUDE_DOUBLE` — use `TEST_ASSERT_TRUE(fabs(a-b) < tol)` for doubles).
 
@@ -55,5 +55,5 @@ New unit tests: drop a `test_*.c` file in `tests/unit/` — CMake globs it autom
 
 - `source/coding/` contains standalone FEC reference code (Viterbi, Hamming) that is NOT compiled into the core library (the CMake glob `source/*.c` is non-recursive). The actual Viterbi decoder used by the receiver is self-contained in `inav.c`.
 - The receiver's I/NAV decoder handles 4 carrier ambiguities: polarity (Costas 180°) × half-rate ((−1)ⁿ). The half-rate false-lock monitor in `channel.c` corrects ±125 Hz steps.
-- `gr_max_with_idx` initializes max=0 — it finds the maximum of positive values only.
+- `e1b_max_with_idx` initializes max=0 — it finds the maximum of positive values only.
 - The `recording.c` reader normalizes integer formats to float: int16 divides by 32767, int8 by 127.

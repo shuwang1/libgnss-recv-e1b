@@ -1,20 +1,20 @@
 #include "dsp.h"
 #include <math.h>
 
-double gr_norm_square(const gr_cf_t *v, size_t n)
+double e1b_norm_square(const e1b_cf_t *v, size_t n)
 {
     double sum = 0.0;
     for (size_t i = 0; i < n; i++)
-        sum += (double)gr_cf_norm_sqr(v[i]);
+        sum += (double)e1b_cf_norm_sqr(v[i]);
     return sum;
 }
 
-double gr_norm(const gr_cf_t *v, size_t n)
+double e1b_norm(const e1b_cf_t *v, size_t n)
 {
-    return sqrt(gr_norm_square(v, n));
+    return sqrt(e1b_norm_square(v, n));
 }
 
-void gr_max_with_idx(const float *v, size_t n, size_t *idx_out, float *max_out)
+void e1b_max_with_idx(const float *v, size_t n, size_t *idx_out, float *max_out)
 {
     float max = 0.0f;
     size_t idx = 0;
@@ -25,7 +25,7 @@ void gr_max_with_idx(const float *v, size_t n, size_t *idx_out, float *max_out)
     if (max_out) *max_out = max;
 }
 
-void gr_correlate(const gr_cf_t *a, const gr_cf_t *b, size_t n,
+void e1b_correlate(const e1b_cf_t *a, const e1b_cf_t *b, size_t n,
                   double *re_out, double *im_out)
 {
     double re = 0.0, im = 0.0;
@@ -38,7 +38,7 @@ void gr_correlate(const gr_cf_t *a, const gr_cf_t *b, size_t n,
     if (im_out) *im_out = im;
 }
 
-void gr_doppler_shift(gr_cf_t *iq, size_t len, double doppler_hz, double phi, double fs)
+void e1b_doppler_shift(e1b_cf_t *iq, size_t len, double doppler_hz, double phi, double fs)
 {
     /* Mix by phase recurrence: sample n *= exp(-j(2*pi*doppler*n/fs + 2*pi*phi)).
      * The recurrence stays double; the store is float (matching util.rs). */

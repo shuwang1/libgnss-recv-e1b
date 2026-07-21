@@ -18,11 +18,11 @@ static void test_fec_roundtrip(void)
     uint8_t data[114];
     for (int i = 0; i < 114; i++) data[i] = ((i * 37 + 11) % 7 < 3);
     uint8_t padded[120]; memcpy(padded, data, 114); memset(padded + 114, 0, 6);
-    uint8_t coded[240]; gr_inav_conv_encode(padded, 120, 1, coded);
-    uint8_t inter[240]; gr_inav_interleave(coded, inter);
+    uint8_t coded[240]; e1b_inav_conv_encode(padded, 120, 1, coded);
+    uint8_t inter[240]; e1b_inav_interleave(coded, inter);
     inter[3] ^= 1; inter[57] ^= 1; inter[199] ^= 1;   /* channel errors */
-    uint8_t deint[240]; gr_inav_deinterleave(inter, deint);
-    uint8_t dec[120]; gr_inav_viterbi_decode(deint, 120, dec);
+    uint8_t deint[240]; e1b_inav_deinterleave(inter, deint);
+    uint8_t dec[120]; e1b_inav_viterbi_decode(deint, 120, dec);
     CHECK(memcmp(dec, data, 114) == 0, "viterbi must recover data through 3 errors");
 }
 
@@ -30,8 +30,8 @@ static void test_interleave_inverts(void)
 {
     uint8_t x[240], a[240], b[240];
     for (int i = 0; i < 240; i++) x[i] = ((i * 37 + 11) % 7 < 3);
-    gr_inav_interleave(x, a);
-    gr_inav_deinterleave(a, b);
+    e1b_inav_interleave(x, a);
+    e1b_inav_deinterleave(a, b);
     CHECK(memcmp(b, x, 240) == 0, "deinterleave(interleave(x)) == x");
     CHECK(memcmp(a, x, 240) != 0, "interleave actually permutes");
 }
@@ -40,32 +40,32 @@ static void test_crc_self_consistent(void)
 {
     uint8_t data[196];
     for (int i = 0; i < 172; i++) data[i] = ((i * 3) % 2);
-    uint32_t crc = gr_inav_crc24q(data, 172);
+    uint32_t crc = e1b_inav_crc24q(data, 172);
     for (int k = 0; k < 24; k++) data[172 + k] = (crc >> (23 - k)) & 1;
-    CHECK(gr_inav_crc24q(data, 196) == 0, "CRC over (msg||crc) is zero");
+    CHECK(e1b_inav_crc24q(data, 196) == 0, "CRC over (msg||crc) is zero");
 }
 
 static void test_streaming_all_ambiguities(void)
 {
     /* build a word type 4 with arbitrary data */
-    gr_inav_word_t w; memset(&w, 0, sizeof(w));
+    e1b_inav_word_t w; memset(&w, 0, sizeof(w));
     w.word_type = 4;
     for (int k = 0; k < 6; k++) w.bits[k] = (4u >> (5 - k)) & 1;
     for (int k = 6; k < 128; k++) w.bits[k] = ((k * 5 + 1) % 3 == 0);
 
     uint8_t page[500];
-    gr_inav_encode_page(&w, page);
+    e1b_inav_encode_page(&w, page);
 
     for (int invert = 0; invert < 2; invert++)
         for (int half = 0; half < 2; half++) {
-            gr_inav_t nav; gr_inav_init(&nav, 1);
+            e1b_inav_t nav; e1b_inav_init(&nav, 1);
             int found = 0;
             for (int k = 0; k < 500; k++) {
                 uint8_t flip = (uint8_t)(half & (k & 1));
                 uint8_t s = page[k] ^ (uint8_t)invert ^ flip;
                 /* feed as a "prompt": +1 -> sym 1, -1 -> sym 0 */
                 double pr = s ? 1.0 : -1.0;
-                int wt = gr_inav_feed(&nav, pr, 1.0, 1.0);
+                int wt = e1b_inav_feed(&nav, pr, 1.0, 1.0);
                 if (wt) found = wt;
             }
             char msg[64]; snprintf(msg, sizeof(msg), "decode word invert=%d half=%d", invert, half);
@@ -73,9 +73,9 @@ static void test_streaming_all_ambiguities(void)
         }
 }
 
-static void sample_eph(gr_ephemeris_t *e)
+static void sample_eph(e1b_ephemeris_t *e)
 {
-    gr_ephemeris_init(e, 1);
+    e1b_ephemeris_init(e, 1);
     e->iode = 42; e->toe = 36000; e->toc = 36000; e->week = 1234; e->tow = 36030;
     e->a = 29600000.0; e->ecc = 1.5e-4; e->i0 = 0.96; e->m0 = 0.5;
     e->omg0 = 0.3; e->omg = -1.0; e->omg_dot = -5.0e-9; e->deln = 2.6e-9;
@@ -87,19 +87,19 @@ static void sample_eph(gr_ephemeris_t *e)
 
 static void test_full_ephemeris_roundtrip(void)
 {
-    gr_ephemeris_t src; sample_eph(&src);
-    gr_inav_t nav; gr_inav_init(&nav, 1);
+    e1b_ephemeris_t src; sample_eph(&src);
+    e1b_inav_t nav; e1b_inav_init(&nav, 1);
     int words = 0;
     for (int rep = 0; rep < 2; rep++)
         for (uint8_t wt = 1; wt <= 5; wt++) {
-            gr_inav_word_t w; gr_inav_encode_word(&src, wt, &w);
-            uint8_t page[500]; gr_inav_encode_page(&w, page);
+            e1b_inav_word_t w; e1b_inav_encode_word(&src, wt, &w);
+            uint8_t page[500]; e1b_inav_encode_page(&w, page);
             for (int k = 0; k < 500; k++)
-                if (gr_inav_feed(&nav, page[k] ? 1.0 : -1.0, 1.0, 1.0)) words++;
+                if (e1b_inav_feed(&nav, page[k] ? 1.0 : -1.0, 1.0, 1.0)) words++;
         }
     CHECK(words == 10, "two reps of word types 1-5 decode");
     nav.eph.ts_sec = 1.0;
-    CHECK(gr_ephemeris_is_valid(&nav.eph), "round-tripped ephemeris is valid");
+    CHECK(e1b_ephemeris_is_valid(&nav.eph), "round-tripped ephemeris is valid");
     CHECK(nav.eph.week == 1234, "week");
     CHECK(nav.eph.toe == 36000, "toe");
     CHECK(nav.eph.tow == 36030, "tow");

@@ -3,14 +3,14 @@
 
 #include <stdlib.h>
 
-size_t gr_next_pow2(size_t x)
+size_t e1b_next_pow2(size_t x)
 {
     size_t p = 1;
     while (p < x) p <<= 1;
     return p;
 }
 
-int gr_fft_init(gr_fft_t *fft, int n)
+int e1b_fft_init(e1b_fft_t *fft, int n)
 {
     fft->n = n;
     fft->setup = pffft_new_setup(n, PFFFT_COMPLEX);
@@ -25,30 +25,30 @@ int gr_fft_init(gr_fft_t *fft, int n)
     return 0;
 }
 
-void gr_fft_free(gr_fft_t *fft)
+void e1b_fft_free(e1b_fft_t *fft)
 {
     if (fft->work) { pffft_aligned_free(fft->work); fft->work = NULL; }
     if (fft->setup) { pffft_destroy_setup(fft->setup); fft->setup = NULL; }
 }
 
-void gr_fft_forward(gr_fft_t *fft, const gr_cf_t *in, gr_cf_t *out)
+void e1b_fft_forward(e1b_fft_t *fft, const e1b_cf_t *in, e1b_cf_t *out)
 {
     pffft_transform_ordered(fft->setup, (const float *)in, (float *)out,
                             fft->work, PFFFT_FORWARD);
 }
 
-void gr_fft_inverse(gr_fft_t *fft, const gr_cf_t *in, gr_cf_t *out)
+void e1b_fft_inverse(e1b_fft_t *fft, const e1b_cf_t *in, e1b_cf_t *out)
 {
     pffft_transform_ordered(fft->setup, (const float *)in, (float *)out,
                             fft->work, PFFFT_BACKWARD);
 }
 
-gr_cf_t *gr_fft_alloc(int n)
+e1b_cf_t *e1b_fft_alloc(int n)
 {
-    return (gr_cf_t *)pffft_aligned_malloc((size_t)n * sizeof(gr_cf_t));
+    return (e1b_cf_t *)pffft_aligned_malloc((size_t)n * sizeof(e1b_cf_t));
 }
 
-void gr_fft_dealloc(gr_cf_t *p)
+void e1b_fft_dealloc(e1b_cf_t *p)
 {
     if (p) pffft_aligned_free(p);
 }
