@@ -7,3 +7,9 @@
 [submodule "lib/pffft"]
 	path = lib/pffft
 	url = git@github.com:marton78/pffft.git
+[submodule "lib/cjson"]
+	path = lib/cjson
+	url = git@github.com:DaveGamble/cJSON.git
+[submodule "lib/libgnss-ephemeris"]
+	path = lib/libgnss-ephemeris
+	url = git@gitlab.com:shuwang1/libgnss-ephemeris.git

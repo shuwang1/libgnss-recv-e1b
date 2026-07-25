@@ -1,0 +1,8 @@
+{
+  "context": {
+    "includeDirectories": [
+      "/home/shu/Documents/GNSS-Receiver/galileo-sdr-sim"
+    ]
+  },
+  "$version": 4
+}

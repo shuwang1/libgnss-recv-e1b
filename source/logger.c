@@ -25,33 +25,138 @@
 
 #include "logger.h"
 
-static log_level_t stderr_log_level = LOG_INFO;
-static log_level_t file_log_level = LOG_DEBUG;
+#define MAX_CALLBACKS 32
+
+typedef struct {
+    log_LogFn fn;
+    void *udata;
+    int level;
+} Callback;
+
+static struct {
+    void *udata;
+    log_LockFn lock;
+    int level;
+    bool quiet;
+    Callback callbacks[MAX_CALLBACKS];
+} L;
+
 static double current_sim_time = -1.0; 
 static FILE *log_file = NULL;
 static int stderr_is_tty = 1;
 
+static const char *level_strings[] = {
+  "TRACE", "DEBUG", "INFO ", "WARN ", "ERROR", "FATAL"
+};
+
 // ANSI Color Codes
 #define CLR_RESET  "\x1b[0m"
-#define CLR_DEBUG  "\x1b[90m" 
+#define CLR_TRACE  "\x1b[94m" 
+#define CLR_DEBUG  "\x1b[36m" 
 #define CLR_INFO   "\x1b[32m" 
 #define CLR_WARN   "\x1b[33m" 
 #define CLR_ERROR  "\x1b[31m" 
+#define CLR_FATAL  "\x1b[35m" 
 
-void logger_init(log_level_t level) {
-    stderr_log_level = level;
+static const char *level_colors[] = {
+  CLR_TRACE, CLR_DEBUG, CLR_INFO, CLR_WARN, CLR_ERROR, CLR_FATAL
+};
+
+static void stdout_callback(log_Event *ev) {
+    char buf[64];
+    buf[strftime(buf, sizeof(buf), "%H:%M:%S", ev->time)] = '\0';
+    
+    if (stderr_is_tty) {
+        fprintf(ev->udata, "%s", level_colors[ev->level]);
+    }
+    
+    if (ev->sim_time >= 0.0) {
+        fprintf(ev->udata, "[T+%06.1fs] ", ev->sim_time);
+    }
+    
+    fprintf(ev->udata, "[%s.%03ld] [%-5s] [%s:%d:%s()] ", 
+            buf, ev->ms,
+            level_strings[ev->level],
+            ev->file, ev->line, ev->func);
+            
+    vfprintf(ev->udata, ev->fmt, ev->ap);
+    
+    if (stderr_is_tty) {
+        fprintf(ev->udata, "%s\n", CLR_RESET);
+    } else {
+        fprintf(ev->udata, "\n");
+    }
+    fflush(ev->udata);
+}
+
+static void file_callback(log_Event *ev) {
+    char buf[64];
+    buf[strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", ev->time)] = '\0';
+    
+    if (ev->sim_time >= 0.0) {
+        fprintf(ev->udata, "[T+%06.1fs] ", ev->sim_time);
+    }
+    
+    fprintf(ev->udata, "[%s.%03ld] [%-5s] [%s:%d:%s()] ", 
+            buf, ev->ms,
+            level_strings[ev->level],
+            ev->file, ev->line, ev->func);
+            
+    vfprintf(ev->udata, ev->fmt, ev->ap);
+    fprintf(ev->udata, "\n");
+    fflush(ev->udata);
+}
+
+static void lock(void) {
+    if (L.lock) { L.lock(true, L.udata); }
+}
+
+static void unlock(void) {
+    if (L.lock) { L.lock(false, L.udata); }
+}
+
+void logger_set_lock(log_LockFn fn, void *udata) {
+    L.lock = fn;
+    L.udata = udata;
+}
+
+void logger_set_level(gnss_log_level_t level) {
+    L.level = level;
+}
+
+void logger_set_quiet(bool enable) {
+    L.quiet = enable;
+}
+
+int logger_add_callback(log_LogFn fn, void *udata, int level) {
+    for (int i = 0; i < MAX_CALLBACKS; i++) {
+        if (!L.callbacks[i].fn) {
+            L.callbacks[i] = (Callback) { fn, udata, level };
+            return 0;
+        }
+    }
+    return -1;
+}
+
+int logger_add_fp(FILE *fp, int level) {
+    return logger_add_callback(file_callback, fp, level);
+}
+
+void logger_init(gnss_log_level_t level) {
+    L.level = level;
     stderr_is_tty = ISATTY(FILENO(stderr));
+    GNSS_LOGI("Logger initialized (version: %s)", GNSS_LOGGER_VERSION);
 }
 
 void logger_set_sim_time(double seconds) {
     current_sim_time = seconds;
 }
 
-int logger_set_file(const char *path, log_level_t level) {
+int logger_set_file(const char *path, gnss_log_level_t level) {
     if (log_file) fclose(log_file);
     log_file = fopen(path, "w");
     if (!log_file) return -1;
-    file_log_level = level;
+    logger_add_fp(log_file, level);
     return 0;
 }
 
@@ -62,169 +167,131 @@ void logger_close(void) {
     }
 }
 
-static void print_header(FILE *out, log_level_t level, const char *file, int line, const char *func, const char *time_str, long ms, int use_color) {
-    const char *level_strings[] = { "DEBUG", "INFO ", "WARN ", "ERROR" };
-    const char *level_colors[]  = { CLR_DEBUG, CLR_INFO, CLR_WARN, CLR_ERROR };
-
-    if (use_color) fprintf(out, "%s", level_colors[level]);
-
-    if (current_sim_time >= 0.0) {
-        fprintf(out, "[T+%06.1fs] ", current_sim_time);
-    }
-
-    fprintf(out, "[%s.%03ld] [%s] [%s:%d:%s()] ", 
-            time_str, ms,
-            level_strings[level],
-            file, line, func);
+void logger_reset(void) {
+    logger_close();
+    memset(&L, 0, sizeof(L));
 }
 
-void log_msg(log_level_t level, const char *file, int line, const char *func, const char *format, ...) {
+static void init_event(log_Event *ev, void *udata, struct tm *tm_info_buf) {
     struct timeval tv;
     gettimeofday(&tv, NULL);
     
-    struct tm *tm_info;
 #if defined(_WIN32)
-    struct tm tm_buf;
-    localtime_s(&tm_buf, &tv.tv_sec);
-    tm_info = &tm_buf;
+    localtime_s(tm_info_buf, &tv.tv_sec);
 #elif defined(_POSIX_C_SOURCE) || defined(_BSD_SOURCE) || defined(_SVID_SOURCE) || defined(_XOPEN_SOURCE) || defined(__APPLE__) || defined(__linux__)
-    struct tm tm_buf;
-    localtime_r(&tv.tv_sec, &tm_buf);
-    tm_info = &tm_buf;
+    localtime_r(&tv.tv_sec, tm_info_buf);
 #else
-    tm_info = localtime(&tv.tv_sec); // Fallback
+    struct tm* t = localtime(&tv.tv_sec);
+    if(t) *tm_info_buf = *t;
 #endif
 
-    char time_str[32];
-    strftime(time_str, sizeof(time_str), "%H:%M:%S", tm_info);
-
-    const char *base_file = strrchr(file, '/');
+    ev->time = tm_info_buf;
+    ev->ms = tv.tv_usec / 1000;
+    ev->sim_time = current_sim_time;
+    ev->udata = udata;
+    
+    const char *base_file = strrchr(ev->file, '/');
 #ifdef _WIN32
-    const char *base_file_win = strrchr(file, '\\');
+    const char *base_file_win = strrchr(ev->file, '\\');
     if (base_file_win > base_file) base_file = base_file_win;
 #endif
-    base_file = (base_file) ? base_file + 1 : file;
-
-    va_list args;
-
-    // 1. stderr
-    if (level >= stderr_log_level) {
-        print_header(stderr, level, base_file, line, func, time_str, tv.tv_usec / 1000, stderr_is_tty);
-        va_start(args, format);
-        vfprintf(stderr, format, args);
-        va_end(args);
-        if (stderr_is_tty) fprintf(stderr, "%s\n", CLR_RESET);
-        else fprintf(stderr, "\n");
-        fflush(stderr);
-    }
-
-    // 2. file
-    if (log_file && level >= file_log_level) {
-        print_header(log_file, level, base_file, line, func, time_str, tv.tv_usec / 1000, 0);
-        va_start(args, format);
-        vfprintf(log_file, format, args);
-        va_end(args);
-        fprintf(log_file, "\n");
-        fflush(log_file);
-    }
+    ev->file = (base_file) ? base_file + 1 : ev->file;
 }
 
-static void dump_hex(FILE *out, const char *label, const void *data, size_t len) {
+void log_log(int level, const char *file, int line, const char *func, const char *fmt, ...) {
+    struct tm tm_buf;
+    log_Event ev = {
+        .fmt   = fmt,
+        .file  = file,
+        .func  = func,
+        .line  = line,
+        .level = level,
+    };
+
+    lock();
+
+    if (!L.quiet && level >= L.level) {
+        init_event(&ev, stderr, &tm_buf);
+        va_start(ev.ap, fmt);
+        stdout_callback(&ev);
+        va_end(ev.ap);
+    }
+
+    for (int i = 0; i < MAX_CALLBACKS && L.callbacks[i].fn; i++) {
+        Callback *cb = &L.callbacks[i];
+        if (level >= cb->level) {
+            init_event(&ev, cb->udata, &tm_buf);
+            va_start(ev.ap, fmt);
+            cb->fn(&ev);
+            va_end(ev.ap);
+        }
+    }
+
+    unlock();
+}
+
+void gnss_log_message(gnss_log_level_t level, const char *format, ...) {
+    struct tm tm_buf;
+    log_Event ev = {
+        .fmt   = format,
+        .file  = "gnss",
+        .func  = "",
+        .line  = 0,
+        .level = level,
+    };
+
+    lock();
+
+    if (!L.quiet && level >= L.level) {
+        init_event(&ev, stderr, &tm_buf);
+        va_start(ev.ap, format);
+        stdout_callback(&ev);
+        va_end(ev.ap);
+    }
+
+    for (int i = 0; i < MAX_CALLBACKS && L.callbacks[i].fn; i++) {
+        Callback *cb = &L.callbacks[i];
+        if (level >= cb->level) {
+            init_event(&ev, cb->udata, &tm_buf);
+            va_start(ev.ap, format);
+            cb->fn(&ev);
+            va_end(ev.ap);
+        }
+    }
+
+    unlock();
+}
+
+void log_hex(gnss_log_level_t level, const char *file, int line, const char *func, const char *label, const void *data, size_t len) {
+    (void)func; // fix unused parameter warning
+    if (L.quiet || (int)level < (int)L.level) return;
+
+    log_log(level, file, line, "%s (%zu bytes):", label, len);
+    
     const uint8_t *b = (const uint8_t *)data;
-    fprintf(out, "%s (%zu bytes):\n", label, len);
+    char hex_line[128];
     for (size_t i = 0; i < len; i += 16) {
-        fprintf(out, "    %04zX  ", i);
+        int pos = snprintf(hex_line, sizeof(hex_line), "    %04zX  ", i);
         // Hexadecimal bytes
         for (size_t j = 0; j < 16; j++) {
             if (i + j < len) {
-                fprintf(out, "%02X ", b[i + j]);
+                pos += snprintf(hex_line + pos, sizeof(hex_line) - pos, "%02X ", b[i + j]);
             } else {
-                fprintf(out, "   ");
+                pos += snprintf(hex_line + pos, sizeof(hex_line) - pos, "   ");
             }
-            if (j == 7) fprintf(out, " ");
+            if (j == 7) pos += snprintf(hex_line + pos, sizeof(hex_line) - pos, " ");
         }
-        fprintf(out, "  |");
+        pos += snprintf(hex_line + pos, sizeof(hex_line) - pos, "  |");
         // Printable ASCII
         for (size_t j = 0; j < 16; j++) {
             if (i + j < len) {
-                fprintf(out, "%c", isprint(b[i + j]) ? b[i + j] : '.');
+                pos += snprintf(hex_line + pos, sizeof(hex_line) - pos, "%c", isprint(b[i + j]) ? b[i + j] : '.');
             } else {
                 break;
             }
         }
-        fprintf(out, "|\n");
+        snprintf(hex_line + pos, sizeof(hex_line) - pos, "|");
+        
+        log_log(level, file, line, "%s", hex_line);
     }
-}
-
-void log_hex(log_level_t level, const char *file, int line, const char *func, const char *label, const void *data, size_t len) {
-    struct timeval tv;
-    gettimeofday(&tv, NULL);
-    
-    struct tm *tm_info;
-#if defined(_WIN32)
-    struct tm tm_buf;
-    localtime_s(&tm_buf, &tv.tv_sec);
-    tm_info = &tm_buf;
-#elif defined(_POSIX_C_SOURCE) || defined(_BSD_SOURCE) || defined(_SVID_SOURCE) || defined(_XOPEN_SOURCE) || defined(__APPLE__) || defined(__linux__)
-    struct tm tm_buf;
-    localtime_r(&tv.tv_sec, &tm_buf);
-    tm_info = &tm_buf;
-#else
-    tm_info = localtime(&tv.tv_sec); // Fallback
-#endif
-
-    char time_str[32];
-    strftime(time_str, sizeof(time_str), "%H:%M:%S", tm_info);
-
-    const char *base_file = strrchr(file, '/');
-#ifdef _WIN32
-    const char *base_file_win = strrchr(file, '\\');
-    if (base_file_win > base_file) base_file = base_file_win;
-#endif
-    base_file = (base_file) ? base_file + 1 : file;
-
-    // 1. stderr
-    if (level >= stderr_log_level) {
-        print_header(stderr, level, base_file, line, func, time_str, tv.tv_usec / 1000, stderr_is_tty);
-        dump_hex(stderr, label, data, len);
-        if (stderr_is_tty) fprintf(stderr, "%s", CLR_RESET);
-        fflush(stderr);
-    }
-
-    // 2. file
-    if (log_file && level >= file_log_level) {
-        print_header(log_file, level, base_file, line, func, time_str, tv.tv_usec / 1000, 0);
-        dump_hex(log_file, label, data, len);
-        fflush(log_file);
-    }
-}
-
-static gnss_log_cb g_log_cb = NULL;
-static void *g_userdata = NULL;
-static gnss_log_level_t g_log_level = GNSS_LOG_LEVEL_ERROR;
-
-void gnss_log_set_callback(gnss_log_cb cb, void *userdata)
-{
-    g_log_cb = cb;
-    g_userdata = userdata;
-}
-
-void gnss_log_set_level(gnss_log_level_t level)
-{
-    g_log_level = level;
-}
-
-void gnss_log_message(gnss_log_level_t level, const char *format, ...)
-{
-    if (level > g_log_level || g_log_cb == NULL) {
-        return;
-    }
-
-    char buffer[512];
-    va_list args;
-    va_start(args, format);
-    vsnprintf(buffer, sizeof(buffer), format, args);
-    va_end(args);
-
-    g_log_cb(g_userdata, level, buffer);
 }

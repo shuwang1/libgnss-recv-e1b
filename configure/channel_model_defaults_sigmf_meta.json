@@ -1,0 +1,165 @@
+{
+    "global": {
+        "core:datatype": "ci8_le",
+        "core:sample_rate": 20000000.0,
+        "core:version": "1.0.0",
+        "core:hw": "GNSS Channel Model Simulator",
+        "core:author": "Sensor System Architect",
+        "core:description": "Dynamic GNSS simulation transitioning through AWGN, Jakes Rayleigh, Jakes Rician, and TDL-D-3GPP channel models.",
+        
+        "gnss_sim:channel_model_profiles": {
+            "profile_0_awgn": {
+                "channel_model_type": "AWGN_No_Fading",
+                "mean_snr_db": 10.0
+            },
+            "profile_1_rayleigh": {
+                "channel_model_type": "Jakes_Rayleigh",
+                "peak_snr_db": 10.0,
+                "fading_doppler_spread_hz": 50.0,
+                "number_of_taps": 8
+            },
+            "profile_2_rician": {
+                "channel_model_type": "Jakes_Rician",
+                "peak_snr_db": 10.0,
+                "fading_doppler_spread_hz": 50.0,
+                "number_of_taps": 8,
+                "fading_rician_K_factor": 5.0
+            },
+            "profile_3_tdl_a_3gpp": {
+                "channel_model_type": "TDL-A-3GPP",
+                "peak_snr_db": 10.0,
+                "number_of_taps": 23,
+                "fading_rician_K_factor": 5.0,
+                "tap_delay_profile": [
+                    0.0,    0.3819, 0.4025, 0.5868, 0.4610, 0.5375, 0.6708, 0.5750,
+                    0.7618, 1.5375, 1.8978, 2.2242, 2.1718, 2.4942, 2.5119, 3.0582,
+                    4.0810, 4.4579, 4.5695, 4.7966, 5.0066, 5.3043, 9.6586
+                ],
+                "tap_power_profile_db": [
+                    -13.4, 0.0,   -2.2,  -4.0,  -6.0,  -8.2,  -9.9,  -10.5,
+                    -7.5,  -15.9, -6.6,  -16.7, -12.4, -15.2, -10.8, -11.3,
+                    -12.7, -16.2, -18.3, -18.9, -16.6, -19.9, -29.7
+                ]
+            },
+            "profile_4_tdl_b_3gpp": {
+                "channel_model_type": "TDL-B-3GPP",
+                "peak_snr_db": 10.0,
+                "number_of_taps": 23,
+                "fading_rician_K_factor": 5.0,
+                "tap_delay_profile": [
+                    0.0000, 0.1072, 0.2155, 0.2095, 0.2870, 0.2986, 0.3752, 0.5055,
+                    0.3681, 0.3697, 0.5700, 0.5283, 1.1021, 1.2756, 1.5474, 1.7842,
+                    2.0169, 2.8294, 3.0219, 3.6187, 4.1067, 4.2790, 4.7834
+                ],
+                "tap_power_profile_db": [
+                     0.0,  -2.2, -4.0, -3.2, -9.8, -1.2,  -3.4, -5.2,  -7.6,  -3.0, -8.9, -9.0,
+                    -4.8, -5.7, -7.5, -1.9, -7.6, -12.2, -9.8, -11.4, -14.9, -9.2, -11.3
+                ]
+            },
+            "profile_5_tdl_c_3gpp": {
+                "channel_model_type": "TDL-C-3GPP",
+                "peak_snr_db": 10.0,
+                "number_of_taps": 24,
+                "fading_rician_K_factor": 5.0,
+                "tap_delay_profile": [
+                    0.0000, 0.2099, 0.2219, 0.2329, 0.2176, 0.6366, 0.6448, 0.6560,
+                    0.6584, 0.7935, 0.8213, 0.9336, 1.2285, 1.3083, 2.1704, 2.7105,
+                    4.2589, 4.6003, 5.4902, 5.6077, 6.3065, 6.6374, 7.0427, 8.6523
+                ],
+                "tap_power_profile_db": [
+                    -4.4,  -1.2,  -3.5,  -5.2,  -2.5,  0.0,   -2.2,  -3.9,
+                    -7.4,  -7.1,  -10.7, -11.1, -5.1,  -6.8,  -8.7,  -13.2,
+                    -13.9, -13.9, -15.8, -17.1, -16.0, -15.7, -21.6, -22.8
+                ]
+            },
+            "profile_6_tdl_d_3gpp": {
+                "channel_model_type": "TDL-D-3GPP",
+                "peak_snr_db": 10.0,
+                "number_of_taps": 14,
+                "fading_rician_K_factor": 5.0,
+                "tap_delay_profile": [
+                    0.000, 0.000, 0.035, 0.612, 1.363, 1.405, 1.804, 
+                    2.596, 1.775, 4.042, 7.937, 9.424, 9.708, 12.525
+                ],
+                "tap_power_profile_db": [
+                    -0.20, -13.5, -18.8, -21.0, -22.8, -17.9, -20.1, 
+                    -21.9, -22.9, -27.8, -23.6, -24.8, -30.0, -27.7
+                ]
+            },
+            "profile_7_tdl_e_3gpp": {
+                "channel_model_type": "TDL-E-3GPP",
+                "peak_snr_db": 10.0,
+                "number_of_taps": 15,
+                "fading_rician_K_factor": 5.0,
+                "tap_delay_profile": [
+                    0.0000, 0.0000, 0.5133, 0.5440, 0.5630,  0.5440,  0.7112,  1.9092,
+                    1.9293, 1.9589, 2.6426, 3.7136, 5.4524, 12.0034, 20.6519
+                ],
+                "tap_power_profile_db": [
+                    -0.03,  -22.03,  -15.8,  -18.1,  -19.8,  -22.9,  -22.4,  -18.6,
+                    -20.8,  -22.6,   -22.3,  -25.6,  -20.2,  -29.8,  -29.2
+                ]
+            }
+        }
+    },
+    
+    "captures": [
+        {
+            "core:sample_start": 0,
+            "core:frequency": 1575420000.0,
+            "core:datetime": "2026-07-12T21:43:00Z",
+            "core:global_index": 0
+        }
+    ],
+
+    "annotations": [
+        {
+            "core:sample_start": 0,
+            "core:sample_count": 200000000,
+            "core:description": "Profile 0: Clear sky / Static. Open environment with no fading.",
+            "gnss_sim:active_channel_profile": "profile_1_awgn"
+        },
+        {
+            "core:sample_start": 200000000,
+            "core:sample_count": 200000000,
+            "core:description": "Profile 1: Blocked line-of-sight / Dense urban canopy. Direct path lost.",
+            "gnss_sim:active_channel_profile": "profile_2_rayleigh"
+        },
+        {
+            "core:sample_start": 400000000,
+            "core:sample_count": 200000000,
+            "core:description": "Profile 2: Suburban driving. Dominant line-of-sight restored with scattered multipath.",
+            "gnss_sim:active_channel_profile": "profile_3_rician"
+        },
+        {
+            "core:sample_start": 600000000,
+            "core:sample_count": 200000000,
+            "core:description": "Profile 3: 3GPP TDL-A Model. Highly dispersive urban canyon macro-cell simulation.",
+            "gnss_sim:active_channel_profile": "profile_4_tdl_d_3gpp"
+        },
+        {
+            "core:sample_start": 600000000,
+            "core:sample_count": 200000000,
+            "core:description": "Profile 4: 3GPP TDL-B Model. Highly dispersive urban canyon macro-cell simulation.",
+            "gnss_sim:active_channel_profile": "profile_4_tdl_d_3gpp"
+        },
+        {
+            "core:sample_start": 600000000,
+            "core:sample_count": 200000000,
+            "core:description": "Profile 5: 3GPP TDL-C Model. Highly dispersive urban canyon macro-cell simulation.",
+            "gnss_sim:active_channel_profile": "profile_4_tdl_d_3gpp"
+        },
+        {
+            "core:sample_start": 600000000,
+            "core:sample_count": 200000000,
+            "core:description": "Profile 6: 3GPP TDL-D Model. Highly dispersive urban canyon macro-cell simulation.",
+            "gnss_sim:active_channel_profile": "profile_4_tdl_d_3gpp"
+        },
+        {
+            "core:sample_start": 600000000,
+            "core:sample_count": 200000000,
+            "core:description": "Profile 7: 3GPP TDL-E Model. Highly dispersive urban canyon macro-cell simulation.",
+            "gnss_sim:active_channel_profile": "profile_4_tdl_d_3gpp"
+        }
+    ]
+}

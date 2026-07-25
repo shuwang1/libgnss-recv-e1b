@@ -1,0 +1,96 @@
+{
+    "global": {
+        "core:datatype": "ci8_le",
+        "core:sample_rate": 5000000.0,
+        "core:hw": "libgnss-recv-e1b",
+        "core:author": "Shu Wang",
+        "core:version": "1.0.0",
+        "core:description": "Simulated Galileo E1B baseband signal receiver",
+        
+        "gnss_sim:constellations": [
+            {
+                "system": "GALILEO",
+                "signals": [
+                    "E1B"
+                ],
+                "ephemeris_source": [
+                    "data/rinex_files/20feb2022.rnx"
+                ],
+                "elevation_mask_deg": 5.0
+            }
+        ],
+       
+        "gnss_sim:simulation_telemetry": {
+            "log_level": 5,
+            "log_file_path": "logs/libgnss-recv-e1b.log",
+            "verbose_mode_enabled": true
+        },
+        "gnss_sim:io_protocols": {
+            "network_control": {
+                "zeromq_enable": false,
+                "active_ports": {
+                    "zeromq_listening": 5000, 
+                    "zeromq_broadcast": 5001
+                }
+            },
+            "network_streaming": {
+                "vita49_enable": true,
+                "active_ports": {
+                    "vita49_listening": 4990, 
+                    "vita49_broadcast": 4991
+                }
+            }
+        },
+ 
+        "gnss_sim:atmospheric_delay_models": {
+            "ionopospheric_delay_models": "nequick_g",
+            "tropospheric_delay_models": "saastamoinen"
+
+        },
+        
+        "gnss_sim:channel_model": [
+            {
+                "enabled": false,
+                "fading_type": "jakes_rician",
+                "mean_signal_power_db": [ 0.0 ],
+                "default_configuration_file": "configure/channel_model_defaults_sigmf_meta.json",
+                "specific_configuration_file": null
+            }
+        ],
+        
+        "gnss_sim:receiver_antenna_pattern": {
+            "enabled": false,
+            "antenna_type": "self defined",
+            "nonisotropic_vertical_gain": true,
+            "vertical_antenna_gain_file": "configure/default_antenna_pattern_dB.csv",
+            "nonisotropic_horizontal_gain": false
+        },
+        
+        "gnss_sim:rf_environment": {
+            "mean_snr_db": 10.0
+        }
+    },
+    "captures": [
+        {
+            "core:sample_start": 0,
+            "core:frequency": 1575420000.0,
+            "core:datetime": "2022-01-01T00:00:00Z",
+            "core:global_index": 0,
+            "gnss_sim:receiver_motion":[
+                {
+                    "dynamic_mode": false,
+                    "coordinate_system": "KML (WGS84 Geodetic)",
+                    "trajectory_file": "configure/ge_fov160_0_static.kml",
+                    "output_file": "output/ge_fov160_0_static_l1c.bin"
+                }
+            ]
+        }
+    ],
+    "annotations": [
+        {
+            "core:sample_start": 0,
+            "core:sample_count": 650000000,
+            "core:description": "130.0 seconds of generated GPS L1CA and L1C simulation. Fading and non-isotropic antenna patterns were disabled during this generation."
+        }
+    ]
+}
