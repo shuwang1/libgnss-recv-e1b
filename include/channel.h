@@ -12,7 +12,7 @@
 
 #include <stdbool.h>
 #include "dsp.h"
-#include "fft.h"
+#include "pffft.h"
 #include "signal.h"
 #include "inav.h"
 
@@ -59,9 +59,11 @@ typedef struct {
     unsigned num_acq_fails;
     double acq_cn0;
 
-    /* Acquisition */
+    /* Acquisition. e1b_cf_t is interleaved re/im, so an e1b_cf_t array is
+     * handed to PFFFT as (float *); buffers come from pffft_aligned_malloc. */
     int acq_n;                 /* FFT size = next_pow2(2*code_sp)           */
-    e1b_fft_t fft;
+    PFFFT_Setup *fft_setup;    /* PFFFT complex plan of size acq_n          */
+    float *fft_work;           /* PFFFT scratch (2*acq_n floats)            */
     e1b_cf_t *replica_fft;      /* forward FFT of zero-padded ±1 replica     */
     float **sum_p;             /* [bins][code_sp] non-coherent accumulation */
     e1b_cf_t *acq_mix;          /* scratch: mixed window (acq_n)             */

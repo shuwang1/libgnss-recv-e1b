@@ -12,6 +12,10 @@
 
 typedef struct { float re, im; } e1b_cf_t;
 
+/* Smallest power of two >= x. PFFFT needs a transform size that is a multiple
+ * of 16 and factorable into 2,3,5; a power of two satisfies both. */
+size_t e1b_next_pow2(size_t x);
+
 static inline e1b_cf_t e1b_cf(float re, float im) { e1b_cf_t c = { re, im }; return c; }
 
 static inline e1b_cf_t e1b_cf_mul(e1b_cf_t a, e1b_cf_t b)

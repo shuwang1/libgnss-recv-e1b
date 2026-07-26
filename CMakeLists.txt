@@ -29,11 +29,13 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 # Directories
-set(CODES_DIR lib/libgnss-codes)
+set(EPHEME_DIR lib/libgnss-ephemeris)
 set(CODING_DIR lib/libgnss-coding)
+set(CODES_DIR lib/libgnss-codes)
 set(PFFFT_DIR lib/pffft)
-set(LOG_DIR lib/log)
 set(UNITY_DIR lib/unity)
+set(LOG_DIR lib/log)
+
 
 # --- Vendored Dependencies ---
 file(GLOB_RECURSE CODES_SRCS "${CODES_DIR}/src/*.c")
@@ -69,9 +71,10 @@ target_link_libraries(libgnss-recv-e1b-core PUBLIC gnss-codes gnss-coding pffft 
 # --- Applications ---
 file(GLOB APP_SRCS "examples/*.c")
 
+
+
 # Enable testing
 enable_testing()
-
 foreach(app_src ${APP_SRCS})
     get_filename_component(app_name ${app_src} NAME_WE)
     add_executable(${app_name} ${app_src})

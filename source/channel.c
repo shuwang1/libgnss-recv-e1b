@@ -64,21 +64,24 @@ int e1b_channel_init(e1b_channel_t *ch, int prn, double fs, double fi,
     ch->state = E1B_ST_IDLE;
     ch->acq_n = (int)e1b_next_pow2((size_t)2 * ch->code_sp);
 
-    if (e1b_fft_init(&ch->fft, ch->acq_n) != 0)
+    ch->fft_setup = pffft_new_setup(ch->acq_n, PFFFT_COMPLEX);
+    ch->fft_work  = (float *)pffft_aligned_malloc((size_t)2 * ch->acq_n * sizeof(float));
+    if (!ch->fft_setup || !ch->fft_work)
         return -1;
 
     /* Acquisition replica: resampled ±1 code, zero-padded to acq_n, forward FFT. */
-    ch->replica_fft = e1b_fft_alloc(ch->acq_n);
-    e1b_cf_t *rc = e1b_fft_alloc(ch->acq_n);
-    if (!ch->replica_fft || !rc) { e1b_fft_dealloc(rc); return -1; }
+    ch->replica_fft = (e1b_cf_t *)pffft_aligned_malloc((size_t)ch->acq_n * sizeof(e1b_cf_t));
+    e1b_cf_t *rc = (e1b_cf_t *)pffft_aligned_malloc((size_t)ch->acq_n * sizeof(e1b_cf_t));
+    if (!ch->replica_fft || !rc) { pffft_aligned_free(rc); return -1; }
     memset(rc, 0, (size_t)ch->acq_n * sizeof(e1b_cf_t));
     for (int i = 0; i < ch->code_sp; i++)
         rc[i] = e1b_cf((float)ch->sig.code[(long)i * ch->code_len / ch->code_sp], 0.0f);
-    e1b_fft_forward(&ch->fft, rc, ch->replica_fft);
-    e1b_fft_dealloc(rc);
+    pffft_transform_ordered(ch->fft_setup, (const float *)rc, (float *)ch->replica_fft,
+                            ch->fft_work, PFFFT_FORWARD);
+    pffft_aligned_free(rc);
 
-    ch->acq_mix    = e1b_fft_alloc(ch->acq_n);
-    ch->acq_fftbuf = e1b_fft_alloc(ch->acq_n);
+    ch->acq_mix    = (e1b_cf_t *)pffft_aligned_malloc((size_t)ch->acq_n * sizeof(e1b_cf_t));
+    ch->acq_fftbuf = (e1b_cf_t *)pffft_aligned_malloc((size_t)ch->acq_n * sizeof(e1b_cf_t));
     ch->prn_code   = (float *)malloc((size_t)ch->code_sp * sizeof(float));
     ch->scratch    = (e1b_cf_t *)malloc((size_t)ch->code_sp * sizeof(e1b_cf_t));
     if (!ch->acq_mix || !ch->acq_fftbuf || !ch->prn_code || !ch->scratch)
@@ -104,12 +107,15 @@ static void acq_free_grid(e1b_channel_t *ch)
 void e1b_channel_free(e1b_channel_t *ch)
 {
     acq_free_grid(ch);
-    e1b_fft_dealloc(ch->replica_fft);
-    e1b_fft_dealloc(ch->acq_mix);
-    e1b_fft_dealloc(ch->acq_fftbuf);
+    pffft_aligned_free(ch->replica_fft);
+    pffft_aligned_free(ch->acq_mix);
+    pffft_aligned_free(ch->acq_fftbuf);
     free(ch->prn_code);
     free(ch->scratch);
-    e1b_fft_free(&ch->fft);
+    pffft_aligned_free(ch->fft_work);
+    ch->fft_work = NULL;
+    /* pffft_destroy_setup dereferences its argument — guard the failed-init path. */
+    if (ch->fft_setup) { pffft_destroy_setup(ch->fft_setup); ch->fft_setup = NULL; }
 }
 
 bool e1b_channel_is_tracking(const e1b_channel_t *ch) { return ch->state == E1B_ST_TRACK; }
@@ -209,10 +215,14 @@ static void acquisition_process(e1b_channel_t *ch, const e1b_cf_t *window)
         memset(ch->acq_mix, 0, (size_t)ch->acq_n * sizeof(e1b_cf_t));
         memcpy(ch->acq_mix, window, (size_t)two_sp * sizeof(e1b_cf_t));
         e1b_doppler_shift(ch->acq_mix, two_sp, ch->fi + doppler_hz, 0.0, ch->fs);
-        e1b_fft_forward(&ch->fft, ch->acq_mix, ch->acq_fftbuf);
+        pffft_transform_ordered(ch->fft_setup, (const float *)ch->acq_mix,
+                                (float *)ch->acq_fftbuf, ch->fft_work, PFFFT_FORWARD);
         for (int k = 0; k < ch->acq_n; k++)
             ch->acq_fftbuf[k] = e1b_cf_mul_conj(ch->acq_fftbuf[k], ch->replica_fft[k]);
-        e1b_fft_inverse(&ch->fft, ch->acq_fftbuf, ch->acq_mix);
+        /* Unnormalized inverse (PFFFT_BACKWARD(PFFFT_FORWARD(x)) = N*x); the
+         * C/N0 below is a ratio, so the common N factor cancels. */
+        pffft_transform_ordered(ch->fft_setup, (const float *)ch->acq_fftbuf,
+                                (float *)ch->acq_mix, ch->fft_work, PFFFT_BACKWARD);
         float *row = ch->sum_p[b];
         for (int k = 0; k < ch->code_sp; k++)
             row[k] += e1b_cf_norm_sqr(ch->acq_mix[k]);

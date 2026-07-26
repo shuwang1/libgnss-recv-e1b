@@ -1,6 +1,13 @@
 #include "dsp.h"
 #include <math.h>
 
+size_t e1b_next_pow2(size_t x)
+{
+    size_t p = 1;
+    while (p < x) p <<= 1;
+    return p;
+}
+
 double e1b_norm_square(const e1b_cf_t *v, size_t n)
 {
     double sum = 0.0;
