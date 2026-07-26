@@ -29,6 +29,22 @@ void test_cf_norm_sqr(void) {
     TEST_ASSERT_FLOAT_WITHIN(1e-6f, 25.0f, e1b_cf_norm_sqr(a));
 }
 
+/* ---- e1b_next_pow2 ---- */
+
+void test_next_pow2_exact(void) {
+    TEST_ASSERT_EQUAL_size_t(1,    e1b_next_pow2(1));
+    TEST_ASSERT_EQUAL_size_t(2,    e1b_next_pow2(2));
+    TEST_ASSERT_EQUAL_size_t(16,   e1b_next_pow2(16));
+    TEST_ASSERT_EQUAL_size_t(1024, e1b_next_pow2(1024));
+}
+
+void test_next_pow2_rounds_up(void) {
+    TEST_ASSERT_EQUAL_size_t(4,    e1b_next_pow2(3));
+    TEST_ASSERT_EQUAL_size_t(16,   e1b_next_pow2(15));
+    TEST_ASSERT_EQUAL_size_t(32,   e1b_next_pow2(17));
+    TEST_ASSERT_EQUAL_size_t(2048, e1b_next_pow2(1025));
+}
+
 /* ---- e1b_norm_square / e1b_norm ---- */
 
 void test_norm_square_unit_vectors(void) {
@@ -116,6 +132,8 @@ void test_doppler_shift_preserves_magnitude(void) {
 
 int main(void) {
     UNITY_BEGIN();
+    RUN_TEST(test_next_pow2_exact);
+    RUN_TEST(test_next_pow2_rounds_up);
     RUN_TEST(test_cf_mul);
     RUN_TEST(test_cf_mul_conj);
     RUN_TEST(test_cf_norm_sqr);
