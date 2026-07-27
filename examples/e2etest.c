@@ -20,15 +20,15 @@ static double urand(void) { rng ^= rng<<13; rng ^= rng>>7; rng ^= rng<<17;
 static double gauss(void) { double u1=urand(),u2=urand(); if(u1<1e-12)u1=1e-12;
     return sqrt(-2.0*log(u1))*cos(2.0*M_PI*u2); }
 
-static void sample_eph(e1b_ephemeris_t *e)
+static void sample_eph(ephem_t *e)
 {
     e1b_ephemeris_init(e, 12);
-    e->iode=42; e->toe=36000; e->toc=36000; e->week=1234; e->tow=36030;
-    e->a=29600000.0; e->ecc=1.5e-4; e->i0=0.96; e->m0=0.5;
-    e->omg0=0.3; e->omg=-1.0; e->omg_dot=-5.0e-9; e->deln=2.6e-9;
+    e->iode=42; e->toe.sec=36000; e->toc.sec=36000; e->toe.week=1234; e->tow=36030;
+    e->sqrtA=sqrt(29600000.0); e->A=29600000.0; e->ecc=1.5e-4; e->inc0=0.96; e->M0=0.5;
+    e->OMG0=0.3; e->aop=-1.0; e->OMGd=-5.0e-9; e->deltan=2.6e-9;
     e->cuc=1.0e-6; e->cus=2.0e-6; e->crc=110.0; e->crs=50.0;
-    e->cic=1.0e-7; e->cis=-1.0e-7; e->i_dot=1.0e-10;
-    e->f0=1.0e-4; e->f1=1.0e-12; e->f2=0.0; e->tgd=5.0e-9;
+    e->cic=1.0e-7; e->cis=-1.0e-7; e->idot=1.0e-10;
+    e->af[0]=1.0e-4; e->af[1]=1.0e-12; e->af[2]=0.0; e->tgd[0]=5.0e-9;
     e->ai0=80.25; e->ai1=-0.34; e->ai2=0.005; e->iono_storm=0x05;
 }
 
@@ -40,7 +40,7 @@ int main(void)
     const double duration = 14.0;
     const double amp = 1.0, noise_sigma = 0.22;
 
-    e1b_ephemeris_t src; sample_eph(&src);
+    ephem_t src; sample_eph(&src);
 
     /* Build a continuous I/NAV symbol stream: words 1-5, several reps. */
     const int reps = 4;
@@ -87,7 +87,7 @@ int main(void)
         if (e1b_channel_wants_acq(&ch)) e1b_channel_admit_acquisition(&ch);
     }
 
-    const e1b_ephemeris_t *e = &ch.nav.eph;
+    const ephem_t *e = &ch.nav.eph;
     printf("\n== E2E E1-B PRN%d (dopp=%.0f, %.0fs) ==\n", prn, doppler, duration);
     printf("  cn0=%.1f  words_ok=%lu  eph_pages=%d/5  valid=%d  anchored=%d\n",
            ch.trk.cn0, ch.nav.words_ok, e1b_ephemeris_pages(e),
@@ -96,12 +96,12 @@ int main(void)
     int ok = 1;
     if (!e1b_ephemeris_is_valid(e)) { printf("  FAIL: no valid ephemeris\n"); ok = 0; }
     else {
-        if (e->week != src.week) { printf("  FAIL: week %u != %u\n", e->week, src.week); ok = 0; }
-        if (e->toe != src.toe)   { printf("  FAIL: toe %u != %u\n", e->toe, src.toe); ok = 0; }
-        if (fabs(e->a - src.a) > 1.0)     { printf("  FAIL: a %.1f\n", e->a); ok = 0; }
+        if (e->toe.week != src.toe.week) { printf("  FAIL: week %u != %u\n", e->toe.week, src.toe.week); ok = 0; }
+        if (e->toe.sec != src.toe.sec)   { printf("  FAIL: toe %u != %u\n", e->toe.sec, src.toe.sec); ok = 0; }
+        if (fabs(e->A - src.A) > 1.0)     { printf("  FAIL: a %.1f\n", e->A); ok = 0; }
         if (fabs(e->ecc - src.ecc) > 1e-9){ printf("  FAIL: ecc %.3e\n", e->ecc); ok = 0; }
-        if (fabs(e->i0 - src.i0) > 1e-9)  { printf("  FAIL: i0 %.6f\n", e->i0); ok = 0; }
-        if (e->omg_dot >= 0.0)            { printf("  FAIL: omg_dot sign\n"); ok = 0; }
+        if (fabs(e->inc0 - src.inc0) > 1e-9)  { printf("  FAIL: i0 %.6f\n", e->inc0); ok = 0; }
+        if (e->OMGd >= 0.0)            { printf("  FAIL: omg_dot sign\n"); ok = 0; }
         if (!ch.nav.has_anchor)           { printf("  FAIL: no tx anchor\n"); ok = 0; }
     }
     printf("== %s ==\n", ok ? "PASS" : "FAIL");

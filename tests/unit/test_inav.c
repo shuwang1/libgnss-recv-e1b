@@ -1,5 +1,6 @@
 #include "unity.h"
 #include "inav.h"
+#include "viterbi.h"
 #include "ephemeris.h"
 #include <string.h>
 #include <math.h>
@@ -86,7 +87,7 @@ void test_viterbi_roundtrip_no_errors(void) {
         bits[i] = (uint8_t)((i * 7 + 3) & 1);
     memset(bits + 114, 0, 6);  /* tail bits */
     e1b_inav_conv_encode(bits, 120, 1, encoded);
-    e1b_inav_viterbi_decode(encoded, 120, decoded);
+    inav_viterbi_hamming_decode(encoded, 120, decoded);
     TEST_ASSERT_EQUAL_MEMORY(bits, decoded, 120);
 }
 
@@ -98,19 +99,19 @@ void test_viterbi_corrects_errors(void) {
     encoded[0] ^= 1;
     encoded[21] ^= 1;
     encoded[101] ^= 1;
-    e1b_inav_viterbi_decode(encoded, 120, decoded);
+    inav_viterbi_hamming_decode(encoded, 120, decoded);
     TEST_ASSERT_EQUAL_MEMORY(bits, decoded, 120);
 }
 
 /* ---- encode_word / encode_page ---- */
 
 void test_encode_word_type_field(void) {
-    e1b_ephemeris_t e;
+    ephem_t e;
     e1b_ephemeris_init(&e, 12);
-    e.a = 29600000.0; e.ecc = 1.5e-4; e.i0 = 0.96;
-    e.m0 = 0.5; e.omg0 = 0.3; e.omg = -1.0;
-    e.omg_dot = -5e-9; e.deln = 2.6e-9;
-    e.f0 = 1e-4; e.toe = 36000; e.toc = 36000;
+    e.A = 29600000.0; e.ecc = 1.5e-4; e.inc0 = 0.96;
+    e.M0 = 0.5; e.OMG0 = 0.3; e.aop = -1.0;
+    e.OMGd = -5e-9; e.deltan = 2.6e-9;
+    e.af[0] = 1e-4; e.toe.sec = 36000; e.toc.sec = 36000;
 
     for (uint8_t wt = 1; wt <= 5; wt++) {
         e1b_inav_word_t w;
@@ -124,10 +125,10 @@ void test_encode_word_type_field(void) {
 }
 
 void test_encode_page_preamble(void) {
-    e1b_ephemeris_t e;
+    ephem_t e;
     e1b_ephemeris_init(&e, 12);
-    e.a = 29600000.0; e.ecc = 1.5e-4; e.i0 = 0.96;
-    e.f0 = 1e-4; e.toe = 36000; e.toc = 36000;
+    e.A = 29600000.0; e.ecc = 1.5e-4; e.inc0 = 0.96;
+    e.af[0] = 1e-4; e.toe.sec = 36000; e.toc.sec = 36000;
 
     e1b_inav_word_t w;
     e1b_inav_encode_word(&e, 1, &w);
@@ -140,17 +141,17 @@ void test_encode_page_preamble(void) {
 }
 
 void test_encode_decode_word_roundtrip(void) {
-    e1b_ephemeris_t src;
+    ephem_t src;
     e1b_ephemeris_init(&src, 12);
-    src.iode = 42; src.toe = 36000; src.toc = 36000;
-    src.a = 29600000.0; src.ecc = 1.5e-4; src.i0 = 0.96;
-    src.m0 = 0.5; src.omg0 = 0.3; src.omg = -1.0;
-    src.omg_dot = -5e-9; src.deln = 2.6e-9;
+    src.iode = 42; src.toe.sec = 36000; src.toc.sec = 36000;
+    src.sqrtA = sqrt(29600000.0); src.A = 29600000.0; src.ecc = 1.5e-4; src.inc0 = 0.96;
+    src.M0 = 0.5; src.OMG0 = 0.3; src.aop = -1.0;
+    src.OMGd = -5e-9; src.deltan = 2.6e-9;
     src.cuc = 1e-6; src.cus = 2e-6; src.crc = 110.0; src.crs = 50.0;
-    src.cic = 1e-7; src.cis = -1e-7; src.i_dot = 1e-10;
-    src.f0 = 1e-4; src.f1 = 1e-12; src.f2 = 0.0;
+    src.cic = 1e-7; src.cis = -1e-7; src.idot = 1e-10;
+    src.af[0] = 1e-4; src.af[1] = 1e-12; src.af[2] = 0.0;
 
-    e1b_ephemeris_t dst;
+    ephem_t dst;
     e1b_ephemeris_init(&dst, 12);
 
     for (uint8_t wt = 1; wt <= 5; wt++) {
@@ -160,12 +161,12 @@ void test_encode_decode_word_roundtrip(void) {
     }
 
     TEST_ASSERT_EQUAL_UINT32(src.iode, dst.iode);
-    TEST_ASSERT_EQUAL_UINT32(src.toe, dst.toe);
-    TEST_ASSERT_EQUAL_UINT32(src.toc, dst.toc);
-    TEST_ASSERT_TRUE(fabs(dst.a - src.a) < 1.0);
+    TEST_ASSERT_EQUAL_UINT32(src.toe.sec, dst.toe.sec);
+    TEST_ASSERT_EQUAL_UINT32(src.toc.sec, dst.toc.sec);
+    TEST_ASSERT_TRUE(fabs(dst.A - src.A) < 1.0);
     TEST_ASSERT_TRUE(fabs(dst.ecc - src.ecc) < 1e-9);
-    TEST_ASSERT_TRUE(fabs(dst.i0 - src.i0) < 1e-9);
-    TEST_ASSERT_TRUE(fabs(dst.f0 - src.f0) < 1e-9);
+    TEST_ASSERT_TRUE(fabs(dst.inc0 - src.inc0) < 1e-9);
+    TEST_ASSERT_TRUE(fabs(dst.af[0] - src.af[0]) < 1e-9);
 }
 
 int main(void) {

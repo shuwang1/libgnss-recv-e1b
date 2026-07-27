@@ -35,14 +35,14 @@ int main(int argc, char **argv)
     int nsv = 3;
     double noise_sigma = 0.12;
 
-    e1b_ephemeris_t eph;
+    ephem_t eph;
     e1b_ephemeris_init(&eph, 0);
-    eph.iode=42; eph.toe=36000; eph.toc=36000; eph.week=1234; eph.tow=36030;
-    eph.a=29600000.0; eph.ecc=1.5e-4; eph.i0=0.96; eph.m0=0.5;
-    eph.omg0=0.3; eph.omg=-1.0; eph.omg_dot=-5.0e-9; eph.deln=2.6e-9;
+    eph.iode=42; eph.toe.sec=36000; eph.toc.sec=36000; eph.toe.week=1234; eph.tow=36030;
+    eph.A=29600000.0; eph.ecc=1.5e-4; eph.inc0=0.96; eph.M0=0.5;
+    eph.OMG0=0.3; eph.aop=-1.0; eph.OMGd=-5.0e-9; eph.deltan=2.6e-9;
     eph.cuc=1e-6; eph.cus=2e-6; eph.crc=110.0; eph.crs=50.0;
-    eph.cic=1e-7; eph.cis=-1e-7; eph.i_dot=1e-10;
-    eph.f0=1e-4; eph.f1=1e-12; eph.tgd=5e-9; eph.ai0=80.25;
+    eph.cic=1e-7; eph.cis=-1e-7; eph.idot=1e-10;
+    eph.af[0]=1e-4; eph.af[1]=1e-12; eph.tgd[0]=5e-9; eph.ai0=80.25;
 
     const int reps = 6;
     int stream_len = reps * 5 * 500;

@@ -34,7 +34,7 @@ typedef struct {
     uint8_t pending[114];    /* held even page-part frame                     */
     bool have_pending;
 
-    e1b_ephemeris_t eph;
+    ephem_t eph;
 
     /* Transmit-time anchor (set on a word-5 page). */
     bool has_anchor;
@@ -62,14 +62,14 @@ void e1b_inav_reset(e1b_inav_t *nav);
  */
 int e1b_inav_feed(e1b_inav_t *nav, double prompt_re, double ts_sec, double trk_phase);
 
-/* --- exposed for unit tests (encode side + primitives) --- */
-void e1b_inav_viterbi_decode(const uint8_t *syms, int n_bits, uint8_t *out_bits);
+/* --- exposed for unit tests (encode side + primitives) ---
+ * Viterbi decoding is libgnss-coding's inav_viterbi_hamming_decode() ("viterbi.h"). */
 void e1b_inav_deinterleave(const uint8_t *in240, uint8_t *out240);
 void e1b_inav_interleave(const uint8_t *in240, uint8_t *out240);
 uint32_t e1b_inav_crc24q(const uint8_t *bits, int nbits);
 void e1b_inav_conv_encode(const uint8_t *bits, int nbits, uint8_t g2_inv, uint8_t *out);
-void e1b_inav_decode_ephemeris_word(e1b_ephemeris_t *eph, const e1b_inav_word_t *word);
-void e1b_inav_encode_word(const e1b_ephemeris_t *eph, uint8_t word_type, e1b_inav_word_t *out);
+void e1b_inav_decode_ephemeris_word(ephem_t *eph, const e1b_inav_word_t *word);
+void e1b_inav_encode_word(const ephem_t *eph, uint8_t word_type, e1b_inav_word_t *out);
 /* Render one CRC-valid page carrying `word` to its 500-symbol stream. */
 void e1b_inav_encode_page(const e1b_inav_word_t *word, uint8_t *out500);
 

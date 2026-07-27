@@ -127,7 +127,7 @@ void e1b_receiver_report_json(const e1b_receiver_t *rx, FILE *out)
     bool first = true;
     for (int i = 0; i < rx->n_chans; i++) {
         const e1b_channel_t *c = &rx->chans[i];
-        const e1b_ephemeris_t *e = &c->nav.eph;
+        const ephem_t *e = &c->nav.eph;
         if (!first) fprintf(out, ",\n");
         first = false;
         double t_tx = 0.0; uint32_t week = 0;
@@ -147,15 +147,15 @@ void e1b_receiver_report_json(const e1b_receiver_t *rx, FILE *out)
         if (e1b_ephemeris_is_valid(e)) {
             fprintf(out, ",\n      \"ephemeris\": { \"valid\": true, \"week\": %u, \"tow\": %u, "
                          "\"toe\": %u, \"toc\": %u, \"iode\": %u, \"sisa\": %u, \"health\": %u,\n",
-                    e->week, e->tow, e->toe, e->toc, e->iode, e->sva, e->svh);
+                    e->toe.week, e->tow, e->toe.sec, e->toc.sec, e->iode, e->urai, e->svhlth);
             fprintf(out, "        \"a\": %.6f, \"ecc\": %.12e, \"i0\": %.12e, \"omg0\": %.12e, "
                          "\"omg\": %.12e, \"omg_dot\": %.6e, \"m0\": %.12e, \"deln\": %.6e, \"i_dot\": %.6e,\n",
-                    e->a, e->ecc, e->i0, e->omg0, e->omg, e->omg_dot, e->m0, e->deln, e->i_dot);
+                    e->A, e->ecc, e->inc0, e->OMG0, e->aop, e->OMGd, e->M0, e->deltan, e->idot);
             fprintf(out, "        \"cuc\": %.6e, \"cus\": %.6e, \"crc\": %.4f, \"crs\": %.4f, "
                          "\"cic\": %.6e, \"cis\": %.6e,\n",
                     e->cuc, e->cus, e->crc, e->crs, e->cic, e->cis);
             fprintf(out, "        \"af0\": %.12e, \"af1\": %.12e, \"af2\": %.6e, \"bgd\": %.6e }",
-                    e->f0, e->f1, e->f2, e->tgd);
+                    e->af[0], e->af[1], e->af[2], e->tgd[0]);
         } else {
             fprintf(out, ",\n      \"ephemeris\": { \"valid\": false }");
         }

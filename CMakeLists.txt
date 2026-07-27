@@ -66,11 +66,17 @@ add_library(unity STATIC ${UNITY_SRCS})
 target_include_directories(unity PUBLIC ${UNITY_DIR}/inc)
 set_target_properties(unity PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+file(GLOB_RECURSE EPHEME_SRCS "${EPHEME_DIR}/source/*.c")
+list(FILTER EPHEME_SRCS EXCLUDE REGEX "logger\\.c$")
+add_library(gnss-ephemeris STATIC ${EPHEME_SRCS})
+target_include_directories(gnss-ephemeris PUBLIC ${EPHEME_DIR}/include)
+set_target_properties(gnss-ephemeris PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # --- Receiver Library ---
 file(GLOB RECV_SRCS "source/*.c")
 add_library(libgnss-recv-e1b-core STATIC ${RECV_SRCS})
 target_include_directories(libgnss-recv-e1b-core PUBLIC include)
-target_link_libraries(libgnss-recv-e1b-core PUBLIC gnss-codes gnss-coding pffft log m)
+target_link_libraries(libgnss-recv-e1b-core PUBLIC gnss-codes gnss-coding gnss-ephemeris pffft log m)
 
 # --- Applications ---
 file(GLOB APP_SRCS "examples/*.c")

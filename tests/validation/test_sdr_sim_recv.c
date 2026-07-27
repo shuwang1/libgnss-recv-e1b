@@ -71,7 +71,7 @@ int main(int argc, char *argv[])
     printf("\n== Results ==\n");
     for (int i = 0; i < rx.n_chans; i++) {
         const e1b_channel_t *ch = &rx.chans[i];
-        const e1b_ephemeris_t *e = &ch->nav.eph;
+        const ephem_t *e = &ch->nav.eph;
         int valid = e1b_ephemeris_is_valid(e);
         int pages = e1b_ephemeris_pages(e);
         if (ch->state == E1B_ST_TRACK || ch->trk_streak > 0) n_tracked++;

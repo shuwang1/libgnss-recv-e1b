@@ -39,13 +39,13 @@ static void fill_eph(ephem_t *eph, ionoutc_t *iono)
 
     eph->svid    = 12;
     eph->iode    = 42;
-    eph->toe.sec = 36000;          /* s of week */
-    eph->toc.sec = 36000;
+    eph->toe.sec.sec = 36000;          /* s of week */
+    eph->toc.sec.sec = 36000;
     eph->sqrta   = sqrt(29600000.0);
     eph->ecc     = 1.5e-4;
     eph->inc0    = 0.96;
-    eph->m0      = 0.5;
-    eph->omg0    = 0.3;
+    eph->M0      = 0.5;
+    eph->OMG0    = 0.3;
     eph->aop     = -1.0;           /* argument of perigee */
     eph->omgdot  = -5.0e-9;
     eph->deltan  = 2.6e-9;
@@ -144,7 +144,7 @@ int main(void)
     }
 
     /* ---- 5. verify decoded ephemeris ---- */
-    const e1b_ephemeris_t *e = &ch.nav.eph;
+    const ephem_t *e = &ch.nav.eph;
 
     printf("\n== gen→recv E1-B PRN%d  dopp=%.0f Hz  %.0fs  CN0=%.0f ==\n",
            prn, doppler, duration, cn0);
@@ -156,17 +156,17 @@ int main(void)
     if (!e1b_ephemeris_is_valid(e)) {
         printf("  FAIL: no valid ephemeris\n"); ok = 0;
     } else {
-        if (e->week != 1234)
-            { printf("  FAIL: week %u != 1234\n", e->week); ok = 0; }
-        if (e->toe != 36000)
-            { printf("  FAIL: toe %u != 36000\n", e->toe); ok = 0; }
-        if (fabs(e->a - 29600000.0) > 1.0)
-            { printf("  FAIL: a %.1f\n", e->a); ok = 0; }
+        if (e->toe.week != 1234)
+            { printf("  FAIL: week %u != 1234\n", e->toe.week); ok = 0; }
+        if (e->toe.sec != 36000)
+            { printf("  FAIL: toe %u != 36000\n", e->toe.sec); ok = 0; }
+        if (fabs(e->A - 29600000.0) > 1.0)
+            { printf("  FAIL: a %.1f\n", e->A); ok = 0; }
         if (fabs(e->ecc - 1.5e-4) > 1e-9)
             { printf("  FAIL: ecc %.3e\n", e->ecc); ok = 0; }
-        if (fabs(e->i0 - 0.96) > 1e-9)
-            { printf("  FAIL: i0 %.6f\n", e->i0); ok = 0; }
-        if (e->omg_dot >= 0.0)
+        if (fabs(e->inc0 - 0.96) > 1e-9)
+            { printf("  FAIL: i0 %.6f\n", e->inc0); ok = 0; }
+        if (e->OMGd >= 0.0)
             { printf("  FAIL: omg_dot sign\n"); ok = 0; }
         if (!ch.nav.has_anchor)
             { printf("  FAIL: no tx-time anchor\n"); ok = 0; }

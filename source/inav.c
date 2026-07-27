@@ -1,6 +1,7 @@
 /* inav.c — Galileo E1-B I/NAV decoder (port of galileo_inav.rs + fec.rs). */
 #include "inav.h"
 #include "constants.h"
+#include "viterbi.h"   /* libgnss-coding: inav_viterbi_hamming_decode */
 
 #include <string.h>
 #include <math.h>
@@ -39,53 +40,7 @@ void e1b_inav_conv_encode(const uint8_t *bits, int nbits, uint8_t g2_inv, uint8_
     }
 }
 
-/* --- Viterbi decode (galileo_inav.rs viterbi_decode) --- */
-void e1b_inav_viterbi_decode(const uint8_t *syms, int n_bits, uint8_t *out_bits)
-{
-    enum { NSTATES = 64 };
-    const uint32_t INF = 0x3fffffffu;
-    int next[NSTATES][2];
-    uint8_t exp1[NSTATES][2], exp2[NSTATES][2];
-    for (int s = 0; s < NSTATES; s++)
-        for (int b = 0; b < 2; b++) {
-            uint32_t reg = ((uint32_t)b << 6) | (uint32_t)s;
-            next[s][b] = (int)(reg >> 1);
-            exp1[s][b] = parity(reg & G1);
-            exp2[s][b] = parity(reg & G2) ^ G2_INVERTED;
-        }
-
-    uint32_t pm[NSTATES];
-    for (int s = 0; s < NSTATES; s++) pm[s] = INF;
-    pm[0] = 0;
-
-    /* traceback: per step per state (input bit, predecessor). */
-    static uint8_t tb_b[128][NSTATES];
-    static uint8_t tb_p[128][NSTATES];
-    for (int t = 0; t < n_bits; t++) {
-        uint8_t r1 = syms[2 * t], r2 = syms[2 * t + 1];
-        uint32_t npm[NSTATES];
-        for (int s = 0; s < NSTATES; s++) npm[s] = INF;
-        for (int s = 0; s < NSTATES; s++) {
-            if (pm[s] >= INF) continue;
-            for (int b = 0; b < 2; b++) {
-                uint32_t metric = (uint32_t)(exp1[s][b] ^ r1) + (uint32_t)(exp2[s][b] ^ r2);
-                int ns = next[s][b];
-                uint32_t cand = pm[s] + metric;
-                if (cand < npm[ns]) {
-                    npm[ns] = cand;
-                    tb_b[t][ns] = (uint8_t)b;
-                    tb_p[t][ns] = (uint8_t)s;
-                }
-            }
-        }
-        memcpy(pm, npm, sizeof(pm));
-    }
-    int state = 0; /* terminated trellis ends at state 0 */
-    for (int t = n_bits - 1; t >= 0; t--) {
-        out_bits[t] = tb_b[t][state];
-        state = tb_p[t][state];
-    }
-}
+/* Viterbi decode lives in libgnss-coding: inav_viterbi_hamming_decode(). */
 
 /* --- block interleaver 30 cols x 8 rows (galileo_inav.rs) --- */
 void e1b_inav_interleave(const uint8_t *in240, uint8_t *out240)
@@ -126,7 +81,7 @@ static uint8_t reverse8(uint8_t v)
     return v;
 }
 
-void e1b_inav_decode_ephemeris_word(e1b_ephemeris_t *e, const e1b_inav_word_t *word)
+void e1b_inav_decode_ephemeris_word(ephem_t *e, const e1b_inav_word_t *word)
 {
     const uint8_t *b = word->bits;
     /* helpers using 1-indexed ICD positions */
@@ -139,23 +94,24 @@ void e1b_inav_decode_ephemeris_word(e1b_ephemeris_t *e, const e1b_inav_word_t *w
     switch (word->word_type) {
     case 1:
         e->iode = U(7, 10);
-        e->toe = U(17, 14) * 60;
-        e->m0 = S(31, 32) * E1B_P2_31 * E1B_SC2RAD;
+        e->toe.sec = (double)U(17, 14) * 60.0;
+        e->M0 = S(31, 32) * E1B_P2_31 * E1B_SC2RAD;
         e->ecc = (double)U(63, 32) * E1B_P2_33;
         {
             double sqrt_a = (double)U(95, 32) * E1B_P2_19;
-            e->a = sqrt_a * sqrt_a;
+            e->sqrtA = sqrt_a;
+            e->A = sqrt_a * sqrt_a;
         }
         break;
     case 2:
-        e->omg0 = S(17, 32) * E1B_P2_31 * E1B_SC2RAD;
-        e->i0 = S(49, 32) * E1B_P2_31 * E1B_SC2RAD;
-        e->omg = S(81, 32) * E1B_P2_31 * E1B_SC2RAD;
-        e->i_dot = S(113, 14) * E1B_P2_43 * E1B_SC2RAD;
+        e->OMG0 = S(17, 32) * E1B_P2_31 * E1B_SC2RAD;
+        e->inc0 = S(49, 32) * E1B_P2_31 * E1B_SC2RAD;
+        e->aop = S(81, 32) * E1B_P2_31 * E1B_SC2RAD;
+        e->idot = S(113, 14) * E1B_P2_43 * E1B_SC2RAD;
         break;
     case 3:
-        e->omg_dot = S(17, 24) * E1B_P2_43 * E1B_SC2RAD;
-        e->deln = S(41, 16) * E1B_P2_43 * E1B_SC2RAD;
+        e->OMGd = S(17, 24) * E1B_P2_43 * E1B_SC2RAD;
+        e->deltan = S(41, 16) * E1B_P2_43 * E1B_SC2RAD;
         e->cuc = S(57, 16) * E1B_P2_29;
         e->cus = S(73, 16) * E1B_P2_29;
         e->crc = S(89, 16) * E1B_P2_5;
@@ -164,10 +120,10 @@ void e1b_inav_decode_ephemeris_word(e1b_ephemeris_t *e, const e1b_inav_word_t *w
     case 4:
         e->cic = S(23, 16) * E1B_P2_29;
         e->cis = S(39, 16) * E1B_P2_29;
-        e->toc = U(55, 14) * 60;
-        e->f0 = S(69, 31) * E1B_P2_34;
-        e->f1 = S(100, 21) * E1B_P2_46;
-        e->f2 = S(121, 6) * E1B_P2_59;
+        e->toc.sec = (double)U(55, 14) * 60.0;
+        e->af[0] = S(69, 31) * E1B_P2_34;
+        e->af[1] = S(100, 21) * E1B_P2_46;
+        e->af[2] = S(121, 6) * E1B_P2_59;
         break;
     case 5:
         e->ai0 = (double)U(7, 11) * E1B_P2_2;
@@ -175,8 +131,9 @@ void e1b_inav_decode_ephemeris_word(e1b_ephemeris_t *e, const e1b_inav_word_t *w
         e->ai2 = S(29, 14) * E1B_P2_15;
         e->iono_storm = (uint8_t)(reverse8((uint8_t)U(43, 5)) >> 3);
         e->gal_iono_valid = true;
-        e->tgd = S(48, 10) * E1B_P2_32;
-        e->week = U(74, 12);
+        e->tgd[0] = S(48, 10) * E1B_P2_32;
+        e->toe.week = U(74, 12);
+        e->toc.week = U(74, 12);
         e->tow = U(86, 20);
         break;
     case 10:
@@ -201,7 +158,7 @@ static void set_word_bits(uint8_t *bits, int start, int len, int64_t val)
         bits[start - 1 + i] = (uint8_t)((u >> (len - 1 - i)) & 1u);
 }
 
-void e1b_inav_encode_word(const e1b_ephemeris_t *e, uint8_t wt, e1b_inav_word_t *out)
+void e1b_inav_encode_word(const ephem_t *e, uint8_t wt, e1b_inav_word_t *out)
 {
     memset(out->bits, 0, sizeof(out->bits));
     out->word_type = wt;
@@ -210,22 +167,22 @@ void e1b_inav_encode_word(const e1b_ephemeris_t *e, uint8_t wt, e1b_inav_word_t 
     switch (wt) {
     case 1:
         set_word_bits(out->bits, 7, 10, e->iode);
-        set_word_bits(out->bits, 17, 14, e->toe / 60);
-        set_word_bits(out->bits, 31, 32, R(e->m0 / (E1B_P2_31 * E1B_SC2RAD)));
+        set_word_bits(out->bits, 17, 14, (uint32_t)(e->toe.sec) / 60);
+        set_word_bits(out->bits, 31, 32, R(e->M0 / (E1B_P2_31 * E1B_SC2RAD)));
         set_word_bits(out->bits, 63, 32, R(e->ecc / E1B_P2_33));
-        set_word_bits(out->bits, 95, 32, R(sqrt(e->a) / E1B_P2_19));
+        set_word_bits(out->bits, 95, 32, R(e->sqrtA / E1B_P2_19));
         break;
     case 2:
         set_word_bits(out->bits, 7, 10, e->iode);
-        set_word_bits(out->bits, 17, 32, R(e->omg0 / (E1B_P2_31 * E1B_SC2RAD)));
-        set_word_bits(out->bits, 49, 32, R(e->i0 / (E1B_P2_31 * E1B_SC2RAD)));
-        set_word_bits(out->bits, 81, 32, R(e->omg / (E1B_P2_31 * E1B_SC2RAD)));
-        set_word_bits(out->bits, 113, 14, R(e->i_dot / (E1B_P2_43 * E1B_SC2RAD)));
+        set_word_bits(out->bits, 17, 32, R(e->OMG0 / (E1B_P2_31 * E1B_SC2RAD)));
+        set_word_bits(out->bits, 49, 32, R(e->inc0 / (E1B_P2_31 * E1B_SC2RAD)));
+        set_word_bits(out->bits, 81, 32, R(e->aop / (E1B_P2_31 * E1B_SC2RAD)));
+        set_word_bits(out->bits, 113, 14, R(e->idot / (E1B_P2_43 * E1B_SC2RAD)));
         break;
     case 3:
         set_word_bits(out->bits, 7, 10, e->iode);
-        set_word_bits(out->bits, 17, 24, R(e->omg_dot / (E1B_P2_43 * E1B_SC2RAD)));
-        set_word_bits(out->bits, 41, 16, R(e->deln / (E1B_P2_43 * E1B_SC2RAD)));
+        set_word_bits(out->bits, 17, 24, R(e->OMGd / (E1B_P2_43 * E1B_SC2RAD)));
+        set_word_bits(out->bits, 41, 16, R(e->deltan / (E1B_P2_43 * E1B_SC2RAD)));
         set_word_bits(out->bits, 57, 16, R(e->cuc / E1B_P2_29));
         set_word_bits(out->bits, 73, 16, R(e->cus / E1B_P2_29));
         set_word_bits(out->bits, 89, 16, R(e->crc / E1B_P2_5));
@@ -235,18 +192,18 @@ void e1b_inav_encode_word(const e1b_ephemeris_t *e, uint8_t wt, e1b_inav_word_t 
         set_word_bits(out->bits, 7, 10, e->iode);
         set_word_bits(out->bits, 23, 16, R(e->cic / E1B_P2_29));
         set_word_bits(out->bits, 39, 16, R(e->cis / E1B_P2_29));
-        set_word_bits(out->bits, 55, 14, e->toc / 60);
-        set_word_bits(out->bits, 69, 31, R(e->f0 / E1B_P2_34));
-        set_word_bits(out->bits, 100, 21, R(e->f1 / E1B_P2_46));
-        set_word_bits(out->bits, 121, 6, R(e->f2 / E1B_P2_59));
+        set_word_bits(out->bits, 55, 14, (uint32_t)(e->toc.sec) / 60);
+        set_word_bits(out->bits, 69, 31, R(e->af[0] / E1B_P2_34));
+        set_word_bits(out->bits, 100, 21, R(e->af[1] / E1B_P2_46));
+        set_word_bits(out->bits, 121, 6, R(e->af[2] / E1B_P2_59));
         break;
     case 5:
         set_word_bits(out->bits, 7, 11, R(e->ai0 / E1B_P2_2));
         set_word_bits(out->bits, 18, 11, R(e->ai1 / E1B_P2_8));
         set_word_bits(out->bits, 29, 14, R(e->ai2 / E1B_P2_15));
         set_word_bits(out->bits, 43, 5, (int64_t)(reverse8((uint8_t)(e->iono_storm << 3))));
-        set_word_bits(out->bits, 48, 10, R(e->tgd / E1B_P2_32));
-        set_word_bits(out->bits, 74, 12, e->week);
+        set_word_bits(out->bits, 48, 10, R(e->tgd[0] / E1B_P2_32));
+        set_word_bits(out->bits, 74, 12, e->toe.week);
         set_word_bits(out->bits, 86, 20, e->tow);
         break;
     case 10:
@@ -328,7 +285,7 @@ static void decode_page_part(const uint8_t *part, uint8_t pol, uint8_t alt,
         encoded[j] = part[E1B_INAV_PREAMBLE_LEN + j] ^ pol
                    ^ (alt & ((parity0 + (uint8_t)j) & 1));
     e1b_inav_deinterleave(encoded, deint);
-    e1b_inav_viterbi_decode(deint, 120, bits120);
+    inav_viterbi_hamming_decode(deint, 120, bits120);
     memcpy(frame114, bits120, 114);
 }
 
@@ -395,9 +352,9 @@ int e1b_inav_feed(e1b_inav_t *nav, double prompt_re, double ts_sec, double trk_p
         nav->eph.ts_sec = ts_sec;
     e1b_inav_decode_ephemeris_word(&nav->eph, &word);
 
-    if (word.word_type == 5 && nav->eph.week != 0) {
+    if (word.word_type == 5 && nav->eph.toe.week != 0) {
         nav->has_anchor = true;
-        nav->anchor_week = nav->eph.week;
+        nav->anchor_week = nav->eph.toe.week;
         nav->anchor_tow_sec = (double)nav->eph.tow + E1B_INAV_DECODE_LATENCY_SEC;
         nav->anchor_trk_phase = trk_phase;
     }
