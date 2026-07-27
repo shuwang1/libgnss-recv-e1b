@@ -15,18 +15,7 @@ static const uint8_t PREAMBLE[E1B_INAV_PREAMBLE_LEN] = {0,1,0,1,1,0,0,0,0,0};
 
 static inline uint8_t parity(uint32_t x) { return (uint8_t)(__builtin_popcount(x) & 1); }
 
-/* --- CRC-24Q (poly 0x1864CFB, init 0), MSB-first over a bit slice (fec.rs). --- */
-uint32_t e1b_inav_crc24q(const uint8_t *bits, int nbits)
-{
-    const uint32_t POLY = 0x00864CFBu; /* 0x1864CFB without the implicit x^24 */
-    uint32_t crc = 0;
-    for (int i = 0; i < nbits; i++) {
-        uint32_t fb = ((crc >> 23) & 1u) ^ (bits[i] & 1u);
-        crc = (crc << 1) & 0xFFFFFFu;
-        if (fb) crc ^= POLY;
-    }
-    return crc;
-}
+/* CRC-24Q: provided by libgnss-coding (crc24.c), declared in inav.h. */
 
 /* --- rate-1/2 convolutional encode (fec.rs conv_encode) --- */
 void e1b_inav_conv_encode(const uint8_t *bits, int nbits, uint8_t g2_inv, uint8_t *out)
