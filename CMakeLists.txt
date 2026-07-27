@@ -39,11 +39,15 @@ set(LOG_DIR lib/log)
 
 # --- Vendored Dependencies ---
 file(GLOB_RECURSE CODES_SRCS "${CODES_DIR}/src/*.c")
+# The receiver's source/logger.c is a superset of libgnss-codes/src/logger.c;
+# exclude the codes copy to avoid duplicate-symbol link errors.
+list(FILTER CODES_SRCS EXCLUDE REGEX "logger\\.c$")
 add_library(gnss-codes STATIC ${CODES_SRCS})
 target_include_directories(gnss-codes PUBLIC ${CODES_DIR}/inc)
 set_target_properties(gnss-codes PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 file(GLOB CODING_SRCS "${CODING_DIR}/src/*.c")
+list(FILTER CODING_SRCS EXCLUDE REGEX "logger\\.c$")
 add_library(gnss-coding STATIC ${CODING_SRCS})
 target_include_directories(gnss-coding PUBLIC ${CODING_DIR}/inc)
 set_target_properties(gnss-coding PROPERTIES POSITION_INDEPENDENT_CODE ON)

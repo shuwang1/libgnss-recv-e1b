@@ -90,7 +90,7 @@ int main(void)
     const e1b_ephemeris_t *e = &ch.nav.eph;
     printf("\n== E2E E1-B PRN%d (dopp=%.0f, %.0fs) ==\n", prn, doppler, duration);
     printf("  cn0=%.1f  words_ok=%lu  eph_pages=%d/5  valid=%d  anchored=%d\n",
-           ch.cn0, ch.nav.words_ok, e1b_ephemeris_pages(e),
+           ch.trk.cn0, ch.nav.words_ok, e1b_ephemeris_pages(e),
            e1b_ephemeris_is_valid(e), ch.nav.has_anchor);
 
     int ok = 1;

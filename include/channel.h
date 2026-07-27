@@ -36,6 +36,41 @@ typedef struct {
 #define E1B_DOPPLER_SPREAD_BINS 75
 #define E1B_PROMPT_RING 8
 
+/* --- Acquisition sub-state (valid only in E1B_ST_ACQ) --- */
+typedef struct {
+    int n_fft;                 /* FFT size = next_pow2(2*code_sp)           */
+    PFFFT_Setup *fft_setup;    /* PFFFT complex plan of size n_fft          */
+    float *fft_work;           /* PFFFT scratch (2*n_fft floats)            */
+    e1b_cf_t *replica_fft;     /* forward FFT of zero-padded ±1 replica     */
+    float **sum_p;             /* [bins][code_sp] non-coherent accumulation */
+    e1b_cf_t *mix;             /* scratch: mixed window (n_fft)             */
+    e1b_cf_t *fftbuf;          /* scratch: FFT out (n_fft)                  */
+    int num_periods;
+    unsigned num_fails;
+    double cn0;
+} e1b_acq_state_t;
+
+/* --- Tracking sub-state (valid only in E1B_ST_TRACK) --- */
+typedef struct {
+    float *prn_code;           /* resampled real (±1) replica (code_sp)     */
+    e1b_cf_t *scratch;         /* mixed one-period scratch (code_sp)        */
+    double doppler_hz;
+    double code_off_sec;
+    double code_rate_trim;
+    unsigned disc_saturated_streak;
+    double cn0;
+    double accum_doppler_cyc;
+    double phi;
+    double err_phase;
+    double sum_corr_e, sum_corr_l, sum_corr_p, sum_corr_noise;
+    double tx_phase_ref_ts, tx_phase_ref;
+    double last_code_off_samples;
+    e1b_cd_t prompt[E1B_PROMPT_RING];
+    int prompt_count;
+    int num_periods;
+    double num_tx_codes;
+} e1b_trk_state_t;
+
 typedef struct {
     /* Identity / front-end */
     int prn;
@@ -49,44 +84,15 @@ typedef struct {
     double tau_dll;
 
     e1b_state_t state;
-
-    /* Timing / counters */
     double ts_sec;
-    int num_trk_periods;
-    double num_tx_codes;
-    int num_acq_periods;
+
+    /* Sub-system state */
+    e1b_acq_state_t acq;
+    e1b_trk_state_t trk;
+
+    /* Idle */
     int num_idl_periods;
-    unsigned num_acq_fails;
-    double acq_cn0;
-
-    /* Acquisition. e1b_cf_t is interleaved re/im, so an e1b_cf_t array is
-     * handed to PFFFT as (float *); buffers come from pffft_aligned_malloc. */
-    int acq_n;                 /* FFT size = next_pow2(2*code_sp)           */
-    PFFFT_Setup *fft_setup;    /* PFFFT complex plan of size acq_n          */
-    float *fft_work;           /* PFFFT scratch (2*acq_n floats)            */
-    e1b_cf_t *replica_fft;      /* forward FFT of zero-padded ±1 replica     */
-    float **sum_p;             /* [bins][code_sp] non-coherent accumulation */
-    e1b_cf_t *acq_mix;          /* scratch: mixed window (acq_n)             */
-    e1b_cf_t *acq_fftbuf;       /* scratch: FFT out (acq_n)                  */
-
-    /* Tracking */
-    float *prn_code;           /* resampled real (±1) replica (code_sp)     */
-    e1b_cf_t *scratch;          /* mixed one-period scratch (code_sp)        */
-    double doppler_hz;
-    double code_off_sec;
-    double code_rate_trim;
-    unsigned disc_saturated_streak;
-    double cn0;
-    double accum_doppler_cyc;
-    double phi;
-    double err_phase;
-    double sum_corr_e, sum_corr_l, sum_corr_p, sum_corr_noise;
-    double tx_phase_ref_ts, tx_phase_ref;
-    double last_code_off_samples;  /* last code_phase_offset value          */
-
-    /* prompt history ring (double complex) for FLL + wrap bookkeeping */
-    e1b_cd_t prompt[E1B_PROMPT_RING];
-    int prompt_count;
+    bool wants_acq;        /* idle backoff elapsed; waiting for a search slot */
 
     /* Navigation (I/NAV) decoder */
     e1b_inav_t nav;
@@ -101,7 +107,6 @@ typedef struct {
     /* Current measurement snapshot */
     e1b_measurement_t meas;
 
-    bool wants_acq;   /* idle backoff elapsed; waiting for a search slot */
     bool verbose;
 } e1b_channel_t;
 
@@ -121,5 +126,8 @@ bool e1b_channel_is_acquiring(const e1b_channel_t *ch);
 bool e1b_channel_wants_acq(const e1b_channel_t *ch);
 void e1b_channel_admit_acquisition(e1b_channel_t *ch);
 bool e1b_channel_ephemeris_complete(const e1b_channel_t *ch);
+
+/* Transition to IDLE (called from tracking.c on signal loss). */
+void e1b_channel_idle_start(e1b_channel_t *ch);
 
 #endif /* E1B_CHANNEL_H */

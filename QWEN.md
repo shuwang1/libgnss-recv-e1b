@@ -46,7 +46,7 @@ No Makefile — use CMake directly.
 ## Testing
 
 ```sh
-cd build && ctest --output-on-failure     # 15 tests: 4 hermetic + 10 unit + 1 integration
+cd build && ctest --output-on-failure     # 13 tests: 4 hermetic + 9 unit
 ```
 
 New unit tests: drop a `test_*.c` file in `tests/unit/` — CMake globs it automatically.

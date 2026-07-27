@@ -86,16 +86,16 @@ build/main-cli -f capture.2xi16 -t 2xi16 --fs 10M --fi 420K --sats 1,4,9,11,19 -
 ```
 include/             public headers
   bits.h             nav bit-field readers (MSB-first)
-  channel.h          per-PRN acquisition + tracking state machine
+  channel.h          per-PRN channel: state machine, acquisition, sub-structs
   constants.h        scale/physical constants (ICD LSB values)
-  dsp.h              complex sample types, correlation, Doppler mixing
+  dsp.h              complex sample types, correlation, Doppler mixing, next_pow2
   ephemeris.h        decoded broadcast ephemeris struct + validation
-  fft.h              PFFFT wrapper (complex FFT plans)
   inav.h             I/NAV Viterbi/CRC/framing + ephemeris extraction
   logger.h           logging framework (leveled + callback-based)
   receiver.h         top-level pipeline + JSON/human reporting
   recording.h        IQ file reader (9 sample formats)
   signal.h           E1-B spreading replica (gencode_E1B + BOC(1,1))
+  tracking.h         tracking loops (FLL/PLL/DLL, CN0, false-lock monitor)
 source/              implementations (one .c per header)
   coding/            standalone FEC reference (Viterbi, Hamming; not in core lib)
 examples/            CLI app + hermetic test programs
@@ -107,7 +107,7 @@ examples/            CLI app + hermetic test programs
   e2etest.c          full chain: synth → ephemeris decode
   readtest.c         recording read consistency (needs a file argument)
 tests/
-  unit/              Unity unit tests (10 files, 84 tests)
+  unit/              Unity unit tests (9 files, 72 tests)
   validation/        integration tests (generator → receiver)
 lib/                 vendored dependencies (git submodules)
 ```

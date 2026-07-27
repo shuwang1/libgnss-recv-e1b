@@ -77,7 +77,7 @@ int main(int argc, char *argv[])
         if (ch->state == E1B_ST_TRACK || ch->trk_streak > 0) n_tracked++;
         if (valid) n_valid++;
         printf("  E%02d: cn0=%5.1f  words_ok=%-4lu eph=%d/5  valid=%d  anchored=%d\n",
-               ch->prn, ch->cn0, ch->nav.words_ok, pages, valid, ch->nav.has_anchor);
+               ch->prn, ch->trk.cn0, ch->nav.words_ok, pages, valid, ch->nav.has_anchor);
     }
 
     printf("\n  tracked: %d   ephemerides decoded: %d / %d PRNs\n",

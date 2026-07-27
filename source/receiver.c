@@ -105,7 +105,7 @@ void e1b_receiver_report_human(const e1b_receiver_t *rx, FILE *out)
         const char *st = e1b_channel_is_tracking(c) ? "TRCK"
                        : e1b_channel_is_acquiring(c) ? "ACQ" : "IDLE";
         fprintf(out, "E%02d  %-6s %-8.1f %-9.0f %-6lu %-5lu %d/5%s\n",
-                c->prn, st, c->cn0, c->doppler_hz, c->locks,
+                c->prn, st, c->trk.cn0, c->trk.doppler_hz, c->locks,
                 c->nav.words_ok, e1b_ephemeris_pages(&c->nav.eph),
                 e1b_ephemeris_is_valid(&c->nav.eph) ? " VALID" : "");
     }
@@ -135,7 +135,7 @@ void e1b_receiver_report_json(const e1b_receiver_t *rx, FILE *out)
         fprintf(out, "    {\n");
         fprintf(out, "      \"prn\": %d, \"constellation\": \"GAL\",\n", c->prn);
         fprintf(out, "      \"tracking\": %s, \"cn0\": %.1f, \"doppler_hz\": %.1f,\n",
-                e1b_channel_is_tracking(c) ? "true" : "false", c->cn0, c->doppler_hz);
+                e1b_channel_is_tracking(c) ? "true" : "false", c->trk.cn0, c->trk.doppler_hz);
         fprintf(out, "      \"locks\": %lu, \"words_ok\": %lu, \"eph_pages\": %d,\n",
                 c->locks, c->nav.words_ok, e1b_ephemeris_pages(e));
         fprintf(out, "      \"measurement\": { \"trk_phase\": %.9f, \"code_off_sec\": %.12e, "

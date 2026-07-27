@@ -149,7 +149,7 @@ int main(void)
     printf("\n== gen→recv E1-B PRN%d  dopp=%.0f Hz  %.0fs  CN0=%.0f ==\n",
            prn, doppler, duration, cn0);
     printf("  cn0=%.1f  words_ok=%lu  eph_pages=%d/5  valid=%d  anchored=%d\n",
-           ch.cn0, ch.nav.words_ok, e1b_ephemeris_pages(e),
+           ch.trk.cn0, ch.nav.words_ok, e1b_ephemeris_pages(e),
            e1b_ephemeris_is_valid(e), ch.nav.has_anchor);
 
     int ok = 1;

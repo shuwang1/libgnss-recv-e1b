@@ -75,7 +75,7 @@ int main(void)
         if (e1b_channel_is_tracking(&ch)) {
             if (lock_ts == 0.0) lock_ts = ts;
             track_periods++;
-            final_dopp = ch.doppler_hz;
+            final_dopp = ch.trk.doppler_hz;
         }
         /* re-admit if it dropped back to idle-wanting */
         if (e1b_channel_wants_acq(&ch)) e1b_channel_admit_acquisition(&ch);
@@ -84,7 +84,7 @@ int main(void)
     printf("\n== synth E1-B PRN%d: dopp=%.1f Hz, code_off=%.3f chips ==\n",
            prn, doppler, code_off_chips);
     printf("  lock_ts=%.2f s  tracked=%.2f s  final cn0=%.1f  final dopp=%.1f Hz (err %.1f)\n",
-           lock_ts, track_periods * E1B_E1_CODE_PERIOD, ch.cn0, final_dopp,
+           lock_ts, track_periods * E1B_E1_CODE_PERIOD, ch.trk.cn0, final_dopp,
            final_dopp - doppler);
 
     int ok = 1;

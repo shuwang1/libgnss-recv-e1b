@@ -198,7 +198,12 @@ static void init_event(log_Event *ev, void *udata, struct tm *tm_info_buf) {
     ev->file = (base_file) ? base_file + 1 : ev->file;
 }
 
-void log_log(int level, const char *file, int line, const char *func, const char *fmt, ...) {
+/* --- gnss_log callback state (declared early so e1b_log can dispatch) --- */
+static gnss_log_cb g_log_cb = NULL;
+static void *g_userdata = NULL;
+static gnss_log_level_t g_log_level = GNSS_LOG_LEVEL_ERROR;
+
+void e1b_log(int level, const char *file, int line, const char *func, const char *fmt, ...) {
     struct tm tm_buf;
     log_Event ev = {
         .fmt   = fmt,
@@ -227,7 +232,28 @@ void log_log(int level, const char *file, int line, const char *func, const char
         }
     }
 
+    /* gnss_log callback (GNSS_LOG* macros route here) */
+    if (g_log_cb && level >= (int)g_log_level) {
+        char buf[512];
+        va_list ap2;
+        va_start(ap2, fmt);
+        vsnprintf(buf, sizeof(buf), fmt, ap2);
+        va_end(ap2);
+        g_log_cb(g_userdata, (gnss_log_level_t)level, buf);
+    }
+
     unlock();
+}
+
+/* --- gnss_log callback system --- */
+
+void gnss_log_set_callback(gnss_log_cb cb, void *userdata) {
+    g_log_cb = cb;
+    g_userdata = userdata;
+}
+
+void gnss_log_set_level(gnss_log_level_t level) {
+    g_log_level = level;
 }
 
 void gnss_log_message(gnss_log_level_t level, const char *format, ...) {
@@ -266,7 +292,7 @@ void log_hex(gnss_log_level_t level, const char *file, int line, const char *fun
     (void)func; // fix unused parameter warning
     if (L.quiet || (int)level < (int)L.level) return;
 
-    log_log(level, file, line, "%s (%zu bytes):", label, len);
+    e1b_log(level, file, line, "%s (%zu bytes):", label, len);
     
     const uint8_t *b = (const uint8_t *)data;
     char hex_line[128];
@@ -292,6 +318,6 @@ void log_hex(gnss_log_level_t level, const char *file, int line, const char *fun
         }
         snprintf(hex_line + pos, sizeof(hex_line) - pos, "|");
         
-        log_log(level, file, line, "%s", hex_line);
+        e1b_log(level, file, line, "%s", hex_line);
     }
 }
