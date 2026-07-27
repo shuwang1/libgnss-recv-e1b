@@ -1,0 +1,18 @@
+/*
+ * acquisition.h — Galileo E1-B FFT-based acquisition.
+ *
+ * Extracted from channel.c.  The entry point is called from the channel
+ * state machine; grid management is shared with channel.c (init/free/idle).
+ */
+#ifndef E1B_ACQUISITION_H
+#define E1B_ACQUISITION_H
+
+#include "channel.h"
+
+/* Free the non-coherent accumulation grid (NULL-safe). */
+void e1b_acq_free_grid(e1b_channel_t *ch);
+
+/* Run one code period of FFT-based Doppler × code-phase search. */
+void e1b_acquisition_process(e1b_channel_t *ch, const e1b_cf_t *window);
+
+#endif /* E1B_ACQUISITION_H */

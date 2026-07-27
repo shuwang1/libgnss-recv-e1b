@@ -130,4 +130,8 @@ bool e1b_channel_ephemeris_complete(const e1b_channel_t *ch);
 /* Transition to IDLE (called from tracking.c on signal loss). */
 void e1b_channel_idle_start(e1b_channel_t *ch);
 
+/* Transition to TRACK after successful acquisition (called from acquisition.c). */
+void e1b_channel_tracking_start(e1b_channel_t *ch, double doppler_hz, double cn0,
+                                double code_off_sec, int code_offset_idx);
+
 #endif /* E1B_CHANNEL_H */
