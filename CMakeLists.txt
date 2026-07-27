@@ -108,18 +108,19 @@ endforeach()
 
 # --- Integration Test (generator → receiver) ---
 set(GEN_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../libgnss-gen-e1b)
-if(EXISTS ${GEN_DIR}/source/mac/inav-msg.c)
-    add_library(gnss-gen-e1b-mac STATIC
-        ${GEN_DIR}/source/mac/inav-msg.c
-        ${GEN_DIR}/source/utils/datatypes.c
+if(EXISTS ${GEN_DIR}/source/phy/e1b_synth.c)
+    add_library(gnss-gen-e1b-phy STATIC
         ${GEN_DIR}/source/phy/e1b_synth.c
     )
-    target_include_directories(gnss-gen-e1b-mac PUBLIC ${GEN_DIR}/include)
-    target_link_libraries(gnss-gen-e1b-mac PUBLIC gnss-codes m)
-    set_target_properties(gnss-gen-e1b-mac PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_include_directories(gnss-gen-e1b-phy PUBLIC
+        ${GEN_DIR}/include
+        ${GEN_DIR}/lib/libgnss-codes/inc
+    )
+    target_link_libraries(gnss-gen-e1b-phy PUBLIC gnss-codes m)
+    set_target_properties(gnss-gen-e1b-phy PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
     add_executable(test_gen_recv tests/validation/test_gen_recv.c)
-    target_link_libraries(test_gen_recv PRIVATE libgnss-recv-e1b-core gnss-gen-e1b-mac)
+    target_link_libraries(test_gen_recv PRIVATE libgnss-recv-e1b-core gnss-gen-e1b-phy)
     add_test(NAME test_gen_recv COMMAND test_gen_recv)
 endif()
 
