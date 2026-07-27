@@ -1,2 +1,0 @@
-/usr/bin/ar qc libgnssrecv.a CMakeFiles/gnssrecv.dir/src/bits.c.o CMakeFiles/gnssrecv.dir/src/channel.c.o CMakeFiles/gnssrecv.dir/src/dsp.c.o CMakeFiles/gnssrecv.dir/src/ephemeris.c.o CMakeFiles/gnssrecv.dir/src/fft.c.o CMakeFiles/gnssrecv.dir/src/inav.c.o CMakeFiles/gnssrecv.dir/src/receiver.c.o CMakeFiles/gnssrecv.dir/src/recording.c.o CMakeFiles/gnssrecv.dir/src/signal.c.o
-/usr/bin/ranlib libgnssrecv.a

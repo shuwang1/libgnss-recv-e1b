@@ -1,2 +1,0 @@
-/usr/bin/ar qc libpffft.a CMakeFiles/pffft.dir/lib/pffft/pffft.c.o
-/usr/bin/ranlib libpffft.a

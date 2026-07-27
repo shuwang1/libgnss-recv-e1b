@@ -1,1 +1,0 @@
-/usr/bin/cc  -Wall -Wextra -O2 -g -DNDEBUG -Wl,--dependency-file=CMakeFiles/gnss-recv.dir/link.d "CMakeFiles/gnss-recv.dir/apps/gnss-recv.c.o" -o gnss-recv  libgnssrecv.a libgnss-codes.a libgnss-coding.a libpffft.a liblog.a -lm

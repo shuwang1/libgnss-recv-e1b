@@ -1,1 +1,0 @@
-/usr/bin/cc  -Wall -Wextra -O2 -g -DNDEBUG -Wl,--dependency-file=CMakeFiles/readtest.dir/link.d CMakeFiles/readtest.dir/apps/readtest.c.o -o readtest  liblibgnss-recv-e1b-core.a libgnss-codes.a libgnss-coding.a libpffft.a liblog.a -lm

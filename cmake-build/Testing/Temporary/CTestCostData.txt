@@ -1,7 +1,0 @@
-e2etest 1 8.50528
-inavtest 1 0.00325723
-selftest 1 0.00199585
-synthtest 1 6.43175
-test_bits 1 0.000920445
-test_signal 1 0.00268013
----
