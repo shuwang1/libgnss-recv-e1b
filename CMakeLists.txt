@@ -9,6 +9,7 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wall -Wextra")
 # Build options
 option(FLOAT_CARR_PHASE "Use high-precision floating-point carrier phase instead of fixed-point" OFF)
 option(ENABLE_COVERAGE "Enable C++ code coverage reporting" OFF)
+option(BUILD_TESTS "Build unit tests" ON)
 
 if(ENABLE_COVERAGE)
     message(STATUS "Coverage reporting enabled")
@@ -22,11 +23,12 @@ if(ENABLE_COVERAGE)
     endif()
 endif()
 
-
+#add_compile_options(-Wall -Wextra -O2)
 # Build type setup (default to RelWithDebInfo equivalent to -O2 -g)
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
 endif()
+
 
 # Directories
 set(EPHEME_DIR lib/libgnss-ephemeris)
@@ -36,6 +38,48 @@ set(PFFFT_DIR lib/pffft)
 set(UNITY_DIR lib/unity)
 set(LOG_DIR lib/log)
 
+# ---- Submodule libraries ----
+add_subdirectory(lib/pffft)
+add_subdirectory(lib/libgnss-codes)
+add_subdirectory(lib/libgnss-coding)
+add_subdirectory(lib/libgnss-ephemeris)
+
+# ---- Core library ----
+add_library(gnss_recv_e1b_core STATIC
+    source/dsp.c
+    source/bits.c
+    source/inav.c
+    source/logger.c
+    source/signal.c
+    source/receiver.c
+    source/ephemeris.c
+    source/recording.c
+    source/mac/channel.c
+    source/phy/acquisition.c
+    source/phy/tracking.c
+)
+
+target_include_directories(gnss_recv_e1b_core PUBLIC
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/lib/pffft/
+    ${CMAKE_SOURCE_DIR}/lib/libgnss-codes/inc
+    ${CMAKE_SOURCE_DIR}/lib/libgnss-coding/inc
+    ${CMAKE_SOURCE_DIR}/lib/libgnss-ephemeris/include
+)
+
+
+target_link_libraries(gnss_gen_e1b_core PUBLIC
+    gnss-codes
+    gnss-coding
+    gnss-ephemeris
+    m
+    Threads::Threads
+)
+
+# ---- CLI executable ----
+add_executable(galileo-sdr-sim
+    examples/main_libgnss_recv_e1b.c
+)
 
 # --- Vendored Dependencies ---
 file(GLOB_RECURSE CODES_SRCS "${CODES_DIR}/src/*.c")
@@ -72,14 +116,16 @@ add_library(gnss-ephemeris STATIC ${EPHEME_SRCS})
 target_include_directories(gnss-ephemeris PUBLIC ${EPHEME_DIR}/include)
 set_target_properties(gnss-ephemeris PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-# --- Receiver Library ---
-file(GLOB RECV_SRCS "source/*.c")
-add_library(libgnss-recv-e1b-core STATIC ${RECV_SRCS})
-target_include_directories(libgnss-recv-e1b-core PUBLIC include)
-target_link_libraries(libgnss-recv-e1b-core PUBLIC gnss-codes gnss-coding gnss-ephemeris pffft log m)
 
-# --- Applications ---
-file(GLOB APP_SRCS "examples/*.c")
+
+# # --- Receiver Library ---
+# file(GLOB RECV_SRCS "source/*.c")
+# add_library(libgnss-recv-e1b-core STATIC ${RECV_SRCS})
+# target_include_directories(libgnss-recv-e1b-core PUBLIC include)
+# target_link_libraries(libgnss-recv-e1b-core PUBLIC gnss-codes gnss-coding gnss-ephemeris pffft log m)
+#
+# # --- Applications ---
+# file(GLOB APP_SRCS "examples/*.c")
 
 
 
