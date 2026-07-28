@@ -68,7 +68,7 @@ target_include_directories(gnss_recv_e1b_core PUBLIC
 )
 
 
-target_link_libraries(gnss_gen_e1b_core PUBLIC
+target_link_libraries(gnss_recv_e1b_core PUBLIC
     gnss-codes
     gnss-coding
     gnss-ephemeris
@@ -77,44 +77,43 @@ target_link_libraries(gnss_gen_e1b_core PUBLIC
 )
 
 # ---- CLI executable ----
-add_executable(galileo-sdr-sim
-    examples/main_libgnss_recv_e1b.c
-)
+add_executable(libgnss-rev-e1b-cli examples/main_libgnss_recv_e1b.c)
+target_link_libraries(libgnss-recv-e1b-cli gnss_recv_e1b_core)
 
-# --- Vendored Dependencies ---
-file(GLOB_RECURSE CODES_SRCS "${CODES_DIR}/src/*.c")
-# The receiver's source/logger.c is a superset of libgnss-codes/src/logger.c;
-# exclude the codes copy to avoid duplicate-symbol link errors.
-list(FILTER CODES_SRCS EXCLUDE REGEX "logger\\.c$")
-add_library(gnss-codes STATIC ${CODES_SRCS})
-target_include_directories(gnss-codes PUBLIC ${CODES_DIR}/inc)
-set_target_properties(gnss-codes PROPERTIES POSITION_INDEPENDENT_CODE ON)
-
-file(GLOB CODING_SRCS "${CODING_DIR}/src/*.c")
-list(FILTER CODING_SRCS EXCLUDE REGEX "logger\\.c$")
-add_library(gnss-coding STATIC ${CODING_SRCS})
-target_include_directories(gnss-coding PUBLIC ${CODING_DIR}/inc)
-set_target_properties(gnss-coding PROPERTIES POSITION_INDEPENDENT_CODE ON)
-
-add_library(pffft STATIC "${PFFFT_DIR}/pffft.c")
-target_include_directories(pffft PUBLIC ${PFFFT_DIR})
-set_target_properties(pffft PROPERTIES POSITION_INDEPENDENT_CODE ON)
-
-file(GLOB LOG_SRCS "${LOG_DIR}/src/*.c")
-add_library(log STATIC ${LOG_SRCS})
-target_include_directories(log PUBLIC ${LOG_DIR}/inc)
-set_target_properties(log PROPERTIES POSITION_INDEPENDENT_CODE ON)
-
-file(GLOB UNITY_SRCS "${UNITY_DIR}/src/*.c")
-add_library(unity STATIC ${UNITY_SRCS})
-target_include_directories(unity PUBLIC ${UNITY_DIR}/inc)
-set_target_properties(unity PROPERTIES POSITION_INDEPENDENT_CODE ON)
-
-file(GLOB_RECURSE EPHEME_SRCS "${EPHEME_DIR}/source/*.c")
-list(FILTER EPHEME_SRCS EXCLUDE REGEX "logger\\.c$")
-add_library(gnss-ephemeris STATIC ${EPHEME_SRCS})
-target_include_directories(gnss-ephemeris PUBLIC ${EPHEME_DIR}/include)
-set_target_properties(gnss-ephemeris PROPERTIES POSITION_INDEPENDENT_CODE ON)
+# # --- Vendored Dependencies ---
+# file(GLOB_RECURSE CODES_SRCS "${CODES_DIR}/src/*.c")
+# # The receiver's source/logger.c is a superset of libgnss-codes/src/logger.c;
+# # exclude the codes copy to avoid duplicate-symbol link errors.
+# list(FILTER CODES_SRCS EXCLUDE REGEX "logger\\.c$")
+# add_library(gnss-codes STATIC ${CODES_SRCS})
+# target_include_directories(gnss-codes PUBLIC ${CODES_DIR}/inc)
+# set_target_properties(gnss-codes PROPERTIES POSITION_INDEPENDENT_CODE ON)
+#
+# file(GLOB CODING_SRCS "${CODING_DIR}/src/*.c")
+# list(FILTER CODING_SRCS EXCLUDE REGEX "logger\\.c$")
+# add_library(gnss-coding STATIC ${CODING_SRCS})
+# target_include_directories(gnss-coding PUBLIC ${CODING_DIR}/inc)
+# set_target_properties(gnss-coding PROPERTIES POSITION_INDEPENDENT_CODE ON)
+#
+# add_library(pffft STATIC "${PFFFT_DIR}/pffft.c")
+# target_include_directories(pffft PUBLIC ${PFFFT_DIR})
+# set_target_properties(pffft PROPERTIES POSITION_INDEPENDENT_CODE ON)
+#
+# file(GLOB LOG_SRCS "${LOG_DIR}/src/*.c")
+# add_library(log STATIC ${LOG_SRCS})
+# target_include_directories(log PUBLIC ${LOG_DIR}/inc)
+# set_target_properties(log PROPERTIES POSITION_INDEPENDENT_CODE ON)
+#
+# file(GLOB UNITY_SRCS "${UNITY_DIR}/src/*.c")
+# add_library(unity STATIC ${UNITY_SRCS})
+# target_include_directories(unity PUBLIC ${UNITY_DIR}/inc)
+# set_target_properties(unity PROPERTIES POSITION_INDEPENDENT_CODE ON)
+#
+# file(GLOB_RECURSE EPHEME_SRCS "${EPHEME_DIR}/source/*.c")
+# list(FILTER EPHEME_SRCS EXCLUDE REGEX "logger\\.c$")
+# add_library(gnss-ephemeris STATIC ${EPHEME_SRCS})
+# target_include_directories(gnss-ephemeris PUBLIC ${EPHEME_DIR}/include)
+# set_target_properties(gnss-ephemeris PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 
 
