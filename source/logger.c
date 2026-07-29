@@ -165,6 +165,17 @@ void logger_close(void) {
         fclose(log_file);
         log_file = NULL;
     }
+    lock();
+    for (int i = 0; i < MAX_CALLBACKS; i++) {
+        if (L.callbacks[i].fn == file_callback) {
+            for (int j = i; j < MAX_CALLBACKS - 1; j++) {
+                L.callbacks[j] = L.callbacks[j + 1];
+            }
+            L.callbacks[MAX_CALLBACKS - 1].fn = NULL;
+            i--;
+        }
+    }
+    unlock();
 }
 
 void logger_reset(void) {

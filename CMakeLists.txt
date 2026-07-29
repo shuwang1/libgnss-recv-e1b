@@ -44,89 +44,77 @@ add_subdirectory(lib/libgnss-codes)
 add_subdirectory(lib/libgnss-coding)
 add_subdirectory(lib/libgnss-ephemeris)
 
+# ---- Vendored non-CMake libraries ----
+file(GLOB LOG_SRCS "${LOG_DIR}/src/*.c")
+add_library(log STATIC ${LOG_SRCS})
+target_include_directories(log PUBLIC ${LOG_DIR}/inc)
+set_target_properties(log PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+file(GLOB UNITY_SRCS "${UNITY_DIR}/src/*.c")
+add_library(unity STATIC ${UNITY_SRCS})
+target_include_directories(unity PUBLIC ${UNITY_DIR}/inc)
+set_target_properties(unity PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # ---- Core library ----
-add_library(gnss_recv_e1b_core STATIC
+add_library(libgnss-recv-e1b-core STATIC
     source/dsp.c
     source/bits.c
-    source/inav.c
     source/logger.c
     source/signal.c
     source/receiver.c
-    source/ephemeris.c
     source/recording.c
-    source/mac/channel.c
+    source/channel.c
+    source/mac/ephemeris.c
+    source/mac/inav.c
     source/phy/acquisition.c
     source/phy/tracking.c
+    # cJSON
+    lib/cjson/cJSON.c
+    # PFFFT (single and double-precision FFT, SSE2)
+    lib/pffft/src/pffft.c
+    lib/pffft/src/pffft_double.c
+    lib/pffft/src/pffft_common.c
+    lib/pffft/src/fftpack.c
+    # E1C code helpers (in libgnss-codes but not in its .so)
+    lib/libgnss-codes/src/gnss_cmn.c
+    lib/libgnss-codes/src/Galileo/galileo_codes.c
+    # CRC-24Q and Viterbi from libgnss-coding
+    lib/libgnss-coding/src/crc24.c
+    lib/libgnss-coding/src/inav_viterbi.c
+    # libgnss-ephemeris: I/NAV ephemeris decoder
+    lib/libgnss-ephemeris/source/inav_ephemeris.c
+    # libgnss-ephemeris: Newton-Raphson satellite PVT
+    lib/libgnss-ephemeris/source/satellite_pvt/galileo_satellite_positioning.c
+    # libgnss-ephemeris: time utilities
+    lib/libgnss-ephemeris/source/date_time.c
+    # libgnss-ephemeris: Goad-Goodman tropospheric model
+    lib/libgnss-ephemeris/source/tropospheric_delays/goad_goodman.c
 )
 
-target_include_directories(gnss_recv_e1b_core PUBLIC
+target_include_directories(libgnss-recv-e1b-core PUBLIC
     ${CMAKE_SOURCE_DIR}/include
-    ${CMAKE_SOURCE_DIR}/lib/pffft/
+    ${CMAKE_SOURCE_DIR}/lib/pffft/include/pffft
     ${CMAKE_SOURCE_DIR}/lib/libgnss-codes/inc
     ${CMAKE_SOURCE_DIR}/lib/libgnss-coding/inc
     ${CMAKE_SOURCE_DIR}/lib/libgnss-ephemeris/include
 )
 
 
-target_link_libraries(gnss_recv_e1b_core PUBLIC
-    gnss-codes
-    gnss-coding
-    gnss-ephemeris
+find_package(Threads REQUIRED)
+target_link_libraries(libgnss-recv-e1b-core PUBLIC
     m
+    log
     Threads::Threads
 )
 
 # ---- CLI executable ----
-add_executable(libgnss-rev-e1b-cli examples/main_libgnss_recv_e1b.c)
-target_link_libraries(libgnss-recv-e1b-cli gnss_recv_e1b_core)
-
-# # --- Vendored Dependencies ---
-# file(GLOB_RECURSE CODES_SRCS "${CODES_DIR}/src/*.c")
-# # The receiver's source/logger.c is a superset of libgnss-codes/src/logger.c;
-# # exclude the codes copy to avoid duplicate-symbol link errors.
-# list(FILTER CODES_SRCS EXCLUDE REGEX "logger\\.c$")
-# add_library(gnss-codes STATIC ${CODES_SRCS})
-# target_include_directories(gnss-codes PUBLIC ${CODES_DIR}/inc)
-# set_target_properties(gnss-codes PROPERTIES POSITION_INDEPENDENT_CODE ON)
-#
-# file(GLOB CODING_SRCS "${CODING_DIR}/src/*.c")
-# list(FILTER CODING_SRCS EXCLUDE REGEX "logger\\.c$")
-# add_library(gnss-coding STATIC ${CODING_SRCS})
-# target_include_directories(gnss-coding PUBLIC ${CODING_DIR}/inc)
-# set_target_properties(gnss-coding PROPERTIES POSITION_INDEPENDENT_CODE ON)
-#
-# add_library(pffft STATIC "${PFFFT_DIR}/pffft.c")
-# target_include_directories(pffft PUBLIC ${PFFFT_DIR})
-# set_target_properties(pffft PROPERTIES POSITION_INDEPENDENT_CODE ON)
-#
-# file(GLOB LOG_SRCS "${LOG_DIR}/src/*.c")
-# add_library(log STATIC ${LOG_SRCS})
-# target_include_directories(log PUBLIC ${LOG_DIR}/inc)
-# set_target_properties(log PROPERTIES POSITION_INDEPENDENT_CODE ON)
-#
-# file(GLOB UNITY_SRCS "${UNITY_DIR}/src/*.c")
-# add_library(unity STATIC ${UNITY_SRCS})
-# target_include_directories(unity PUBLIC ${UNITY_DIR}/inc)
-# set_target_properties(unity PROPERTIES POSITION_INDEPENDENT_CODE ON)
-#
-# file(GLOB_RECURSE EPHEME_SRCS "${EPHEME_DIR}/source/*.c")
-# list(FILTER EPHEME_SRCS EXCLUDE REGEX "logger\\.c$")
-# add_library(gnss-ephemeris STATIC ${EPHEME_SRCS})
-# target_include_directories(gnss-ephemeris PUBLIC ${EPHEME_DIR}/include)
-# set_target_properties(gnss-ephemeris PROPERTIES POSITION_INDEPENDENT_CODE ON)
+add_executable(libgnss-recv-e1b-cli examples/main-cli.c)
+target_link_libraries(libgnss-recv-e1b-cli libgnss-recv-e1b-core)
 
 
 
-# # --- Receiver Library ---
-# file(GLOB RECV_SRCS "source/*.c")
-# add_library(libgnss-recv-e1b-core STATIC ${RECV_SRCS})
-# target_include_directories(libgnss-recv-e1b-core PUBLIC include)
-# target_link_libraries(libgnss-recv-e1b-core PUBLIC gnss-codes gnss-coding gnss-ephemeris pffft log m)
-#
-# # --- Applications ---
-# file(GLOB APP_SRCS "examples/*.c")
-
-
+# --- Applications ---
+file(GLOB APP_SRCS "examples/*.c")
 
 # Enable testing
 enable_testing()
@@ -143,6 +131,7 @@ foreach(app_src ${APP_SRCS})
 endforeach()
 
 # --- Unit Tests ---
+# --- Applications ---
 file(GLOB UNIT_TEST_SRCS "tests/unit/*.c")
 foreach(test_src ${UNIT_TEST_SRCS})
     get_filename_component(test_name ${test_src} NAME_WE)
