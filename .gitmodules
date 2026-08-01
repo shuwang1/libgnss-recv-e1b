@@ -13,3 +13,6 @@
 [submodule "lib/libgnss-ephemeris"]
 	path = lib/libgnss-ephemeris
 	url = git@gitlab.com:shuwang1/libgnss-ephemeris.git
+[submodule "lib/libgnss-util"]
+	path = lib/libgnss-util
+	url = git@gitlab.com:cloud-gnss/libgnss-util.git
