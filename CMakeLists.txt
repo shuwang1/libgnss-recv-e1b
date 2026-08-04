@@ -36,7 +36,6 @@ set(CODING_DIR lib/libgnss-coding)
 set(CODES_DIR lib/libgnss-codes)
 set(PFFFT_DIR lib/pffft)
 set(UNITY_DIR lib/libgnss-util)
-set(LOG_DIR lib/log)
 
 # ---- Submodule libraries ----
 add_subdirectory(lib/pffft)
@@ -45,11 +44,6 @@ add_subdirectory(lib/libgnss-coding)
 add_subdirectory(lib/libgnss-ephemeris)
 
 # ---- Vendored non-CMake libraries ----
-file(GLOB LOG_SRCS "${LOG_DIR}/src/*.c")
-add_library(log STATIC ${LOG_SRCS})
-target_include_directories(log PUBLIC ${LOG_DIR}/inc)
-set_target_properties(log PROPERTIES POSITION_INDEPENDENT_CODE ON)
-
 file(GLOB UNITY_SRCS "${UNITY_DIR}/source/unity.c")
 add_library(unity STATIC ${UNITY_SRCS})
 target_include_directories(unity PUBLIC ${UNITY_DIR}/include)
@@ -103,7 +97,6 @@ target_include_directories(libgnss-recv-e1b-core PUBLIC
 find_package(Threads REQUIRED)
 target_link_libraries(libgnss-recv-e1b-core PUBLIC
     m
-    log
     Threads::Threads
 )
 

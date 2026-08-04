@@ -50,12 +50,12 @@ static int test_bits(void)
     int fails = 0;
     /* 0xB4 = 1011 0100 */
     uint8_t buf[2] = { 0xB4, 0x2D };
-    if (e1b_getbitu(buf, 0, 4) != 0xB) { printf("  getbitu nibble FAIL\n"); fails++; }
-    if (e1b_getbitu(buf, 0, 8) != 0xB4) { printf("  getbitu byte FAIL\n"); fails++; }
+    if (getbitu(buf, 0, 4) != 0xB) { printf("  getbitu nibble FAIL\n"); fails++; }
+    if (getbitu(buf, 0, 8) != 0xB4) { printf("  getbitu byte FAIL\n"); fails++; }
     /* top bit set over 4 bits -> 1011 = -5 signed */
-    if (e1b_getbits(buf, 0, 4) != -5) { printf("  getbits FAIL got %d\n", e1b_getbits(buf,0,4)); fails++; }
-    if (e1b_xor_bits(0xB4) != 0) { printf("  xor_bits FAIL\n"); fails++; } /* 4 ones */
-    if (e1b_xor_bits(0x07) != 1) { printf("  xor_bits odd FAIL\n"); fails++; }
+    if (getbits(buf, 0, 4) != -5) { printf("  getbits FAIL got %d\n", getbits(buf,0,4)); fails++; }
+    if (xor_bits(0xB4) != 0) { printf("  xor_bits FAIL\n"); fails++; } /* 4 ones */
+    if (xor_bits(0x07) != 1) { printf("  xor_bits odd FAIL\n"); fails++; }
     printf("  bits: %s\n", fails ? "FAIL" : "ok");
     return fails;
 }

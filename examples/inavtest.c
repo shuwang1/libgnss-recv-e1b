@@ -41,9 +41,9 @@ static void test_crc_self_consistent(void)
 {
     uint8_t data[196];
     for (int i = 0; i < 172; i++) data[i] = ((i * 3) % 2);
-    uint32_t crc = e1b_inav_crc24q(data, 172);
+    uint32_t crc = crc24_calcq_bits(data, 172);
     for (int k = 0; k < 24; k++) data[172 + k] = (crc >> (23 - k)) & 1;
-    CHECK(e1b_inav_crc24q(data, 196) == 0, "CRC over (msg||crc) is zero");
+    CHECK(crc24_calcq_bits(data, 196) == 0, "CRC over (msg||crc) is zero");
 }
 
 static void test_streaming_all_ambiguities(void)

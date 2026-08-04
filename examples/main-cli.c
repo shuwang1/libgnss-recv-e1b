@@ -10,7 +10,7 @@
 #include <string.h>
 
 #include "receiver.h"
-#include "log.h"   /* libgnss-codes logging */
+#include "logger.h"   /* libgnss-util logging */
 
 static double parse_hz(const char *s)
 {
@@ -42,7 +42,7 @@ static void usage(const char *prog)
 
 int main(int argc, char **argv)
 {
-    log_set_quiet(true);   /* silence libgnss-codes DEBUG spam */
+    logger_set_quiet(true);   /* silence libgnss-codes DEBUG spam */
 
     e1b_receiver_config_t cfg;
     memset(&cfg, 0, sizeof(cfg));

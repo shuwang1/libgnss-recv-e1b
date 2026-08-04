@@ -13,15 +13,15 @@ void tearDown(void) {}
 void test_crc24q_zeros(void) {
     uint8_t bits[196];
     memset(bits, 0, sizeof(bits));
-    TEST_ASSERT_EQUAL_UINT32(0, e1b_inav_crc24q(bits, 196));
+    TEST_ASSERT_EQUAL_UINT32(0, crc24_calcq_bits(bits, 196));
 }
 
 void test_crc24q_deterministic(void) {
     uint8_t bits[196];
     for (int i = 0; i < 196; i++)
         bits[i] = (uint8_t)((i * 31 + 17) % 3 == 0);
-    uint32_t crc1 = e1b_inav_crc24q(bits, 196);
-    uint32_t crc2 = e1b_inav_crc24q(bits, 196);
+    uint32_t crc1 = crc24_calcq_bits(bits, 196);
+    uint32_t crc2 = crc24_calcq_bits(bits, 196);
     TEST_ASSERT_EQUAL_UINT32(crc1, crc2);
     TEST_ASSERT_NOT_EQUAL(0, crc1);
 }
@@ -30,9 +30,9 @@ void test_crc24q_single_bit_sensitivity(void) {
     uint8_t bits[196];
     memset(bits, 0, sizeof(bits));
     bits[0] = 1;
-    uint32_t crc_a = e1b_inav_crc24q(bits, 196);
+    uint32_t crc_a = crc24_calcq_bits(bits, 196);
     bits[0] = 0; bits[1] = 1;
-    uint32_t crc_b = e1b_inav_crc24q(bits, 196);
+    uint32_t crc_b = crc24_calcq_bits(bits, 196);
     TEST_ASSERT_NOT_EQUAL(crc_a, crc_b);
 }
 

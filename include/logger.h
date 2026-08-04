@@ -84,7 +84,7 @@ void logger_set_quiet(bool enable);
 int logger_add_callback(log_LogFn fn, void *udata, int level);
 int logger_add_fp(FILE *fp, int level);
 
-void e1b_log(int level, const char *file, int line, const char *func, const char *fmt, ...);
+void log_log(int level, const char *file, int line, const char *func, const char *fmt, ...);
 
 /**
  * @brief Log a hex dump of a buffer.
@@ -118,12 +118,12 @@ void gnss_log_set_level(gnss_log_level_t level);
 void gnss_log_message(gnss_log_level_t level, const char *format, ...);
 
 /* Logging Macros */
-#define GNSS_LOGT(...) e1b_log(GNSS_LOG_LEVEL_TRACE, __FILE__, __LINE__, __func__, __VA_ARGS__)
-#define GNSS_LOGD(...) e1b_log(GNSS_LOG_LEVEL_DEBUG, __FILE__, __LINE__, __func__, __VA_ARGS__)
-#define GNSS_LOGI(...) e1b_log(GNSS_LOG_LEVEL_INFO,  __FILE__, __LINE__, __func__, __VA_ARGS__)
-#define GNSS_LOGW(...) e1b_log(GNSS_LOG_LEVEL_WARN,  __FILE__, __LINE__, __func__, __VA_ARGS__)
-#define GNSS_LOGE(...) e1b_log(GNSS_LOG_LEVEL_ERROR, __FILE__, __LINE__, __func__, __VA_ARGS__)
-#define GNSS_LOGF(...) e1b_log(GNSS_LOG_LEVEL_FATAL, __FILE__, __LINE__, __func__, __VA_ARGS__)
+#define GNSS_LOGT(...) log_log(GNSS_LOG_LEVEL_TRACE, __FILE__, __LINE__, __func__, __VA_ARGS__)
+#define GNSS_LOGD(...) log_log(GNSS_LOG_LEVEL_DEBUG, __FILE__, __LINE__, __func__, __VA_ARGS__)
+#define GNSS_LOGI(...) log_log(GNSS_LOG_LEVEL_INFO,  __FILE__, __LINE__, __func__, __VA_ARGS__)
+#define GNSS_LOGW(...) log_log(GNSS_LOG_LEVEL_WARN,  __FILE__, __LINE__, __func__, __VA_ARGS__)
+#define GNSS_LOGE(...) log_log(GNSS_LOG_LEVEL_ERROR, __FILE__, __LINE__, __func__, __VA_ARGS__)
+#define GNSS_LOGF(...) log_log(GNSS_LOG_LEVEL_FATAL, __FILE__, __LINE__, __func__, __VA_ARGS__)
 
 #ifndef NDEBUG
     #define LOG_HEX(label, data, len) log_hex(GNSS_LOG_LEVEL_DEBUG, __FILE__, __LINE__, __func__, label, data, len)

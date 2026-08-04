@@ -214,7 +214,7 @@ void e1b_inav_encode_page(const e1b_inav_word_t *word, uint8_t *out500)
     page[114] = 1;                              /* odd page-part flag       */
     memcpy(&page[116], &word->bits[112], 16);   /* Data j -> odd part       */
     /* page[132..172] OSNMA left zero (out of scope) */
-    uint32_t crc = e1b_inav_crc24q(page, 196);
+    uint32_t crc = crc24_calcq_bits(page, 196);
     for (int i = 0; i < 24; i++)
         page[196 + i] = (uint8_t)((crc >> (23 - i)) & 1u);
 
@@ -292,7 +292,7 @@ static int assemble(e1b_inav_t *nav, const uint8_t *frame114, e1b_inav_word_t *o
     memcpy(&page[0], nav->pending, 114);
     memcpy(&page[114], frame114, 114);
     nav->have_pending = false;
-    if (e1b_inav_crc24q(page, 196) != bits_to_u32(&page[196], 24))
+    if (crc24_calcq_bits(page, 196) != bits_to_u32(&page[196], 24))
         return 0;
     memcpy(&out->bits[0], &page[2], 112);    /* Data k */
     memcpy(&out->bits[112], &page[116], 16); /* Data j */
