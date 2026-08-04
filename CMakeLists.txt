@@ -35,7 +35,7 @@ set(EPHEME_DIR lib/libgnss-ephemeris)
 set(CODING_DIR lib/libgnss-coding)
 set(CODES_DIR lib/libgnss-codes)
 set(PFFFT_DIR lib/pffft)
-set(UNITY_DIR lib/unity)
+set(UNITY_DIR lib/libgnss-util)
 set(LOG_DIR lib/log)
 
 # ---- Submodule libraries ----
@@ -50,26 +50,26 @@ add_library(log STATIC ${LOG_SRCS})
 target_include_directories(log PUBLIC ${LOG_DIR}/inc)
 set_target_properties(log PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-file(GLOB UNITY_SRCS "${UNITY_DIR}/src/*.c")
+file(GLOB UNITY_SRCS "${UNITY_DIR}/source/unity.c")
 add_library(unity STATIC ${UNITY_SRCS})
-target_include_directories(unity PUBLIC ${UNITY_DIR}/inc)
+target_include_directories(unity PUBLIC ${UNITY_DIR}/include)
 set_target_properties(unity PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # ---- Core library ----
 add_library(libgnss-recv-e1b-core STATIC
     source/dsp.c
-    source/bits.c
-    source/logger.c
-    source/signal.c
     source/receiver.c
     source/recording.c
     source/channel.c
+    source/phy/signal.c
     source/mac/ephemeris.c
     source/mac/inav.c
     source/phy/acquisition.c
     source/phy/tracking.c
-    # cJSON
-    lib/cjson/cJSON.c
+    # source/bits.c
+    # source/logger.c
+    lib/libgnss-util/source/bits.c
+    lib/libgnss-util/source/logger.c
     # PFFFT (single and double-precision FFT, SSE2)
     lib/pffft/src/pffft.c
     lib/pffft/src/pffft_double.c
@@ -82,7 +82,7 @@ add_library(libgnss-recv-e1b-core STATIC
     lib/libgnss-coding/src/crc24.c
     lib/libgnss-coding/src/inav_viterbi.c
     # libgnss-ephemeris: I/NAV ephemeris decoder
-    lib/libgnss-ephemeris/source/inav_ephemeris.c
+    lib/libgnss-ephemeris/source/inav2ephemeris.c
     # libgnss-ephemeris: Newton-Raphson satellite PVT
     lib/libgnss-ephemeris/source/satellite_pvt/galileo_satellite_positioning.c
     # libgnss-ephemeris: time utilities
