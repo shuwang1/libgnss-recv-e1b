@@ -78,6 +78,56 @@ int e1b_recording_open(e1b_recording_t *rec, const char *path,
 void e1b_recording_close(e1b_recording_t *rec)
 {
     if (rec->fp) { fclose(rec->fp); rec->fp = NULL; }
+    if (rec->read_buf) { free(rec->read_buf); rec->read_buf = NULL; rec->read_buf_cap = 0; }
+}
+
+static uint8_t *get_read_buf(e1b_recording_t *rec, size_t nbytes)
+{
+    if (rec->read_buf_cap < nbytes) {
+        uint8_t *new_buf = (uint8_t *)realloc(rec->read_buf, nbytes);
+        if (!new_buf) return NULL;
+        rec->read_buf = new_buf;
+        rec->read_buf_cap = nbytes;
+    }
+    return rec->read_buf;
+}
+
+int e1b_recording_write_sigmf_meta(const char *meta_path, const char *data_path,
+                                   e1b_iq_format_t fmt, double fs, double center_freq_hz)
+{
+    if (!meta_path) return -1;
+    FILE *f = fopen(meta_path, "w");
+    if (!f) return -1;
+
+    const char *dtype = "cf32_le";
+    switch (fmt) {
+    case E1B_IQ_2XF32:    dtype = "cf32_le"; break;
+    case E1B_IQ_2XI16:    dtype = "ci16_le"; break;
+    case E1B_IQ_2XI16_BE: dtype = "ci16_be"; break;
+    case E1B_IQ_2XI8:     dtype = "ci8";     break;
+    case E1B_IQ_RTLSDR:   dtype = "cu8";     break;
+    case E1B_IQ_I8:       dtype = "ri8";     break;
+    default:              dtype = "custom";  break;
+    }
+
+    fprintf(f, "{\n");
+    fprintf(f, "  \"global\": {\n");
+    fprintf(f, "    \"core:datatype\": \"%s\",\n", dtype);
+    fprintf(f, "    \"core:sample_rate\": %.1f,\n", fs);
+    fprintf(f, "    \"core:version\": \"1.0.0\"\n");
+    fprintf(f, "  },\n");
+    fprintf(f, "  \"captures\": [\n");
+    fprintf(f, "    {\n");
+    fprintf(f, "      \"core:sample_start\": 0,\n");
+    fprintf(f, "      \"core:frequency\": %.1f\n", center_freq_hz > 0 ? center_freq_hz : 1575420000.0);
+    fprintf(f, "    }\n");
+    fprintf(f, "  ],\n");
+    fprintf(f, "  \"annotations\": []\n");
+    fprintf(f, "}\n");
+
+    fclose(f);
+    (void)data_path;
+    return 0;
 }
 
 /* sign-extend a 2-bit value to [-2,1] then /2 */
@@ -104,9 +154,9 @@ static int read_bitpacked(e1b_recording_t *rec, long off_samples,
         if (fseek(rec->fp, byte_off, SEEK_SET) != 0) return -1;
         rec->pos_samples = off_samples;
     }
-    uint8_t *bytes = (uint8_t *)malloc(nbytes);
+    uint8_t *bytes = get_read_buf(rec, nbytes);
     if (!bytes) return -1;
-    if (fread(bytes, 1, nbytes, rec->fp) != nbytes) { free(bytes); return -1; }
+    if (fread(bytes, 1, nbytes, rec->fp) != nbytes) return -1;
     rec->pos_samples += (long)num_samples;
 
     size_t k = 0;
@@ -125,7 +175,6 @@ static int read_bitpacked(e1b_recording_t *rec, long off_samples,
         }
     }
     (void)k;
-    free(bytes);
     return 0;
 }
 
@@ -146,11 +195,12 @@ int e1b_recording_read(e1b_recording_t *rec, long off_samples,
         rec->pos_samples = off_samples;
     }
     size_t nbytes = ss * num_samples;
-    uint8_t *bytes = (uint8_t *)malloc(nbytes);
+    uint8_t *bytes = get_read_buf(rec, nbytes);
     if (!bytes) return -1;
-    if (fread(bytes, 1, nbytes, rec->fp) != nbytes) { free(bytes); return -1; }
+    if (fread(bytes, 1, nbytes, rec->fp) != nbytes) return -1;
     rec->pos_samples += (long)num_samples;
 
+    double sum_i = 0.0, sum_q = 0.0;
     for (size_t i = 0; i < num_samples; i++) {
         const uint8_t *p = bytes + i * ss;
         switch (rec->fmt) {
@@ -181,10 +231,22 @@ int e1b_recording_read(e1b_recording_t *rec, long off_samples,
             break;
         }
         default:
-            free(bytes);
             return -1;
         }
+        sum_i += out[i].re;
+        sum_q += out[i].im;
     }
-    free(bytes);
+
+    if (rec->remove_dc && num_samples > 0) {
+        float mean_i = (float)(sum_i / num_samples);
+        float mean_q = (float)(sum_q / num_samples);
+        rec->dc_i = 0.9f * rec->dc_i + 0.1f * mean_i;
+        rec->dc_q = 0.9f * rec->dc_q + 0.1f * mean_q;
+        for (size_t i = 0; i < num_samples; i++) {
+            out[i].re -= rec->dc_i;
+            out[i].im -= rec->dc_q;
+        }
+    }
+
     return 0;
 }

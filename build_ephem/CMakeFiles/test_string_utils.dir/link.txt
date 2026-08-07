@@ -1,0 +1,1 @@
+/usr/bin/cc -Wl,--dependency-file=CMakeFiles/test_string_utils.dir/link.d CMakeFiles/test_string_utils.dir/tests/unit/test_string_utils.c.o -o test_string_utils  libgnss-ephemeris.a -lm -lgnss-util -lm

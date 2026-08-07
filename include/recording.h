@@ -8,6 +8,8 @@
 #define E1B_RECORDING_H
 
 #include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
 #include "dsp.h"
 
 typedef enum {
@@ -33,12 +35,21 @@ typedef struct {
     double fs;             /* sample rate (Hz)                          */
     double total_sec;      /* recording duration                        */
     long pos_samples;      /* current read position, in samples (-1 = unknown) */
+    uint8_t *read_buf;     /* reusable byte read buffer */
+    size_t read_buf_cap;   /* capacity of read_buf in bytes */
+    bool remove_dc;        /* enable DC offset removal */
+    float dc_i;            /* tracked I-channel DC offset */
+    float dc_q;            /* tracked Q-channel DC offset */
 } e1b_recording_t;
 
 /* Open a recording. Returns 0 on success, -1 on error. */
 int e1b_recording_open(e1b_recording_t *rec, const char *path,
                       e1b_iq_format_t fmt, double fs);
 void e1b_recording_close(e1b_recording_t *rec);
+
+/* Output SigMF metadata configuration JSON to target file path */
+int e1b_recording_write_sigmf_meta(const char *meta_path, const char *data_path,
+                                   e1b_iq_format_t fmt, double fs, double center_freq_hz);
 
 /*
  * Read `num_samples` complex samples starting at absolute sample index

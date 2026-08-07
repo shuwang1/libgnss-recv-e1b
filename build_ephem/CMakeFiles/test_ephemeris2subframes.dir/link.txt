@@ -1,0 +1,1 @@
+/usr/bin/cc -Wl,--dependency-file=CMakeFiles/test_ephemeris2subframes.dir/link.d CMakeFiles/test_ephemeris2subframes.dir/tests/unit/test_ephemeris2subframes.c.o -o test_ephemeris2subframes  libgnss-ephemeris.a -lm -lgnss-util -lm

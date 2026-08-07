@@ -1,0 +1,7 @@
+{
+	"InstallScripts" : 
+	[
+		"/home/shu/Documents/GNSS-Receiver/libgnss-recv-e1b/build_ephem/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

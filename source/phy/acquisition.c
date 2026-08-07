@@ -23,11 +23,9 @@
 
 void e1b_acq_free_grid(e1b_channel_t *ch)
 {
-    if (ch->acq.sum_p) {
-        for (int i = 0; i < E1B_DOPPLER_SPREAD_BINS; i++)
-            free(ch->acq.sum_p[i]);
-        free(ch->acq.sum_p);
-        ch->acq.sum_p = NULL;
+    if (ch->acq.sum_grid) {
+        free(ch->acq.sum_grid);
+        ch->acq.sum_grid = NULL;
     }
 }
 
@@ -36,12 +34,9 @@ void e1b_acq_free_grid(e1b_channel_t *ch)
 static void acquisition_start(e1b_channel_t *ch)
 {
     e1b_acq_free_grid(ch);
-    ch->acq.sum_p = (float **)calloc(E1B_DOPPLER_SPREAD_BINS, sizeof(float *));
-    if (!ch->acq.sum_p) { e1b_channel_idle_start(ch); return; }
-    for (int i = 0; i < E1B_DOPPLER_SPREAD_BINS; i++) {
-        ch->acq.sum_p[i] = (float *)calloc((size_t)ch->code_sp, sizeof(float));
-        if (!ch->acq.sum_p[i]) { e1b_acq_free_grid(ch); e1b_channel_idle_start(ch); return; }
-    }
+    size_t total_elems = (size_t)E1B_DOPPLER_SPREAD_BINS * ch->code_sp;
+    ch->acq.sum_grid = (float *)calloc(total_elems, sizeof(float));
+    if (!ch->acq.sum_grid) { e1b_channel_idle_start(ch); return; }
     ch->acq.num_periods = 0;
     ch->num_idl_periods = 0;
     ch->trk.num_periods = 0;
@@ -72,7 +67,7 @@ void e1b_acquisition_process(e1b_channel_t *ch, const e1b_cf_t *window)
             ch->acq.fftbuf[k] = e1b_cf_mul_conj(ch->acq.fftbuf[k], ch->acq.replica_fft[k]);
         pffft_transform_ordered(ch->acq.fft_setup, (const float *)ch->acq.fftbuf,
                                 (float *)ch->acq.mix, ch->acq.fft_work, PFFFT_BACKWARD);
-        float *row = ch->acq.sum_p[b];
+        float *row = &ch->acq.sum_grid[b * ch->code_sp];
         for (int k = 0; k < ch->code_sp; k++)
             row[k] += e1b_cf_norm_sqr(ch->acq.mix[k]);
     }
@@ -85,7 +80,7 @@ void e1b_acquisition_process(e1b_channel_t *ch, const e1b_cf_t *window)
     int idx = 0, code_offset_idx = 0;
     double p_peak = 0.0, p_total = 0.0;
     for (int b = 0; b < E1B_DOPPLER_SPREAD_BINS; b++) {
-        const float *row = ch->acq.sum_p[b];
+        const float *row = &ch->acq.sum_grid[b * ch->code_sp];
         size_t j; float v;
         e1b_max_with_idx(row, (size_t)ch->code_sp, &j, &v);
         if (v > p_peak) { idx = b; p_peak = v; code_offset_idx = (int)j; }

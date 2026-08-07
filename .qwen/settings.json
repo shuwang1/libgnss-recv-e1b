@@ -1,16 +1,11 @@
 {
-  "context": {
-    "includeDirectories": [
-      "/home/shu/Documents/GNSS-Receiver/galileo-sdr-sim",
-      "/home/shu/Documents/GNSS-Receiver/libgnss-gen-e1b"
-    ]
-  },
-  "$version": 4,
   "permissions": {
     "allow": [
-      "Bash(diff *)",
-      "Bash(./test_ephemeris)",
-      "Bash(./test_inav)"
+      "Read(//home/shu/Documents/GNSS-Receiver/libgnss-gen-b1i/**)",
+      "Bash(awk *)",
+      "Read(//home/shu/Documents/GNSS-Receiver/**)",
+      "Bash(eof)"
     ]
-  }
+  },
+  "$version": 4
 }

@@ -27,8 +27,8 @@
 #define B_DLL          0.5
 #define CN0_THRESHOLD_LOST   29.0
 
-static double cd_norm(e1b_cd_t c) { return sqrt(c.re * c.re + c.im * c.im); }
-static double cd_norm_sqr(e1b_cd_t c) { return c.re * c.re + c.im * c.im; }
+static inline double cd_norm(e1b_cd_t c) { return sqrt(c.re * c.re + c.im * c.im); }
+static inline double cd_norm_sqr(e1b_cd_t c) { return c.re * c.re + c.im * c.im; }
 
 static double trk_elapsed(const e1b_channel_t *ch)
 {
@@ -76,29 +76,74 @@ void e1b_tracking_init(e1b_channel_t *ch)
     e1b_inav_reset(&ch->nav);
 }
 
-/* Fused E/P/L/noise correlation (channel.rs correlate). */
-static void correlate(const e1b_cf_t *sig, const float *code, int len,
+/* Fused E/P/L/noise correlation with explicit SIMD vectorization pragmas. */
+static void correlate(const e1b_cf_t * restrict sig, const float * restrict code, int len,
                       int pos, int pos_noise,
                       e1b_cd_t *p, e1b_cd_t *e, e1b_cd_t *l, e1b_cd_t *nz)
 {
     e1b_cd_t P = {0,0}, E = {0,0}, L = {0,0}, N = {0,0};
+    int len_pos = len - pos;
+    int len_nz  = len - pos_noise;
+
+    /* Vectorized main loop for prompt P */
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC ivdep
+#elif defined(__clang__)
+#pragma clang loop vectorize(enable) interleave(enable)
+#endif
+#if defined(_OPENMP)
+#pragma omp simd
+#endif
     for (int j = 0; j < len; j++) {
         float sr = sig[j].re, si = sig[j].im, cj = code[j];
-        P.re += sr * cj; P.im += si * cj;
-        if (j + pos < len) {
-            float ce = code[j + pos];
-            E.re += sr * ce; E.im += si * ce;
-            L.re += sig[j + pos].re * cj; L.im += sig[j + pos].im * cj;
-        }
-        if (j + pos_noise < len) {
-            float cn = code[j + pos_noise];
-            N.re += sr * cn; N.im += si * cn;
-        }
+        P.re += sr * cj;
+        P.im += si * cj;
     }
-    P.re /= len; P.im /= len;
-    E.re /= (len - pos); E.im /= (len - pos);
-    L.re /= (len - pos); L.im /= (len - pos);
-    N.re /= (len - pos_noise); N.im /= (len - pos_noise);
+
+    /* Vectorized early and late correlation */
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC ivdep
+#elif defined(__clang__)
+#pragma clang loop vectorize(enable) interleave(enable)
+#endif
+#if defined(_OPENMP)
+#pragma omp simd
+#endif
+    for (int j = 0; j < len_pos; j++) {
+        float sr = sig[j].re, si = sig[j].im;
+        float ce = code[j + pos];
+        float cj = code[j];
+        E.re += sr * ce;
+        E.im += si * ce;
+        L.re += sig[j + pos].re * cj;
+        L.im += sig[j + pos].im * cj;
+    }
+
+    /* Vectorized noise correlation */
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC ivdep
+#elif defined(__clang__)
+#pragma clang loop vectorize(enable) interleave(enable)
+#endif
+#if defined(_OPENMP)
+#pragma omp simd
+#endif
+    for (int j = 0; j < len_nz; j++) {
+        float sr = sig[j].re, si = sig[j].im;
+        float cn = code[j + pos_noise];
+        N.re += sr * cn;
+        N.im += si * cn;
+    }
+
+    float inv_len = 1.0f / (float)len;
+    float inv_pos = 1.0f / (float)len_pos;
+    float inv_nz  = 1.0f / (float)len_nz;
+
+    P.re *= inv_len; P.im *= inv_len;
+    E.re *= inv_pos; E.im *= inv_pos;
+    L.re *= inv_pos; L.im *= inv_pos;
+    N.re *= inv_nz;  N.im *= inv_nz;
+
     *p = P; *e = E; *l = L; *nz = N;
 }
 

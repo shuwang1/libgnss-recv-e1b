@@ -1,0 +1,1 @@
+/usr/bin/cc -Wl,--dependency-file=CMakeFiles/test_rinex_roundtrip.dir/link.d CMakeFiles/test_rinex_roundtrip.dir/tests/unit/test_rinex_roundtrip.c.o -o test_rinex_roundtrip  libgnss-ephemeris.a -lgnss-util -lm

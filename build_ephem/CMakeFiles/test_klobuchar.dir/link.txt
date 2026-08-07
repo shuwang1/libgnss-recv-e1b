@@ -1,0 +1,1 @@
+/usr/bin/cc -Wl,--dependency-file=CMakeFiles/test_klobuchar.dir/link.d CMakeFiles/test_klobuchar.dir/tests/unit/test_klobuchar.c.o -o test_klobuchar  libgnss-ephemeris.a -lm -lgnss-util -lm

@@ -16,3 +16,6 @@
 [submodule "lib/libgnss-util"]
 	path = lib/libgnss-util
 	url = git@gitlab.com:cloud-gnss/libgnss-util.git
+[submodule "lib/libgnss-channels"]
+	path = lib/libgnss-channels
+	url = git@gitlab.com:cloud-gnss/libgnss-channels.git

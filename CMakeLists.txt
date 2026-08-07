@@ -60,10 +60,14 @@ add_library(libgnss-recv-e1b-core STATIC
     source/mac/inav.c
     source/phy/acquisition.c
     source/phy/tracking.c
-    # source/bits.c
-    # source/logger.c
     lib/libgnss-util/source/bits.c
     lib/libgnss-util/source/logger.c
+    lib/libgnss-util/source/coordinates.c
+    lib/libgnss-util/source/matrix.c
+    lib/libgnss-util/source/pvt_solver.c
+    source/pseudorange.c
+    source/output.c
+    source/mac/osnma.c
     # PFFFT (single and double-precision FFT, SSE2)
     lib/pffft/src/pffft.c
     lib/pffft/src/pffft_double.c
@@ -79,6 +83,7 @@ add_library(libgnss-recv-e1b-core STATIC
     lib/libgnss-ephemeris/source/inav2ephemeris.c
     # libgnss-ephemeris: Newton-Raphson satellite PVT
     lib/libgnss-ephemeris/source/satellite_pvt/galileo_satellite_positioning.c
+    lib/libgnss-ephemeris/source/satellite_pvt/galileo_satpos.c
     # libgnss-ephemeris: time utilities
     lib/libgnss-ephemeris/source/date_time.c
     # libgnss-ephemeris: Goad-Goodman tropospheric model
@@ -91,6 +96,7 @@ target_include_directories(libgnss-recv-e1b-core PUBLIC
     ${CMAKE_SOURCE_DIR}/lib/libgnss-codes/inc
     ${CMAKE_SOURCE_DIR}/lib/libgnss-coding/inc
     ${CMAKE_SOURCE_DIR}/lib/libgnss-ephemeris/include
+    ${CMAKE_SOURCE_DIR}/lib/libgnss-util/include
 )
 
 

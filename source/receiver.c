@@ -1,8 +1,11 @@
 #include "receiver.h"
-
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+
+#include "pvt_solver.h"
+#include "output.h"
+#include "satellite_pvt.h"
 
 int e1b_receiver_init(e1b_receiver_t *rx, const e1b_receiver_config_t *cfg)
 {
@@ -62,6 +65,16 @@ static void admit_acquisitions(e1b_receiver_t *rx)
     }
 }
 
+/* GST transmit time (s of week) at the last snapshot, if anchored. */
+static bool sv_t_tx(const e1b_channel_t *c, double *t_tx, uint32_t *week)
+{
+    if (!c->nav.has_anchor) return false;
+    *t_tx = c->nav.anchor_tow_sec + (c->meas.trk_phase - c->nav.anchor_trk_phase)
+          - c->meas.code_off_sec;
+    *week = c->nav.anchor_week;
+    return true;
+}
+
 void e1b_receiver_run(e1b_receiver_t *rx)
 {
     int n = rx->code_sp;
@@ -89,6 +102,50 @@ void e1b_receiver_run(e1b_receiver_t *rx)
         if (rx->cfg.exit_on_eph && all_eph_complete(rx))
             break;
 
+        /* Run PVT solver at 1 Hz */
+        if (k % (int)llround(1.0 / E1B_E1_CODE_PERIOD) == 0) {
+            pvt_obs_t obs[MAX_SATS];
+            int num_obs = 0;
+            double tow_ref = 0.0;
+            for (int i = 0; i < rx->n_chans; i++) {
+                const e1b_channel_t *c = &rx->chans[i];
+                if (!e1b_channel_is_tracking(c) || !e1b_ephemeris_is_valid(&c->nav.eph)) continue;
+                double t_tx = 0.0; uint32_t week = 0;
+                if (!sv_t_tx(c, &t_tx, &week)) continue;
+                if (num_obs == 0 || t_tx < tow_ref) tow_ref = t_tx;
+                num_obs++;
+            }
+            if (num_obs >= 4) {
+                double t_rx = tow_ref + 0.070; // 70 ms nominal time of flight
+                num_obs = 0;
+                for (int i = 0; i < rx->n_chans && num_obs < MAX_SATS; i++) {
+                    const e1b_channel_t *c = &rx->chans[i];
+                    if (!e1b_channel_is_tracking(c) || !e1b_ephemeris_is_valid(&c->nav.eph)) continue;
+                    double t_tx = 0.0; uint32_t week = 0;
+                    if (!sv_t_tx(c, &t_tx, &week)) continue;
+
+                    gal_satpos_t satpos;
+                    if (predict_galileo_satellite_position(t_tx, c->prn, &c->nav.eph, &satpos) != 0) continue;
+
+                    obs[num_obs].pr = (t_rx - t_tx) * 299792458.0;
+                    obs[num_obs].sv_x = satpos.X;
+                    obs[num_obs].sv_y = satpos.Y;
+                    obs[num_obs].sv_z = satpos.Z;
+                    obs[num_obs].sv_dt = satpos.clock_corr;
+                    obs[num_obs].var = 1.0;
+                    obs[num_obs].is_galileo = true;
+                    num_obs++;
+                }
+
+                if (num_obs >= 4) {
+                    pvt_solution_t sol;
+                    if (pvt_wls_solve(obs, num_obs, &sol) == 0 && sol.valid) {
+                        e1b_output_nmea(&sol, t_rx, stdout);
+                    }
+                }
+            }
+        }
+
         /* Current period becomes the previous period for the next window. */
         memmove(rx->window, rx->window + n, (size_t)n * sizeof(e1b_cf_t));
         k++;
@@ -109,16 +166,6 @@ void e1b_receiver_report_human(const e1b_receiver_t *rx, FILE *out)
                 c->nav.words_ok, e1b_ephemeris_pages(&c->nav.eph),
                 e1b_ephemeris_is_valid(&c->nav.eph) ? " VALID" : "");
     }
-}
-
-/* GST transmit time (s of week) at the last snapshot, if anchored. */
-static bool sv_t_tx(const e1b_channel_t *c, double *t_tx, uint32_t *week)
-{
-    if (!c->nav.has_anchor) return false;
-    *t_tx = c->nav.anchor_tow_sec + (c->meas.trk_phase - c->nav.anchor_trk_phase)
-          - c->meas.code_off_sec;
-    *week = c->nav.anchor_week;
-    return true;
 }
 
 void e1b_receiver_report_json(const e1b_receiver_t *rx, FILE *out)
@@ -146,7 +193,7 @@ void e1b_receiver_report_json(const e1b_receiver_t *rx, FILE *out)
             fprintf(out, ",\n      \"t_tx\": { \"week\": %u, \"tow_sec\": %.9f }", week, t_tx);
         if (e1b_ephemeris_is_valid(e)) {
             fprintf(out, ",\n      \"ephemeris\": { \"valid\": true, \"week\": %u, \"tow\": %u, "
-                         "\"toe\": %u, \"toc\": %u, \"iode\": %u, \"sisa\": %u, \"health\": %u,\n",
+                         "\"toe\": %.1f, \"toc\": %.1f, \"iode\": %u, \"sisa\": %u, \"health\": %u,\n",
                     e->toe.week, e->tow, e->toe.sec, e->toc.sec, e->iode, e->urai, e->svhlth);
             fprintf(out, "        \"a\": %.6f, \"ecc\": %.12e, \"i0\": %.12e, \"omg0\": %.12e, "
                          "\"omg\": %.12e, \"omg_dot\": %.6e, \"m0\": %.12e, \"deln\": %.6e, \"i_dot\": %.6e,\n",

@@ -1,0 +1,1 @@
+/usr/bin/cc -Wl,--dependency-file=CMakeFiles/test_saastamoinen.dir/link.d CMakeFiles/test_saastamoinen.dir/tests/unit/test_saastamoinen.c.o -o test_saastamoinen  libgnss-ephemeris.a -lm -lgnss-util -lm

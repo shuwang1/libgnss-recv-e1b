@@ -42,7 +42,7 @@ typedef struct {
     PFFFT_Setup *fft_setup;    /* PFFFT complex plan of size n_fft          */
     float *fft_work;           /* PFFFT scratch (2*n_fft floats)            */
     e1b_cf_t *replica_fft;     /* forward FFT of zero-padded ±1 replica     */
-    float **sum_p;             /* [bins][code_sp] non-coherent accumulation */
+    float *sum_grid;           /* contiguous [bins * code_sp] non-coherent accumulation */
     e1b_cf_t *mix;             /* scratch: mixed window (n_fft)             */
     e1b_cf_t *fftbuf;          /* scratch: FFT out (n_fft)                  */
     int num_periods;

@@ -50,18 +50,7 @@ static uint32_t bits_to_u32(const uint8_t *bits, int n)
     return v;
 }
 
-/* --- field readers over one-bit-per-byte word (0-indexed pos) --- */
-static uint32_t ubits(const uint8_t *bits, int pos, int len)
-{
-    uint32_t v = 0;
-    for (int i = 0; i < len; i++) v = (v << 1) | (bits[pos + i] & 1u);
-    return v;
-}
-static int32_t sbits(const uint8_t *bits, int pos, int len)
-{
-    int shift = 32 - len;
-    return ((int32_t)(ubits(bits, pos, len) << shift)) >> shift;
-}
+/* reverse8 is retained below for use by e1b_inav_encode_word. */
 static uint8_t reverse8(uint8_t v)
 {
     v = (uint8_t)((v >> 4) | (v << 4));
@@ -70,73 +59,53 @@ static uint8_t reverse8(uint8_t v)
     return v;
 }
 
+/* --- bit-packing helper: 1-bit-per-byte → packed 8-per-byte (MSB first) ---
+ * Converts the receiver's e1b_inav_word_t.bits[128] format (one uint8_t per
+ * bit, value 0 or 1) into the 16-byte packed format expected by
+ * galileo_inav_sbf2eph() (MSB of byte[0] = ICD bit 1). */
+static void pack_bits(const uint8_t *bits128, uint8_t out16[16])
+{
+    memset(out16, 0, 16);
+    for (int i = 0; i < 128; i++)
+        out16[i / 8] |= (uint8_t)((bits128[i] & 1u) << (7 - (i % 8)));
+}
+
 void e1b_inav_decode_ephemeris_word(ephem_t *e, const e1b_inav_word_t *word)
 {
-    const uint8_t *b = word->bits;
-    /* helpers using 1-indexed ICD positions */
-    #define U(start, len) ubits(b, (start) - 1, (len))
-    #define S(start, len) ((double)sbits(b, (start) - 1, (len)))
+    /* Convert 1-bit-per-byte → packed 8-per-byte for the library decoder. */
+    uint8_t nav[16];
+    pack_bits(word->bits, nav);
 
+    /* Delegate orbit/clock/BGD/health/week parsing to the library function.
+     * Ionosphere (word 5) and GGTO (word 10) land in a local Ionoutc_t;
+     * TOW (word 5) comes back via tow_out. */
+    Ionoutc_t ion;
+    memset(&ion, 0, sizeof(ion));
+    double tow = 0.0;
+    galileo_inav_sbf2eph(nav, (int)word->word_type, e, &ion, &tow);
+
+    /* Track which word types have been received (words 1–5 carry orbit/clock). */
     if (word->word_type >= 1 && word->word_type <= 5)
         e->eph_mask |= (uint8_t)(1u << word->word_type);
 
-    switch (word->word_type) {
-    case 1:
-        e->iode = U(7, 10);
-        e->toe.sec = (double)U(17, 14) * 60.0;
-        e->M0 = S(31, 32) * E1B_P2_31 * E1B_SC2RAD;
-        e->ecc = (double)U(63, 32) * E1B_P2_33;
-        {
-            double sqrt_a = (double)U(95, 32) * E1B_P2_19;
-            e->sqrtA = sqrt_a;
-            e->A = sqrt_a * sqrt_a;
-        }
-        break;
-    case 2:
-        e->OMG0 = S(17, 32) * E1B_P2_31 * E1B_SC2RAD;
-        e->inc0 = S(49, 32) * E1B_P2_31 * E1B_SC2RAD;
-        e->aop = S(81, 32) * E1B_P2_31 * E1B_SC2RAD;
-        e->idot = S(113, 14) * E1B_P2_43 * E1B_SC2RAD;
-        break;
-    case 3:
-        e->OMGd = S(17, 24) * E1B_P2_43 * E1B_SC2RAD;
-        e->deltan = S(41, 16) * E1B_P2_43 * E1B_SC2RAD;
-        e->cuc = S(57, 16) * E1B_P2_29;
-        e->cus = S(73, 16) * E1B_P2_29;
-        e->crc = S(89, 16) * E1B_P2_5;
-        e->crs = S(105, 16) * E1B_P2_5;
-        break;
-    case 4:
-        e->cic = S(23, 16) * E1B_P2_29;
-        e->cis = S(39, 16) * E1B_P2_29;
-        e->toc.sec = (double)U(55, 14) * 60.0;
-        e->af[0] = S(69, 31) * E1B_P2_34;
-        e->af[1] = S(100, 21) * E1B_P2_46;
-        e->af[2] = S(121, 6) * E1B_P2_59;
-        break;
-    case 5:
-        e->ai0 = (double)U(7, 11) * E1B_P2_2;
-        e->ai1 = S(18, 11) * E1B_P2_8;
-        e->ai2 = S(29, 14) * E1B_P2_15;
-        e->iono_storm = (uint8_t)(reverse8((uint8_t)U(43, 5)) >> 3);
+    /* Propagate word-5 ionosphere / health fields into receiver-side ephem_t. */
+    if (word->word_type == 5) {
+        e->ai0            = ion.ai[0];
+        e->ai1            = ion.ai[1];
+        e->ai2            = ion.ai[2];
+        e->iono_storm     = (uint8_t)ion.ai[3]; /* disturbance region flags */
         e->gal_iono_valid = true;
-        e->tgd[0] = S(48, 10) * E1B_P2_32;
-        e->toe.week = U(74, 12);
-        e->toc.week = U(74, 12);
-        e->tow = U(86, 20);
-        break;
-    case 10:
-        e->a0g = S(87, 16) * E1B_P2_35;
-        e->a1g = S(103, 12) * E1B_P2_51;
-        e->t0g = U(115, 8) * 3600;
-        e->wn0g = U(123, 6);
-        e->ggto_valid = true;
-        break;
-    default:
-        break;
+        e->tow            = (uint32_t)tow;
     }
-    #undef U
-    #undef S
+
+    /* Propagate word-10 GGTO fields into receiver-side ephem_t. */
+    if (word->word_type == 10) {
+        e->a0g        = ion.a0g;
+        e->a1g        = ion.a1g;
+        e->t0g        = ion.t0g;
+        e->wn0g       = ion.wn0g;
+        e->ggto_valid = true;
+    }
 }
 
 /* --- encoder (inverse; for tests / synth) --- */
