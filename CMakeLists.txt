@@ -52,22 +52,23 @@ set_target_properties(unity PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # ---- Core library ----
 add_library(libgnss-recv-e1b-core STATIC
     source/dsp.c
-    source/receiver.c
+    source/receiver_output.c
+    source/statemachine.c
     source/recording.c
     source/channel.c
+    source/pseudorange.c
+    source/output.c
+    source/phy/acquisition.c
+    source/phy/tracking.c
     source/phy/signal.c
     source/mac/ephemeris.c
     source/mac/inav.c
-    source/phy/acquisition.c
-    source/phy/tracking.c
+    source/mac/osnma.c
     lib/libgnss-util/source/bits.c
     lib/libgnss-util/source/logger.c
     lib/libgnss-util/source/coordinates.c
     lib/libgnss-util/source/matrix.c
     lib/libgnss-util/source/pvt_solver.c
-    source/pseudorange.c
-    source/output.c
-    source/mac/osnma.c
     # PFFFT (single and double-precision FFT, SSE2)
     lib/pffft/src/pffft.c
     lib/pffft/src/pffft_double.c

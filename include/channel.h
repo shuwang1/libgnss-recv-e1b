@@ -134,4 +134,7 @@ void e1b_channel_idle_start(e1b_channel_t *ch);
 void e1b_channel_tracking_start(e1b_channel_t *ch, double doppler_hz, double cn0,
                                 double code_off_sec, int code_offset_idx);
 
+/* GST transmit time (s of week) at the last snapshot, if anchored. */
+bool sv_t_tx(const e1b_channel_t *c, double *t_tx, uint32_t *week);
+
 #endif /* E1B_CHANNEL_H */
