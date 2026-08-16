@@ -27,19 +27,6 @@ static inline Complex_f_t e1b_cf_mul(Complex_f_t a, Complex_f_t b)
     return e1b_cf(ar * br - ai * bi, ar * bi + ai * br);
 }
 
-/* a * conj(b) */
-static inline Complex_f_t e1b_cf_mul_conj(Complex_f_t a, Complex_f_t b)
-{
-    float ar = crealf(a), ai = cimagf(a);
-    float br = crealf(b), bi = cimagf(b);
-    return e1b_cf(ar * br + ai * bi, ai * br - ar * bi);
-}
-
-static inline float e1b_cf_norm_sqr(Complex_f_t a)
-{
-    return crealf(a) * crealf(a) + cimagf(a) * cimagf(a);
-}
-
 /* Index and value of the maximum of a float array. */
 void e1b_max_with_idx(const float *v, size_t n, size_t *idx_out, float *max_out);
 

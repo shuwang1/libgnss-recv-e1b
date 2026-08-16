@@ -16,18 +16,7 @@ void test_cf_mul(void) {
     TEST_ASSERT_FLOAT_WITHIN(1e-6f, 10.0f, cimagf(c));
 }
 
-void test_cf_mul_conj(void) {
-    Complex_f_t a = e1b_cf(3.0f, 4.0f);
-    Complex_f_t b = e1b_cf(1.0f, 2.0f);
-    Complex_f_t c = e1b_cf_mul_conj(a, b);
-    TEST_ASSERT_FLOAT_WITHIN(1e-6f, 11.0f, crealf(c));
-    TEST_ASSERT_FLOAT_WITHIN(1e-6f, -2.0f, cimagf(c));
-}
 
-void test_cf_norm_sqr(void) {
-    Complex_f_t a = e1b_cf(3.0f, 4.0f);
-    TEST_ASSERT_FLOAT_WITHIN(1e-6f, 25.0f, e1b_cf_norm_sqr(a));
-}
 
 /* ---- e1b_next_pow2 ---- */
 
@@ -76,8 +65,6 @@ int main(void) {
     RUN_TEST(test_next_pow2_exact);
     RUN_TEST(test_next_pow2_rounds_up);
     RUN_TEST(test_cf_mul);
-    RUN_TEST(test_cf_mul_conj);
-    RUN_TEST(test_cf_norm_sqr);
     RUN_TEST(test_max_with_idx_basic);
     RUN_TEST(test_max_with_idx_single);
     RUN_TEST(test_max_with_idx_all_negative);

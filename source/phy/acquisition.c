@@ -62,17 +62,32 @@ void e1b_acquisition_process(E1B_Channel_t *ch, const Complex_f_t *window)
         double doppler_hz = -E1B_DOPPLER_SPREAD_HZ + b * step_hz;
         memset(ch->acq.mix, 0, (size_t)ch->acq.n_fft * sizeof(Complex_f_t));
         memcpy(ch->acq.mix, window, (size_t)two_sp * sizeof(Complex_f_t));
-        mix_carrier_quarter_sin_lut(ch->acq.mix, ch->acq.mix, (size_t)two_sp,
-                                    ch->fi + doppler_hz, 0.0, ch->fs);
+
+        mix_carrier_quarter_sin_lut(
+                ch->acq.mix,
+                ch->acq.mix,
+                (size_t)two_sp,
+                ch->fi + doppler_hz,
+                0.0,
+                ch->fs );
+
         pffft_transform_ordered(ch->acq.fft_setup, (const float *)ch->acq.mix,
                                 (float *)ch->acq.fftbuf, ch->acq.fft_work, PFFFT_FORWARD);
         for (int k = 0; k < ch->acq.n_fft; k++)
-            ch->acq.fftbuf[k] = e1b_cf_mul_conj(ch->acq.fftbuf[k], ch->acq.replica_fft[k]);
+        {
+            // ch->acq.fftbuf[k] = e1b_cf_mul_conj(ch->acq.fftbuf[k], ch->acq.replica_fft[k]);
+            ch->acq.fftbuf[k] = ch->acq.fftbuf[k] * conjf( ch->acq.replica_fft[k] );
+
+        }
         pffft_transform_ordered(ch->acq.fft_setup, (const float *)ch->acq.fftbuf,
-                                (float *)ch->acq.mix, ch->acq.fft_work, PFFFT_BACKWARD);
+                                (float *) ch->acq.mix, ch->acq.fft_work, PFFFT_BACKWARD);
+
         float *row = &ch->acq.sum_grid[b * ch->code_sp];
+
         for (int k = 0; k < ch->code_sp; k++)
-            row[k] += e1b_cf_norm_sqr(ch->acq.mix[k]);
+        {
+            row[k] += ch->acq.mix[k] * conjf( ch->acq.mix[k] );
+        }
     }
 
     ch->acq.num_periods += 1;
