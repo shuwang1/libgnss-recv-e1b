@@ -18,13 +18,6 @@
 
 static double dll_tau(double disc_gain) { return 0.25 / (B_DLL * disc_gain); }
 
-/* Resample the ±1 BOC replica to code_sp real samples (ZOH). */
-static void resample_code(const E1B_Channel_t *ch, float *out)
-{
-    for (int i = 0; i < ch->code_sp; i++)
-        out[i] = (float)ch->sig.code[(long)i * ch->code_len / ch->code_sp];
-}
-
 /* === lifecycle === */
 
 int e1b_channel_init(E1B_Channel_t *ch, int prn, double fs, double fi,
@@ -67,11 +60,18 @@ int e1b_channel_init(E1B_Channel_t *ch, int prn, double fs, double fi,
 
     ch->acq.mix    = (Complex_f_t *)pffft_aligned_malloc((size_t)ch->acq.n_fft * sizeof(Complex_f_t));
     ch->acq.fftbuf = (Complex_f_t *)pffft_aligned_malloc((size_t)ch->acq.n_fft * sizeof(Complex_f_t));
-    ch->trk.prn_code = (float *)malloc((size_t)ch->code_sp * sizeof(float));
-    ch->trk.scratch  = (Complex_f_t *)malloc((size_t)ch->code_sp * sizeof(Complex_f_t));
-    if (!ch->acq.mix || !ch->acq.fftbuf || !ch->trk.prn_code || !ch->trk.scratch)
+    size_t code_words = ((size_t)ch->code_len + 31) / 32;
+    ch->trk.prn_code_bits = (uint32_t *)calloc(code_words, sizeof(uint32_t));
+    if (!ch->acq.mix || !ch->acq.fftbuf || !ch->trk.prn_code_bits)
         goto fail;
-    resample_code(ch, ch->trk.prn_code);
+    /* Bit-pack the ±1 BOC replica for the libgnss-util correlator
+     * (bit=1 -> +1, bit=0 -> -1, same convention as mix_bit_code). */
+    for (int i = 0; i < ch->code_len; i++)
+        if (ch->sig.code[i] > 0)
+            ch->trk.prn_code_bits[i >> 5] |= 1u << (i & 31);
+
+    ch->trk.corr.code_len_chip = ch->code_len;
+    ch->trk.corr.code = ch->trk.prn_code_bits;
 
     e1b_inav_init(&ch->nav, prn);
     ch->state = E1B_ST_IDLE;
@@ -89,8 +89,7 @@ void e1b_channel_free(E1B_Channel_t *ch)
     pffft_aligned_free(ch->acq.replica_fft);  ch->acq.replica_fft = NULL;
     pffft_aligned_free(ch->acq.mix);          ch->acq.mix = NULL;
     pffft_aligned_free(ch->acq.fftbuf);       ch->acq.fftbuf = NULL;
-    free(ch->trk.prn_code);                   ch->trk.prn_code = NULL;
-    free(ch->trk.scratch);                    ch->trk.scratch = NULL;
+    free(ch->trk.prn_code_bits);              ch->trk.prn_code_bits = NULL;
     pffft_aligned_free(ch->acq.fft_work);     ch->acq.fft_work = NULL;
     if (ch->acq.fft_setup) { pffft_destroy_setup(ch->acq.fft_setup); ch->acq.fft_setup = NULL; }
 }

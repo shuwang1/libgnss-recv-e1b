@@ -8,7 +8,7 @@
 #include "tracking.h"
 #include "constants.h"
 #include "logger.h"
-#include "mixers.h"
+#include "correlators.h"
 
 #include <string.h>
 #include <math.h>
@@ -73,78 +73,16 @@ void e1b_tracking_init(E1B_Channel_t *ch)
     ch->trk.num_periods = 0;
     ch->trk.num_tx_codes = 0.0;
     ch->trk.prompt_count = 0;
+    /* PELN tap geometry in chips: prompt, early, late, and the noise tap
+     * that feeds the C/N0 denominator. */
+    ch->trk.corr.spacing_chip[0] = 0.0f;
+    ch->trk.corr.spacing_chip[1] = (float)SP_CORR;
+    ch->trk.corr.spacing_chip[2] = (float)-SP_CORR;
+    ch->trk.corr.spacing_chip[3] = (float)NEUTRAL_CORR;
+    ch->trk.corr.carr_phase_cycle = 0.0;
+    ch->trk.corr.code_phase_chip = 0.0;
     memset(&ch->meas, 0, sizeof(ch->meas));
     e1b_inav_reset(&ch->nav);
-}
-
-/* Fused E/P/L/noise correlation with explicit SIMD vectorization pragmas. */
-static void correlate(const Complex_f_t * restrict sig, const float * restrict code, int len,
-                      int pos, int pos_noise,
-                      Complex_t *p, Complex_t *e, Complex_t *l, Complex_t *nz)
-{
-    float Pre = 0.0f, Pim = 0.0f, Ere = 0.0f, Eim = 0.0f;
-    float Lre = 0.0f, Lim = 0.0f, Nre = 0.0f, Nim = 0.0f;
-    int len_pos = len - pos;
-    int len_nz  = len - pos_noise;
-
-    /* Vectorized main loop for prompt P */
-#if defined(__GNUC__) && !defined(__clang__)
-#pragma GCC ivdep
-#elif defined(__clang__)
-#pragma clang loop vectorize(enable) interleave(enable)
-#endif
-#if defined(_OPENMP)
-#pragma omp simd
-#endif
-    for (int j = 0; j < len; j++) {
-        float sr = crealf(sig[j]), si = cimagf(sig[j]), cj = code[j];
-        Pre += sr * cj;
-        Pim += si * cj;
-    }
-
-    /* Vectorized early and late correlation */
-#if defined(__GNUC__) && !defined(__clang__)
-#pragma GCC ivdep
-#elif defined(__clang__)
-#pragma clang loop vectorize(enable) interleave(enable)
-#endif
-#if defined(_OPENMP)
-#pragma omp simd
-#endif
-    for (int j = 0; j < len_pos; j++) {
-        float sr = crealf(sig[j]), si = cimagf(sig[j]);
-        float ce = code[j + pos];
-        float cj = code[j];
-        Ere += sr * ce;
-        Eim += si * ce;
-        Lre += crealf(sig[j + pos]) * cj;
-        Lim += cimagf(sig[j + pos]) * cj;
-    }
-
-    /* Vectorized noise correlation */
-#if defined(__GNUC__) && !defined(__clang__)
-#pragma GCC ivdep
-#elif defined(__clang__)
-#pragma clang loop vectorize(enable) interleave(enable)
-#endif
-#if defined(_OPENMP)
-#pragma omp simd
-#endif
-    for (int j = 0; j < len_nz; j++) {
-        float sr = crealf(sig[j]), si = cimagf(sig[j]);
-        float cn = code[j + pos_noise];
-        Nre += sr * cn;
-        Nim += si * cn;
-    }
-
-    float inv_len = 1.0f / (float)len;
-    float inv_pos = 1.0f / (float)len_pos;
-    float inv_nz  = 1.0f / (float)len_nz;
-
-    *p   = (Pre * inv_len) + (Pim * inv_len) * I;
-    *e   = (Ere * inv_pos) + (Eim * inv_pos) * I;
-    *l   = (Lre * inv_pos) + (Lim * inv_pos) * I;
-    *nz  = (Nre * inv_nz)  + (Nim * inv_nz)  * I;
 }
 
 static void advance_code_and_carrier_phase(E1B_Channel_t *ch)
@@ -179,18 +117,24 @@ static void tracking_compute_correlation(E1B_Channel_t *ch, const Complex_f_t *w
     if (lo < 0) lo = 0;
     if (lo + n > 2 * n) lo = 2 * n - n;
 
-    /* Out-of-place carrier mix straight from the window (no scratch copy).
-     * trk.phi is kept in cycles; the libgnss-util mixers take radians. */
-    mix_carrier_quarter_sin_lut(ch->trk.scratch, window + lo, (size_t)n,
-                                ch->fi + ch->trk.doppler_hz,
-                                2.0 * M_PI * ch->trk.phi, ch->fs);
+    /* Fused carrier wipe + P/E/L/noise correlation in one pass. The
+     * closed-form carrier phase from advance_code_and_carrier_phase()
+     * (cycles) feeds the correlator's DDS directly; the fractional part of
+     * the code offset — which the old integer-sample shift truncated —
+     * initializes the replica code phase. */
+    Correlator_t *c = &ch->trk.corr;
+    double chips_per_sample = ch->code_len / (double)ch->code_sp;
+    c->carr_cycle_per_sample = (ch->fi + ch->trk.doppler_hz) / ch->fs;
+    c->carr_phase_cycle = ch->trk.phi;
+    c->code_chip_per_sample = chips_per_sample;
+    c->code_phase_chip = (ch->trk.last_code_off_samples - code_idx) * chips_per_sample;
 
-    double sp_per_chip = ch->code_sec * ch->fs / ch->code_len;
-    int pos = (int)(SP_CORR * sp_per_chip);
-    int pos_noise = (int)(NEUTRAL_CORR * sp_per_chip);
-    if (pos < 1) pos = 1;
-    if (pos_noise >= n) pos_noise = n - 1;
-    correlate(ch->trk.scratch, ch->trk.prn_code, n, pos, pos_noise, p, e, l, nz);
+    correlate_peln(c, window + lo, (size_t)n);
+
+    *p  = c->correlated[0];
+    *e  = c->correlated[1];
+    *l  = c->correlated[2];
+    *nz = c->correlated[3];
 }
 
 static void run_fll(E1B_Channel_t *ch)

@@ -17,6 +17,7 @@
 #include "pffft.h"
 #include "signal.h"
 #include "inav.h"
+#include "correlators.h"
 
 typedef enum { E1B_ST_IDLE = 0, E1B_ST_ACQ, E1B_ST_TRACK } e1b_state_t;
 
@@ -56,8 +57,8 @@ typedef struct {
 /* --- Tracking sub-state (valid only in E1B_ST_TRACK) --- */
 typedef struct {
     
-    float *prn_code;           /* resampled real (±1) replica (code_sp)     */
-    Complex_f_t *scratch;      /* mixed one-period scratch (code_sp)        */
+    uint32_t *prn_code_bits;   /* bit-packed ±1 BOC replica (code_len bits) */
+    Correlator_t corr;         /* fused carrier+code P/E/L/noise correlator */
     double doppler_hz;
     double code_off_sec;
     double code_rate_trim;

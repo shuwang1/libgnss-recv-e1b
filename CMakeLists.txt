@@ -69,8 +69,9 @@ add_library(libgnss-recv-e1b-core STATIC
     lib/libgnss-util/source/coordinates.c
     lib/libgnss-util/source/matrix.c
     lib/libgnss-util/source/pvt_solver.c
-    # libgnss-util: carrier/code mixers (fixed-point DDS + LUTs)
+    # libgnss-util: carrier/code mixers + P/E/L/N correlator (fixed-point DDS + LUTs)
     lib/libgnss-util/source/mixers.c
+    lib/libgnss-util/source/correlators.c
     lib/libgnss-util/source/lut.c
     # PFFFT (single and double-precision FFT, SSE2)
     lib/pffft/src/pffft.c
