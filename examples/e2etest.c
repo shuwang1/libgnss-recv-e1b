@@ -59,7 +59,7 @@ int main(void)
     int code_sp = (int)(fs * E1B_E1_CODE_PERIOD);
     long total_periods = (long)(duration / E1B_E1_CODE_PERIOD);
     long total = total_periods * code_sp;
-    e1b_cf_t *buf = (e1b_cf_t *)malloc((size_t)total * sizeof(e1b_cf_t));
+    Complex_f_t *buf = (Complex_f_t *)malloc((size_t)total * sizeof(Complex_f_t));
     if (!buf) { printf("alloc FAIL (%ld samples)\n", total); return 1; }
 
     const double fc = E1B_L1_HZ;
@@ -78,7 +78,7 @@ int main(void)
                        (float)(amp*c*sin(ph) + noise_sigma*gauss()));
     }
 
-    e1b_channel_t ch;
+    E1B_Channel_t ch;
     e1b_channel_init(&ch, prn, fs, fi, false, true);
     e1b_channel_admit_acquisition(&ch);
 

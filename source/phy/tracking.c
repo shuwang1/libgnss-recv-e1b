@@ -8,6 +8,7 @@
 #include "tracking.h"
 #include "constants.h"
 #include "logger.h"
+#include "mixers.h"
 
 #include <string.h>
 #include <math.h>
@@ -27,36 +28,36 @@
 #define B_DLL          0.5
 #define CN0_THRESHOLD_LOST   29.0
 
-static inline double cd_norm(e1b_cd_t c) { return sqrt(c.re * c.re + c.im * c.im); }
-static inline double cd_norm_sqr(e1b_cd_t c) { return c.re * c.re + c.im * c.im; }
+static inline double cd_norm(Complex_t c) { return cabs(c); }
+static inline double cd_norm_sqr(Complex_t c) { return creal(c) * creal(c) + cimag(c) * cimag(c); }
 
-static double trk_elapsed(const e1b_channel_t *ch)
+static double trk_elapsed(const E1B_Channel_t *ch)
 {
     return ch->trk.num_periods * ch->code_sec;
 }
 
 /* === prompt ring === */
-static void prompt_push(e1b_channel_t *ch, e1b_cd_t v)
+static void prompt_push(E1B_Channel_t *ch, Complex_t v)
 {
     if (ch->trk.prompt_count == E1B_PROMPT_RING) {
         memmove(&ch->trk.prompt[0], &ch->trk.prompt[1],
-                (E1B_PROMPT_RING - 1) * sizeof(e1b_cd_t));
+                (E1B_PROMPT_RING - 1) * sizeof(Complex_t));
         ch->trk.prompt_count--;
     }
     ch->trk.prompt[ch->trk.prompt_count++] = v;
 }
-static e1b_cd_t prompt_back(const e1b_channel_t *ch)
+static Complex_t prompt_back(const E1B_Channel_t *ch)
 {
     return ch->trk.prompt[ch->trk.prompt_count - 1];
 }
-static e1b_cd_t prompt_from_back(const e1b_channel_t *ch, int k)
+static Complex_t prompt_from_back(const E1B_Channel_t *ch, int k)
 {
     return ch->trk.prompt[ch->trk.prompt_count - 1 - k];
 }
 
 /* === public entry points === */
 
-void e1b_tracking_init(e1b_channel_t *ch)
+void e1b_tracking_init(E1B_Channel_t *ch)
 {
     ch->trk.doppler_hz = 0.0;
     ch->trk.cn0 = 0.0;
@@ -77,11 +78,12 @@ void e1b_tracking_init(e1b_channel_t *ch)
 }
 
 /* Fused E/P/L/noise correlation with explicit SIMD vectorization pragmas. */
-static void correlate(const e1b_cf_t * restrict sig, const float * restrict code, int len,
+static void correlate(const Complex_f_t * restrict sig, const float * restrict code, int len,
                       int pos, int pos_noise,
-                      e1b_cd_t *p, e1b_cd_t *e, e1b_cd_t *l, e1b_cd_t *nz)
+                      Complex_t *p, Complex_t *e, Complex_t *l, Complex_t *nz)
 {
-    e1b_cd_t P = {0,0}, E = {0,0}, L = {0,0}, N = {0,0};
+    float Pre = 0.0f, Pim = 0.0f, Ere = 0.0f, Eim = 0.0f;
+    float Lre = 0.0f, Lim = 0.0f, Nre = 0.0f, Nim = 0.0f;
     int len_pos = len - pos;
     int len_nz  = len - pos_noise;
 
@@ -95,9 +97,9 @@ static void correlate(const e1b_cf_t * restrict sig, const float * restrict code
 #pragma omp simd
 #endif
     for (int j = 0; j < len; j++) {
-        float sr = sig[j].re, si = sig[j].im, cj = code[j];
-        P.re += sr * cj;
-        P.im += si * cj;
+        float sr = crealf(sig[j]), si = cimagf(sig[j]), cj = code[j];
+        Pre += sr * cj;
+        Pim += si * cj;
     }
 
     /* Vectorized early and late correlation */
@@ -110,13 +112,13 @@ static void correlate(const e1b_cf_t * restrict sig, const float * restrict code
 #pragma omp simd
 #endif
     for (int j = 0; j < len_pos; j++) {
-        float sr = sig[j].re, si = sig[j].im;
+        float sr = crealf(sig[j]), si = cimagf(sig[j]);
         float ce = code[j + pos];
         float cj = code[j];
-        E.re += sr * ce;
-        E.im += si * ce;
-        L.re += sig[j + pos].re * cj;
-        L.im += sig[j + pos].im * cj;
+        Ere += sr * ce;
+        Eim += si * ce;
+        Lre += crealf(sig[j + pos]) * cj;
+        Lim += cimagf(sig[j + pos]) * cj;
     }
 
     /* Vectorized noise correlation */
@@ -129,25 +131,23 @@ static void correlate(const e1b_cf_t * restrict sig, const float * restrict code
 #pragma omp simd
 #endif
     for (int j = 0; j < len_nz; j++) {
-        float sr = sig[j].re, si = sig[j].im;
+        float sr = crealf(sig[j]), si = cimagf(sig[j]);
         float cn = code[j + pos_noise];
-        N.re += sr * cn;
-        N.im += si * cn;
+        Nre += sr * cn;
+        Nim += si * cn;
     }
 
     float inv_len = 1.0f / (float)len;
     float inv_pos = 1.0f / (float)len_pos;
     float inv_nz  = 1.0f / (float)len_nz;
 
-    P.re *= inv_len; P.im *= inv_len;
-    E.re *= inv_pos; E.im *= inv_pos;
-    L.re *= inv_pos; L.im *= inv_pos;
-    N.re *= inv_nz;  N.im *= inv_nz;
-
-    *p = P; *e = E; *l = L; *nz = N;
+    *p   = (Pre * inv_len) + (Pim * inv_len) * I;
+    *e   = (Ere * inv_pos) + (Eim * inv_pos) * I;
+    *l   = (Lre * inv_pos) + (Lim * inv_pos) * I;
+    *nz  = (Nre * inv_nz)  + (Nim * inv_nz)  * I;
 }
 
-static void advance_code_and_carrier_phase(e1b_channel_t *ch)
+static void advance_code_and_carrier_phase(E1B_Channel_t *ch)
 {
     double tau = ch->code_sec;
     double fc_cur = ch->fi + ch->trk.doppler_hz;
@@ -170,8 +170,8 @@ static void advance_code_and_carrier_phase(e1b_channel_t *ch)
     ch->trk.last_code_off_samples = code_off;
 }
 
-static void tracking_compute_correlation(e1b_channel_t *ch, const e1b_cf_t *window,
-                                         e1b_cd_t *p, e1b_cd_t *e, e1b_cd_t *l, e1b_cd_t *nz)
+static void tracking_compute_correlation(E1B_Channel_t *ch, const Complex_f_t *window,
+                                         Complex_t *p, Complex_t *e, Complex_t *l, Complex_t *nz)
 {
     int n = ch->code_sp;
     int code_idx = (int)ch->trk.last_code_off_samples;
@@ -179,8 +179,11 @@ static void tracking_compute_correlation(e1b_channel_t *ch, const e1b_cf_t *wind
     if (lo < 0) lo = 0;
     if (lo + n > 2 * n) lo = 2 * n - n;
 
-    memcpy(ch->trk.scratch, window + lo, (size_t)n * sizeof(e1b_cf_t));
-    e1b_doppler_shift(ch->trk.scratch, n, ch->fi + ch->trk.doppler_hz, ch->trk.phi, ch->fs);
+    /* Out-of-place carrier mix straight from the window (no scratch copy).
+     * trk.phi is kept in cycles; the libgnss-util mixers take radians. */
+    mix_carrier_quarter_sin_lut(ch->trk.scratch, window + lo, (size_t)n,
+                                ch->fi + ch->trk.doppler_hz,
+                                2.0 * M_PI * ch->trk.phi, ch->fs);
 
     double sp_per_chip = ch->code_sec * ch->fs / ch->code_len;
     int pos = (int)(SP_CORR * sp_per_chip);
@@ -190,29 +193,29 @@ static void tracking_compute_correlation(e1b_channel_t *ch, const e1b_cf_t *wind
     correlate(ch->trk.scratch, ch->trk.prn_code, n, pos, pos_noise, p, e, l, nz);
 }
 
-static void run_fll(e1b_channel_t *ch)
+static void run_fll(E1B_Channel_t *ch)
 {
     if (ch->trk.num_periods < 2) return;
-    e1b_cd_t c1 = prompt_from_back(ch, 0);
-    e1b_cd_t c2 = prompt_from_back(ch, 1);
-    double dot = c1.re * c2.re + c1.im * c2.im;
-    double cross = c1.re * c2.im - c1.im * c2.re;
+    Complex_t c1 = prompt_from_back(ch, 0);
+    Complex_t c2 = prompt_from_back(ch, 1);
+    double dot = creal(c1) * creal(c2) + cimag(c1) * cimag(c2);
+    double cross = creal(c1) * cimag(c2) - cimag(c1) * creal(c2);
     if (dot == 0.0) return;
     double b = trk_elapsed(ch) < T_FPULLIN / 2.0 ? B_FLL_WIDE : B_FLL_NARROW;
     double err_freq = atan(cross / dot) / 2.0 / M_PI;
     ch->trk.doppler_hz -= b / 0.25 * err_freq;
 }
 
-static void run_pll(e1b_channel_t *ch, e1b_cd_t p)
+static void run_pll(E1B_Channel_t *ch, Complex_t p)
 {
-    if (p.re == 0.0) return;
-    double err_phase = atan(p.im / p.re) / 2.0 / M_PI;
+    if (creal(p) == 0.0) return;
+    double err_phase = atan(cimag(p) / creal(p)) / 2.0 / M_PI;
     double w = B_PLL / 0.53;
     ch->trk.doppler_hz += 1.4 * w * (err_phase - ch->trk.err_phase) + w * w * err_phase * ch->code_sec;
     ch->trk.err_phase = err_phase;
 }
 
-static void run_dll(e1b_channel_t *ch, e1b_cd_t e, e1b_cd_t l)
+static void run_dll(E1B_Channel_t *ch, Complex_t e, Complex_t l)
 {
     int n = (int)(T_DLL / ch->code_sec);
     if (n < 1) n = 1;
@@ -239,7 +242,7 @@ static void run_dll(e1b_channel_t *ch, e1b_cd_t e, e1b_cd_t l)
     ch->trk.sum_corr_l = 0.0;
 }
 
-static void update_cn0(e1b_channel_t *ch, e1b_cd_t p, e1b_cd_t nz)
+static void update_cn0(E1B_Channel_t *ch, Complex_t p, Complex_t nz)
 {
     ch->trk.sum_corr_p += cd_norm_sqr(p);
     ch->trk.sum_corr_noise += cd_norm_sqr(nz);
@@ -257,7 +260,7 @@ static void update_cn0(e1b_channel_t *ch, e1b_cd_t p, e1b_cd_t nz)
 }
 
 /* Galileo half-symbol-rate Costas false-lock monitor (channel.rs). */
-static void monitor_code_carrier_consistency(e1b_channel_t *ch)
+static void monitor_code_carrier_consistency(E1B_Channel_t *ch)
 {
     double tx_phase = trk_elapsed(ch) - ch->trk.code_off_sec;
     if (ch->trk.tx_phase_ref == 0.0) {
@@ -286,12 +289,12 @@ static void monitor_code_carrier_consistency(e1b_channel_t *ch)
 }
 
 /* Forward declaration — idle_start lives in channel.c */
-extern void e1b_channel_idle_start(e1b_channel_t *ch);
+extern void e1b_channel_idle_start(E1B_Channel_t *ch);
 
-void e1b_tracking_process(e1b_channel_t *ch, const e1b_cf_t *window)
+void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
 {
     advance_code_and_carrier_phase(ch);
-    e1b_cd_t p, e, l, nz;
+    Complex_t p, e, l, nz;
     tracking_compute_correlation(ch, window, &p, &e, &l, &nz);
 
     prompt_push(ch, p);
@@ -319,7 +322,7 @@ void e1b_tracking_process(e1b_channel_t *ch, const e1b_cf_t *window)
     update_cn0(ch, p, nz);
 
     if (trk_elapsed(ch) >= T_NPULLIN)
-        e1b_inav_feed(&ch->nav, p.re, ch->ts_sec, ch->meas.trk_phase);
+        e1b_inav_feed(&ch->nav, creal(p), ch->ts_sec, ch->meas.trk_phase);
 
     monitor_code_carrier_consistency(ch);
     ch->meas.cn0 = ch->trk.cn0;

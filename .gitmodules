@@ -1,21 +1,15 @@
-[submodule "lib/libgnss-coding"]
-	path = lib/libgnss-coding
-	url = git@gitlab.com:shuwang1/libgnss-coding.git
-[submodule "lib/libgnss-codes"]
-	path = lib/libgnss-codes
-	url = git@gitlab.com:shuwang1/libgnss-code.git
 [submodule "lib/pffft"]
 	path = lib/pffft
 	url = git@github.com:marton78/pffft.git
-[submodule "lib/cjson"]
-	path = lib/cjson
-	url = git@github.com:DaveGamble/cJSON.git
+[submodule "lib/libgnss-coding"]
+	path = lib/libgnss-coding
+	url = git@gitlab.com:cloud-gnss/github-submodules/libgnss-coding.git
+[submodule "lib/libgnss-codes"]
+	path = lib/libgnss-codes
+	url = git@gitlab.com:cloud-gnss/github-submodules/libgnss-code.git
 [submodule "lib/libgnss-ephemeris"]
 	path = lib/libgnss-ephemeris
-	url = git@gitlab.com:shuwang1/libgnss-ephemeris.git
+	url = git@gitlab.com:cloud-gnss/github-submodules/libgnss-ephemeris.git
 [submodule "lib/libgnss-util"]
 	path = lib/libgnss-util
-	url = git@gitlab.com:cloud-gnss/libgnss-util.git
-[submodule "lib/libgnss-channels"]
-	path = lib/libgnss-channels
-	url = git@gitlab.com:cloud-gnss/libgnss-channels.git
+	url = git@gitlab.com:cloud-gnss/github-submodules/libgnss-util.git

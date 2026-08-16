@@ -17,7 +17,7 @@ extern "C" {
  * @param obs         Output array of PVT observables (must be allocated to at least num_chans)
  * @return Number of valid observables generated
  */
-int e1b_compute_pseudoranges(const e1b_channel_t *chans, int num_chans, double current_tow, pvt_obs_t *obs);
+int e1b_compute_pseudoranges(const E1B_Channel_t *chans, int num_chans, double current_tow, pvt_obs_t *obs);
 
 #ifdef __cplusplus
 }

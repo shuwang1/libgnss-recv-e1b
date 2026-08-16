@@ -11,6 +11,8 @@
 #define E1B_CHANNEL_H
 
 #include <stdbool.h>
+#include <complex.h>
+
 #include "dsp.h"
 #include "pffft.h"
 #include "signal.h"
@@ -18,7 +20,8 @@
 
 typedef enum { E1B_ST_IDLE = 0, E1B_ST_ACQ, E1B_ST_TRACK } e1b_state_t;
 
-typedef struct { double re, im; } e1b_cd_t;   /* double-precision complex */
+typedef double complex Complex_t;   /* double-precision complex */
+
 
 /* Per-epoch tracking measurement (subset of models.rs Measurement). */
 typedef struct {
@@ -41,19 +44,20 @@ typedef struct {
     int n_fft;                 /* FFT size = next_pow2(2*code_sp)           */
     PFFFT_Setup *fft_setup;    /* PFFFT complex plan of size n_fft          */
     float *fft_work;           /* PFFFT scratch (2*n_fft floats)            */
-    e1b_cf_t *replica_fft;     /* forward FFT of zero-padded ±1 replica     */
+    Complex_f_t *replica_fft;  /* forward FFT of zero-padded ±1 replica     */
     float *sum_grid;           /* contiguous [bins * code_sp] non-coherent accumulation */
-    e1b_cf_t *mix;             /* scratch: mixed window (n_fft)             */
-    e1b_cf_t *fftbuf;          /* scratch: FFT out (n_fft)                  */
+    Complex_f_t *mix;          /* scratch: mixed window (n_fft)             */
+    Complex_f_t *fftbuf;       /* scratch: FFT out (n_fft)                  */
     int num_periods;
     unsigned num_fails;
     double cn0;
-} e1b_acq_state_t;
+} E1B_Acquisition_t;
 
 /* --- Tracking sub-state (valid only in E1B_ST_TRACK) --- */
 typedef struct {
+    
     float *prn_code;           /* resampled real (±1) replica (code_sp)     */
-    e1b_cf_t *scratch;         /* mixed one-period scratch (code_sp)        */
+    Complex_f_t *scratch;      /* mixed one-period scratch (code_sp)        */
     double doppler_hz;
     double code_off_sec;
     double code_rate_trim;
@@ -65,11 +69,14 @@ typedef struct {
     double sum_corr_e, sum_corr_l, sum_corr_p, sum_corr_noise;
     double tx_phase_ref_ts, tx_phase_ref;
     double last_code_off_samples;
-    e1b_cd_t prompt[E1B_PROMPT_RING];
+    
+    Complex_t prompt[E1B_PROMPT_RING];
     int prompt_count;
     int num_periods;
     double num_tx_codes;
-} e1b_trk_state_t;
+
+} E1B_Tracking_t;
+
 
 typedef struct {
     /* Identity / front-end */
@@ -87,8 +94,8 @@ typedef struct {
     double ts_sec;
 
     /* Sub-system state */
-    e1b_acq_state_t acq;
-    e1b_trk_state_t trk;
+    E1B_Acquisition_t acq;
+    E1B_Tracking_t trk;
 
     /* Idle */
     int num_idl_periods;
@@ -108,33 +115,33 @@ typedef struct {
     e1b_measurement_t meas;
 
     bool verbose;
-} e1b_channel_t;
+} E1B_Channel_t;
 
 /* Acquisition concurrency cap (channel.rs MAX_CONCURRENT_ACQ). */
 #define E1B_MAX_CONCURRENT_ACQ 8
 
 /* Initialize a channel for `prn` at the given front-end params. Returns 0/-1. */
-int e1b_channel_init(e1b_channel_t *ch, int prn, double fs, double fi,
+int e1b_channel_init(E1B_Channel_t *ch, int prn, double fs, double fi,
                     bool invert_spectrum, bool verbose);
-void e1b_channel_free(e1b_channel_t *ch);
+void e1b_channel_free(E1B_Channel_t *ch);
 
 /* Process one 2-code-period window (2*code_sp samples) at stream time ts_sec. */
-void e1b_channel_process(e1b_channel_t *ch, const e1b_cf_t *window, double ts_sec);
+void e1b_channel_process(E1B_Channel_t *ch, const Complex_f_t *window, double ts_sec);
 
-bool e1b_channel_is_tracking(const e1b_channel_t *ch);
-bool e1b_channel_is_acquiring(const e1b_channel_t *ch);
-bool e1b_channel_wants_acq(const e1b_channel_t *ch);
-void e1b_channel_admit_acquisition(e1b_channel_t *ch);
-bool e1b_channel_ephemeris_complete(const e1b_channel_t *ch);
+bool e1b_channel_is_tracking(const E1B_Channel_t *ch);
+bool e1b_channel_is_acquiring(const E1B_Channel_t *ch);
+bool e1b_channel_wants_acq(const E1B_Channel_t *ch);
+void e1b_channel_admit_acquisition(E1B_Channel_t *ch);
+bool e1b_channel_ephemeris_complete(const E1B_Channel_t *ch);
 
 /* Transition to IDLE (called from tracking.c on signal loss). */
-void e1b_channel_idle_start(e1b_channel_t *ch);
+void e1b_channel_idle_start(E1B_Channel_t *ch);
 
 /* Transition to TRACK after successful acquisition (called from acquisition.c). */
-void e1b_channel_tracking_start(e1b_channel_t *ch, double doppler_hz, double cn0,
+void e1b_channel_tracking_start(E1B_Channel_t *ch, double doppler_hz, double cn0,
                                 double code_off_sec, int code_offset_idx);
 
 /* GST transmit time (s of week) at the last snapshot, if anchored. */
-bool sv_t_tx(const e1b_channel_t *c, double *t_tx, uint32_t *week);
+bool sv_t_tx(const E1B_Channel_t *c, double *t_tx, uint32_t *week);
 
 #endif /* E1B_CHANNEL_H */

@@ -142,7 +142,7 @@ static inline float dec4bit(uint8_t n) {
 }
 
 static int read_bitpacked(e1b_recording_t *rec, long off_samples,
-                          size_t num_samples, e1b_cf_t *out)
+                          size_t num_samples, Complex_f_t *out)
 {
     int per_byte = (rec->fmt == E1B_IQ_1BIT) ? 8 : (rec->fmt == E1B_IQ_2BIT) ? 4 : 2;
     if ((off_samples % per_byte) != 0 || (num_samples % per_byte) != 0)
@@ -182,7 +182,7 @@ static inline int16_t rd_i16le(const uint8_t *p) { return (int16_t)(p[0] | (p[1]
 static inline int16_t rd_i16be(const uint8_t *p) { return (int16_t)((p[0] << 8) | p[1]); }
 
 int e1b_recording_read(e1b_recording_t *rec, long off_samples,
-                      size_t num_samples, e1b_cf_t *out)
+                      size_t num_samples, Complex_f_t *out)
 {
     if (rec->fmt == E1B_IQ_1BIT || rec->fmt == E1B_IQ_2BIT || rec->fmt == E1B_IQ_4BIT)
         return read_bitpacked(rec, off_samples, num_samples, out);
@@ -233,8 +233,8 @@ int e1b_recording_read(e1b_recording_t *rec, long off_samples,
         default:
             return -1;
         }
-        sum_i += out[i].re;
-        sum_q += out[i].im;
+        sum_i += crealf(out[i]);
+        sum_q += cimagf(out[i]);
     }
 
     if (rec->remove_dc && num_samples > 0) {
@@ -242,10 +242,9 @@ int e1b_recording_read(e1b_recording_t *rec, long off_samples,
         float mean_q = (float)(sum_q / num_samples);
         rec->dc_i = 0.9f * rec->dc_i + 0.1f * mean_i;
         rec->dc_q = 0.9f * rec->dc_q + 0.1f * mean_q;
-        for (size_t i = 0; i < num_samples; i++) {
-            out[i].re -= rec->dc_i;
-            out[i].im -= rec->dc_q;
-        }
+        Complex_f_t dc = rec->dc_i + rec->dc_q * I;
+        for (size_t i = 0; i < num_samples; i++)
+            out[i] -= dc;
     }
 
     return 0;

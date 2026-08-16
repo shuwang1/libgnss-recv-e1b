@@ -4,11 +4,11 @@
 
 #define C_LIGHT 299792458.0
 
-int e1b_compute_pseudoranges(const e1b_channel_t *chans, int num_chans, double current_tow, pvt_obs_t *obs)
+int e1b_compute_pseudoranges(const E1B_Channel_t *chans, int num_chans, double current_tow, pvt_obs_t *obs)
 {
     int valid_obs = 0;
     for (int i = 0; i < num_chans; i++) {
-        const e1b_channel_t *c = &chans[i];
+        const E1B_Channel_t *c = &chans[i];
         if (!e1b_channel_is_tracking(c)) continue;
         if (!e1b_ephemeris_is_valid(&c->nav.eph)) continue;
         if (!c->nav.has_anchor) continue;

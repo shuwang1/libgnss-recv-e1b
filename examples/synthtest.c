@@ -42,7 +42,7 @@ int main(void)
     int code_sp = (int)(fs * E1B_E1_CODE_PERIOD);
     long total_periods = (long)(duration / E1B_E1_CODE_PERIOD);
     long total = total_periods * code_sp;
-    e1b_cf_t *buf = (e1b_cf_t *)malloc((size_t)total * sizeof(e1b_cf_t));
+    Complex_f_t *buf = (Complex_f_t *)malloc((size_t)total * sizeof(Complex_f_t));
     if (!buf) { printf("alloc FAIL\n"); return 1; }
 
     /* Faithful model: code advances at (1 + dopp/fc) x nominal; carrier at
@@ -61,7 +61,7 @@ int main(void)
         buf[n] = e1b_cf((float)re, (float)im);
     }
 
-    e1b_channel_t ch;
+    E1B_Channel_t ch;
     if (e1b_channel_init(&ch, prn, fs, fi, false, true) != 0) { printf("chan init FAIL\n"); return 1; }
     /* born idle wanting to search — admit it immediately */
     e1b_channel_admit_acquisition(&ch);
@@ -69,7 +69,7 @@ int main(void)
     double lock_ts = 0.0, final_dopp = 0.0;
     long track_periods = 0;
     for (long k = 1; k < total_periods; k++) {
-        const e1b_cf_t *window = buf + (k - 1) * code_sp;
+        const Complex_f_t *window = buf + (k - 1) * code_sp;
         double ts = (double)k * E1B_E1_CODE_PERIOD;
         e1b_channel_process(&ch, window, ts);
         if (e1b_channel_is_tracking(&ch)) {

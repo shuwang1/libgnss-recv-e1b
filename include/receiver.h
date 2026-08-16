@@ -31,10 +31,10 @@ typedef struct {
 typedef struct {
     e1b_receiver_config_t cfg;
     e1b_recording_t rec;
-    e1b_channel_t *chans;
+    E1B_Channel_t *chans;
     int n_chans;
     int code_sp;
-    e1b_cf_t *window;      /* 2*code_sp                              */
+    Complex_f_t *window;   /* 2*code_sp                              */
     long off_samples;
     double data_sec;      /* stream seconds processed              */
 } e1b_receiver_t;

@@ -53,7 +53,7 @@ set_target_properties(unity PROPERTIES POSITION_INDEPENDENT_CODE ON)
 add_library(libgnss-recv-e1b-core STATIC
     source/dsp.c
     source/receiver_output.c
-    source/statemachine.c
+    source/e1b_statemachine.c
     source/recording.c
     source/channel.c
     source/pseudorange.c
@@ -69,6 +69,9 @@ add_library(libgnss-recv-e1b-core STATIC
     lib/libgnss-util/source/coordinates.c
     lib/libgnss-util/source/matrix.c
     lib/libgnss-util/source/pvt_solver.c
+    # libgnss-util: carrier/code mixers (fixed-point DDS + LUTs)
+    lib/libgnss-util/source/mixers.c
+    lib/libgnss-util/source/lut.c
     # PFFFT (single and double-precision FFT, SSE2)
     lib/pffft/src/pffft.c
     lib/pffft/src/pffft_double.c

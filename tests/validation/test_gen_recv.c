@@ -96,7 +96,7 @@ int main(void)
     long total_periods = (long)(duration / E1B_E1_CODE_PERIOD);
     long total_samples = total_periods * code_sp;
 
-    e1b_cf_t *buf = (e1b_cf_t *)malloc((size_t)total_samples * sizeof(e1b_cf_t));
+    Complex_f_t *buf = (Complex_f_t *)malloc((size_t)total_samples * sizeof(Complex_f_t));
     if (!buf) { printf("alloc FAIL (%ld samples)\n", total_samples); return 1; }
 
     gen_e1b_synth_cfg_t cfg = {
@@ -114,7 +114,7 @@ int main(void)
            nsamp, duration);
 
     /* 4. run the receiver channel */
-    e1b_channel_t ch;
+    E1B_Channel_t ch;
     e1b_channel_init(&ch, prn, fs, 0.0, false, true);
     e1b_channel_admit_acquisition(&ch);
 

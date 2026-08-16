@@ -70,7 +70,7 @@ int main(int argc, char *argv[])
     int n_tracked = 0;
     printf("\n== Results ==\n");
     for (int i = 0; i < rx.n_chans; i++) {
-        const e1b_channel_t *ch = &rx.chans[i];
+        const E1B_Channel_t *ch = &rx.chans[i];
         const ephem_t *e = &ch->nav.eph;
         int valid = e1b_ephemeris_is_valid(e);
         int pages = e1b_ephemeris_pages(e);

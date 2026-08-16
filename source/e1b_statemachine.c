@@ -16,14 +16,14 @@ int e1b_receiver_init(e1b_receiver_t *rx, const e1b_receiver_config_t *cfg)
 
     rx->code_sp = (int)llround(cfg->fs * E1B_E1_CODE_PERIOD);
     rx->n_chans = cfg->n_prns;
-    rx->chans = (e1b_channel_t *)calloc((size_t)rx->n_chans, sizeof(e1b_channel_t));
+    rx->chans = (E1B_Channel_t *)calloc((size_t)rx->n_chans, sizeof(E1B_Channel_t));
     if (!rx->chans) return -1;
     for (int i = 0; i < rx->n_chans; i++) {
         if (e1b_channel_init(&rx->chans[i], cfg->prns[i], cfg->fs, cfg->fi,
                             cfg->invert_spectrum, cfg->verbose) != 0)
             return -1;
     }
-    rx->window = (e1b_cf_t *)malloc((size_t)2 * rx->code_sp * sizeof(e1b_cf_t));
+    rx->window = (Complex_f_t *)malloc((size_t)2 * rx->code_sp * sizeof(Complex_f_t));
     if (!rx->window) return -1;
     rx->off_samples = (long)llround(cfg->skip_sec * cfg->fs);
     /* align the start offset to a code period so the window cadence is clean */
@@ -66,7 +66,7 @@ static void admit_acquisitions(e1b_receiver_t *rx)
 }
 
 /* GST transmit time (s of week) at the last snapshot, if anchored. */
-bool sv_t_tx(const e1b_channel_t *c, double *t_tx, uint32_t *week)
+bool sv_t_tx(const E1B_Channel_t *c, double *t_tx, uint32_t *week)
 {
     if (!c->nav.has_anchor) return false;
     *t_tx = c->nav.anchor_tow_sec + (c->meas.trk_phase - c->nav.anchor_trk_phase)
@@ -108,7 +108,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
             int num_obs = 0;
             double tow_ref = 0.0;
             for (int i = 0; i < rx->n_chans; i++) {
-                const e1b_channel_t *c = &rx->chans[i];
+                const E1B_Channel_t *c = &rx->chans[i];
                 if (!e1b_channel_is_tracking(c) || !e1b_ephemeris_is_valid(&c->nav.eph)) continue;
                 double t_tx = 0.0; uint32_t week = 0;
                 if (!sv_t_tx(c, &t_tx, &week)) continue;
@@ -119,7 +119,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                 double t_rx = tow_ref + 0.070; // 70 ms nominal time of flight
                 num_obs = 0;
                 for (int i = 0; i < rx->n_chans && num_obs < MAX_SATS; i++) {
-                    const e1b_channel_t *c = &rx->chans[i];
+                    const E1B_Channel_t *c = &rx->chans[i];
                     if (!e1b_channel_is_tracking(c) || !e1b_ephemeris_is_valid(&c->nav.eph)) continue;
                     double t_tx = 0.0; uint32_t week = 0;
                     if (!sv_t_tx(c, &t_tx, &week)) continue;
@@ -147,7 +147,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
         }
 
         /* Current period becomes the previous period for the next window. */
-        memmove(rx->window, rx->window + n, (size_t)n * sizeof(e1b_cf_t));
+        memmove(rx->window, rx->window + n, (size_t)n * sizeof(Complex_f_t));
         k++;
     }
 }

@@ -57,6 +57,6 @@ int e1b_recording_write_sigmf_meta(const char *meta_path, const char *data_path,
  * the read is non-contiguous. Returns 0 on success, -1 at EOF/error.
  */
 int e1b_recording_read(e1b_recording_t *rec, long off_samples,
-                      size_t num_samples, e1b_cf_t *out);
+                      size_t num_samples, Complex_f_t *out);
 
 #endif /* E1B_RECORDING_H */

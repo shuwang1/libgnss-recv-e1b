@@ -14,7 +14,7 @@ void e1b_receiver_report_human(const e1b_receiver_t *rx, FILE *out)
     fprintf(out, "%-4s %-6s %-8s %-9s %-6s %-5s %-4s\n",
             "SV", "state", "cn0", "dopp", "locks", "words", "eph");
     for (int i = 0; i < rx->n_chans; i++) {
-        const e1b_channel_t *c = &rx->chans[i];
+        const E1B_Channel_t *c = &rx->chans[i];
         const char *st = e1b_channel_is_tracking(c) ? "TRCK"
                        : e1b_channel_is_acquiring(c) ? "ACQ" : "IDLE";
         fprintf(out, "E%02d  %-6s %-8.1f %-9.0f %-6lu %-5lu %d/5%s\n",
@@ -29,7 +29,7 @@ void e1b_receiver_report_json(const e1b_receiver_t *rx, FILE *out)
     fprintf(out, "{\n  \"data_sec\": %.3f,\n  \"sats\": [\n", rx->data_sec);
     bool first = true;
     for (int i = 0; i < rx->n_chans; i++) {
-        const e1b_channel_t *c = &rx->chans[i];
+        const E1B_Channel_t *c = &rx->chans[i];
         const ephem_t *e = &c->nav.eph;
         if (!first) fprintf(out, ",\n");
         first = false;

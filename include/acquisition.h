@@ -10,9 +10,9 @@
 #include "channel.h"
 
 /* Free the non-coherent accumulation grid (NULL-safe). */
-void e1b_acq_free_grid(e1b_channel_t *ch);
+void e1b_acq_free_grid(E1B_Channel_t *ch);
 
 /* Run one code period of FFT-based Doppler × code-phase search. */
-void e1b_acquisition_process(e1b_channel_t *ch, const e1b_cf_t *window);
+void e1b_acquisition_process(E1B_Channel_t *ch, const Complex_f_t *window);
 
 #endif /* E1B_ACQUISITION_H */

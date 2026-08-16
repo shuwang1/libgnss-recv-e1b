@@ -19,7 +19,7 @@
 static double dll_tau(double disc_gain) { return 0.25 / (B_DLL * disc_gain); }
 
 /* Resample the ±1 BOC replica to code_sp real samples (ZOH). */
-static void resample_code(const e1b_channel_t *ch, float *out)
+static void resample_code(const E1B_Channel_t *ch, float *out)
 {
     for (int i = 0; i < ch->code_sp; i++)
         out[i] = (float)ch->sig.code[(long)i * ch->code_len / ch->code_sp];
@@ -27,7 +27,7 @@ static void resample_code(const e1b_channel_t *ch, float *out)
 
 /* === lifecycle === */
 
-int e1b_channel_init(e1b_channel_t *ch, int prn, double fs, double fi,
+int e1b_channel_init(E1B_Channel_t *ch, int prn, double fs, double fi,
                     bool invert_spectrum, bool verbose)
 {
     memset(ch, 0, sizeof(*ch));
@@ -55,20 +55,20 @@ int e1b_channel_init(e1b_channel_t *ch, int prn, double fs, double fi,
         goto fail;
 
     /* Acquisition replica: resampled ±1 code, zero-padded, forward FFT. */
-    ch->acq.replica_fft = (e1b_cf_t *)pffft_aligned_malloc((size_t)ch->acq.n_fft * sizeof(e1b_cf_t));
-    e1b_cf_t *rc = (e1b_cf_t *)pffft_aligned_malloc((size_t)ch->acq.n_fft * sizeof(e1b_cf_t));
+    ch->acq.replica_fft = (Complex_f_t *)pffft_aligned_malloc((size_t)ch->acq.n_fft * sizeof(Complex_f_t));
+    Complex_f_t *rc = (Complex_f_t *)pffft_aligned_malloc((size_t)ch->acq.n_fft * sizeof(Complex_f_t));
     if (!ch->acq.replica_fft || !rc) { pffft_aligned_free(rc); goto fail; }
-    memset(rc, 0, (size_t)ch->acq.n_fft * sizeof(e1b_cf_t));
+    memset(rc, 0, (size_t)ch->acq.n_fft * sizeof(Complex_f_t));
     for (int i = 0; i < ch->code_sp; i++)
         rc[i] = e1b_cf((float)ch->sig.code[(long)i * ch->code_len / ch->code_sp], 0.0f);
     pffft_transform_ordered(ch->acq.fft_setup, (const float *)rc,
                             (float *)ch->acq.replica_fft, ch->acq.fft_work, PFFFT_FORWARD);
     pffft_aligned_free(rc);
 
-    ch->acq.mix    = (e1b_cf_t *)pffft_aligned_malloc((size_t)ch->acq.n_fft * sizeof(e1b_cf_t));
-    ch->acq.fftbuf = (e1b_cf_t *)pffft_aligned_malloc((size_t)ch->acq.n_fft * sizeof(e1b_cf_t));
+    ch->acq.mix    = (Complex_f_t *)pffft_aligned_malloc((size_t)ch->acq.n_fft * sizeof(Complex_f_t));
+    ch->acq.fftbuf = (Complex_f_t *)pffft_aligned_malloc((size_t)ch->acq.n_fft * sizeof(Complex_f_t));
     ch->trk.prn_code = (float *)malloc((size_t)ch->code_sp * sizeof(float));
-    ch->trk.scratch  = (e1b_cf_t *)malloc((size_t)ch->code_sp * sizeof(e1b_cf_t));
+    ch->trk.scratch  = (Complex_f_t *)malloc((size_t)ch->code_sp * sizeof(Complex_f_t));
     if (!ch->acq.mix || !ch->acq.fftbuf || !ch->trk.prn_code || !ch->trk.scratch)
         goto fail;
     resample_code(ch, ch->trk.prn_code);
@@ -83,7 +83,7 @@ fail:
     return -1;
 }
 
-void e1b_channel_free(e1b_channel_t *ch)
+void e1b_channel_free(E1B_Channel_t *ch)
 {
     e1b_acq_free_grid(ch);
     pffft_aligned_free(ch->acq.replica_fft);  ch->acq.replica_fft = NULL;
@@ -97,20 +97,20 @@ void e1b_channel_free(e1b_channel_t *ch)
 
 /* === state queries === */
 
-bool e1b_channel_is_tracking(const e1b_channel_t *ch) { return ch->state == E1B_ST_TRACK; }
-bool e1b_channel_is_acquiring(const e1b_channel_t *ch) { return ch->state == E1B_ST_ACQ; }
-bool e1b_channel_wants_acq(const e1b_channel_t *ch)
+bool e1b_channel_is_tracking(const E1B_Channel_t *ch) { return ch->state == E1B_ST_TRACK; }
+bool e1b_channel_is_acquiring(const E1B_Channel_t *ch) { return ch->state == E1B_ST_ACQ; }
+bool e1b_channel_wants_acq(const E1B_Channel_t *ch)
 {
     return ch->wants_acq && ch->state == E1B_ST_IDLE;
 }
-bool e1b_channel_ephemeris_complete(const e1b_channel_t *ch)
+bool e1b_channel_ephemeris_complete(const E1B_Channel_t *ch)
 {
     return e1b_ephemeris_is_valid(&ch->nav.eph);
 }
 
 /* === state transitions === */
 
-void e1b_channel_idle_start(e1b_channel_t *ch)
+void e1b_channel_idle_start(E1B_Channel_t *ch)
 {
     if (ch->state == E1B_ST_TRACK && ch->verbose)
         LOG_W("E%02d: LOST cn0=%.1f ts=%.3f", ch->prn, ch->trk.cn0, ch->ts_sec);
@@ -121,7 +121,7 @@ void e1b_channel_idle_start(e1b_channel_t *ch)
     ch->acq.num_periods = 0;
 }
 
-void e1b_channel_tracking_start(e1b_channel_t *ch, double doppler_hz, double cn0,
+void e1b_channel_tracking_start(E1B_Channel_t *ch, double doppler_hz, double cn0,
                                 double code_off_sec, int code_offset_idx)
 {
     if (ch->verbose)
@@ -140,7 +140,7 @@ void e1b_channel_tracking_start(e1b_channel_t *ch, double doppler_hz, double cn0
 
 /* === idle === */
 
-static void idle_process(e1b_channel_t *ch)
+static void idle_process(E1B_Channel_t *ch)
 {
     ch->num_idl_periods += 1;
     double idle = (ch->acq.num_fails <= ACQ_FAIL_GRACE)
@@ -152,7 +152,7 @@ static void idle_process(e1b_channel_t *ch)
 
 /* === top-level dispatch === */
 
-void e1b_channel_process(e1b_channel_t *ch, const e1b_cf_t *window, double ts_sec)
+void e1b_channel_process(E1B_Channel_t *ch, const Complex_f_t *window, double ts_sec)
 {
     ch->ts_sec = ts_sec;
     logger_set_sim_time(ts_sec);

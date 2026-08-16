@@ -52,14 +52,14 @@ void test_recording_read_2xi16(void) {
     e1b_recording_t rec;
     TEST_ASSERT_EQUAL_INT(0, e1b_recording_open(&rec, path, E1B_IQ_2XI16, 1e6));
 
-    e1b_cf_t out[N];
+    Complex_f_t out[N];
     TEST_ASSERT_EQUAL_INT(0, e1b_recording_read(&rec, 0, N, out));
 
     for (int i = 0; i < N; i++) {
         float exp_re = (float)raw[2*i]   / 32767.0f;
         float exp_im = (float)raw[2*i+1] / 32767.0f;
-        TEST_ASSERT_FLOAT_WITHIN(1e-4f, exp_re, out[i].re);
-        TEST_ASSERT_FLOAT_WITHIN(1e-4f, exp_im, out[i].im);
+        TEST_ASSERT_FLOAT_WITHIN(1e-4f, exp_re, crealf(out[i]));
+        TEST_ASSERT_FLOAT_WITHIN(1e-4f, exp_im, cimagf(out[i]));
     }
 
     e1b_recording_close(&rec);
@@ -83,12 +83,12 @@ void test_recording_read_2xf32(void) {
     e1b_recording_t rec;
     TEST_ASSERT_EQUAL_INT(0, e1b_recording_open(&rec, path, E1B_IQ_2XF32, 2e6));
 
-    e1b_cf_t out[N];
+    Complex_f_t out[N];
     TEST_ASSERT_EQUAL_INT(0, e1b_recording_read(&rec, 0, N, out));
 
     for (int i = 0; i < N; i++) {
-        TEST_ASSERT_FLOAT_WITHIN(1e-6f, raw[2*i],   out[i].re);
-        TEST_ASSERT_FLOAT_WITHIN(1e-6f, raw[2*i+1], out[i].im);
+        TEST_ASSERT_FLOAT_WITHIN(1e-6f, raw[2*i],   crealf(out[i]));
+        TEST_ASSERT_FLOAT_WITHIN(1e-6f, raw[2*i+1], cimagf(out[i]));
     }
 
     e1b_recording_close(&rec);

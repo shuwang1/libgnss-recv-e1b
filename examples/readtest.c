@@ -16,17 +16,18 @@ int main(int argc, char **argv)
     e1b_recording_open(&r1, argv[1], E1B_IQ_2XF32, fs);
     e1b_recording_open(&r2, argv[1], E1B_IQ_2XF32, fs);
 
-    e1b_cf_t *big = malloc((size_t)P * n * sizeof(e1b_cf_t));
+    Complex_f_t *big = malloc((size_t)P * n * sizeof(Complex_f_t));
     e1b_recording_read(&r1, 0, (size_t)P * n, big);   /* one big read */
 
-    e1b_cf_t *per = malloc((size_t)n * sizeof(e1b_cf_t));
+    Complex_f_t *per = malloc((size_t)n * sizeof(Complex_f_t));
     long mism = 0;
     for (int p = 0; p < P; p++) {
         e1b_recording_read(&r2, (long)p * n, (size_t)n, per);  /* period-by-period */
         for (int i = 0; i < n; i++) {
-            if (big[(long)p*n+i].re != per[i].re || big[(long)p*n+i].im != per[i].im) {
+            Complex_f_t b = big[(long)p*n+i], q = per[i];
+            if (b != q) {
                 if (mism < 3) printf("  mismatch period %d sample %d: big=(%.4f,%.4f) per=(%.4f,%.4f)\n",
-                    p,i, big[(long)p*n+i].re, big[(long)p*n+i].im, per[i].re, per[i].im);
+                    p,i, crealf(b), cimagf(b), crealf(q), cimagf(q));
                 mism++;
             }
         }
