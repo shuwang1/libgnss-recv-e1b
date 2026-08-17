@@ -99,12 +99,22 @@ int main(void)
     Complex_f_t *buf = (Complex_f_t *)malloc((size_t)total_samples * sizeof(Complex_f_t));
     if (!buf) { printf("alloc FAIL (%ld samples)\n", total_samples); return 1; }
 
+    /* The synthesizer takes a caller-supplied E1-B BOC(1,1) replica; use the
+     * receiver's own (same gencode_E1B + BOC(1,1) lineage). */
+    e1b_signal_e1b_t sig;
+    if (e1b_signal_e1b_init(&sig, prn) != 0) { printf("signal init FAIL\n"); return 1; }
+    static int16_t code16[E1B_E1_CODE_LEN];
+    for (int i = 0; i < E1B_E1_CODE_LEN; i++)
+        code16[i] = sig.code[i];
+
     gen_e1b_synth_cfg_t cfg = {
         .prn        = prn,
         .fs         = fs,
         .fi         = 0.0,
         .doppler_hz = doppler,
         .cn0_dbhz   = cn0,
+        .gain       = 1.0,
+        .code       = code16,
     };
 
     long nsamp = gen_e1b_synth(&cfg, stream, stream_len, duration,

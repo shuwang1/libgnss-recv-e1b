@@ -145,14 +145,24 @@ foreach(test_src ${UNIT_TEST_SRCS})
 endforeach()
 
 # --- Integration Test (generator → receiver) ---
+# The gen PHY compiles as a minimal single-file library: awgn.c comes along
+# because e1b_signal_waveforms.c uses it; QUARTER_SIN_LUT is provided by the
+# receiver core's own libgnss-util lut.c (linked into test_gen_recv), so
+# lut.c must NOT be compiled again here.
 set(GEN_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../libgnss-gen-e1b)
-if(EXISTS ${GEN_DIR}/source/phy/e1b_synth.c)
+if(EXISTS ${GEN_DIR}/source/phy/e1b_signal_waveforms.c)
     add_library(gnss-gen-e1b-phy STATIC
-        ${GEN_DIR}/source/phy/e1b_synth.c
+        ${GEN_DIR}/source/phy/e1b_signal_waveforms.c
+        ${GEN_DIR}/lib/libgnss-channels/source/channel_models/awgn.c
     )
+    # libgnss-util/include must precede ${GEN_DIR}/include: the generator's
+    # legacy include/lut.h (cosTable era) would otherwise shadow the real one.
     target_include_directories(gnss-gen-e1b-phy PUBLIC
+        ${GEN_DIR}/lib/libgnss-util/include
         ${GEN_DIR}/include
         ${GEN_DIR}/lib/libgnss-codes/inc
+        ${GEN_DIR}/lib/libgnss-channels/include
+        ${GEN_DIR}/lib/libgnss-channels/include/channel_models
     )
     target_link_libraries(gnss-gen-e1b-phy PUBLIC gnss-codes m)
     set_target_properties(gnss-gen-e1b-phy PROPERTIES POSITION_INDEPENDENT_CODE ON)
