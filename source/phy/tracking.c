@@ -18,7 +18,7 @@
 #define NEUTRAL_CORR   40.0
 #define T_FPULLIN      1.0
 #define T_NPULLIN      1.5
-#define HALF_RATE_WINDOW 3.0
+#define HALF_RATE_WINDOW 6.0
 #define T_DLL          0.01
 #define T_CN0          1.0
 #define CN0_MEAN_ALPHA 0.2
@@ -73,6 +73,7 @@ void e1b_tracking_init(E1B_Channel_t *ch)
     ch->trk.num_periods = 0;
     ch->trk.num_tx_codes = 0.0;
     ch->trk.prompt_count = 0;
+    ch->trk.half_rate_checked = false;
     /* PELN tap geometry in chips: prompt, early, late, and the noise tap
      * that feeds the C/N0 denominator. */
     ch->trk.corr.spacing_chip[0] = 0.0f;
@@ -155,7 +156,10 @@ static void run_pll(E1B_Channel_t *ch, Complex_t p)
     if (creal(p) == 0.0) return;
     double err_phase = atan(cimag(p) / creal(p)) / 2.0 / M_PI;
     double w = B_PLL / 0.53;
-    ch->trk.doppler_hz += 1.4 * w * (err_phase - ch->trk.err_phase) + w * w * err_phase * ch->code_sec;
+    double d_err = err_phase - ch->trk.err_phase;
+    while (d_err > 0.25) d_err -= 0.5;
+    while (d_err < -0.25) d_err += 0.5;
+    ch->trk.doppler_hz += 1.4 * w * d_err + w * w * err_phase * ch->code_sec;
     ch->trk.err_phase = err_phase;
 }
 
@@ -178,8 +182,12 @@ static void run_dll(E1B_Channel_t *ch, Complex_t e, Complex_t l)
 
     double dclamp = disc < -0.3 ? -0.3 : (disc > 0.3 ? 0.3 : disc);
     double err_learn = dclamp / 2.0 * ch->code_sec / ch->code_len;
-    if (trk_elapsed(ch) > T_FPULLIN)
-        ch->trk.code_rate_trim -= 0.25 * B_DLL / ch->tau_dll * err_learn * t_u;
+    if (trk_elapsed(ch) > T_FPULLIN) {
+        ch->trk.code_rate_trim -= 0.02 * B_DLL / ch->tau_dll * err_learn * t_u;
+        ch->trk.code_rate_trim *= 0.99;
+        if (ch->trk.code_rate_trim > 20e-9) ch->trk.code_rate_trim = 20e-9;
+        if (ch->trk.code_rate_trim < -20e-9) ch->trk.code_rate_trim = -20e-9;
+    }
     ch->trk.code_off_sec += ch->trk.code_rate_trim * t_u;
     ch->trk.code_off_sec -= gain * err_code * t_u;
     ch->trk.sum_corr_e = 0.0;
@@ -206,6 +214,7 @@ static void update_cn0(E1B_Channel_t *ch, Complex_t p, Complex_t nz)
 /* Galileo half-symbol-rate Costas false-lock monitor (channel.rs). */
 static void monitor_code_carrier_consistency(E1B_Channel_t *ch)
 {
+    if (ch->trk.half_rate_checked) return;
     double tx_phase = trk_elapsed(ch) - ch->trk.code_off_sec;
     if (ch->trk.tx_phase_ref == 0.0) {
         if (trk_elapsed(ch) > T_FPULLIN + 4.0) {
@@ -220,16 +229,20 @@ static void monitor_code_carrier_consistency(E1B_Channel_t *ch)
     double phys_dopp = ch->invert_spectrum ? -ch->trk.doppler_hz : ch->trk.doppler_hz;
     double div = code_dopp - phys_dopp;
     double stephz = 1.0 / (2.0 * ch->code_sec);   /* 125 Hz for E1-B */
-    double k = round(div / stephz);
-    if (fabs(k) == 1.0) {
+    double k = 0.0;
+    if (div > 85.0 && div < 165.0) k = 1.0;
+    else if (div < -85.0 && div > -165.0) k = -1.0;
+    if (k != 0.0) {
         ch->trk.doppler_hz += k * stephz;
         ch->trk.err_phase = 0.0;
+        ch->trk.code_rate_trim = 0.0;
+        ch->trk.sum_corr_p = 0.0;
+        ch->trk.sum_corr_noise = 0.0;
         if (ch->verbose)
             LOG_W("E%02d: half-rate false lock corrected %+.0f Hz -> %.0f Hz ts=%.1f",
                   ch->prn, k * stephz, ch->trk.doppler_hz, ch->ts_sec);
     }
-    ch->trk.tx_phase_ref_ts = ch->ts_sec;
-    ch->trk.tx_phase_ref = tx_phase;
+    ch->trk.half_rate_checked = true;
 }
 
 /* Forward declaration — idle_start lives in channel.c */

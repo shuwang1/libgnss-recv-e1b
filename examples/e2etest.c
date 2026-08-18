@@ -37,7 +37,7 @@ int main(void)
     const double fs = 4.092e6, fi = 0.0;
     const int prn = 12;
     const double doppler = -800.0;
-    const double duration = 14.0;
+    const double duration = 36.0;
     const double amp = 1.0, noise_sigma = 0.22;
 
     ephem_t src; sample_eph(&src);
@@ -89,15 +89,15 @@ int main(void)
 
     const ephem_t *e = &ch.nav.eph;
     printf("\n== E2E E1-B PRN%d (dopp=%.0f, %.0fs) ==\n", prn, doppler, duration);
-    printf("  cn0=%.1f  words_ok=%lu  eph_pages=%d/5  valid=%d  anchored=%d\n",
+    printf("  cn0=%.1f  words_ok=%lu  eph_pages=%d/5  mask=0x%02x  valid=%d  anchored=%d\n",
            ch.trk.cn0, ch.nav.words_ok, e1b_ephemeris_pages(e),
-           e1b_ephemeris_is_valid(e), ch.nav.has_anchor);
+           e->eph_mask, e1b_ephemeris_is_valid(e), ch.nav.has_anchor);
 
     int ok = 1;
     if (!e1b_ephemeris_is_valid(e)) { printf("  FAIL: no valid ephemeris\n"); ok = 0; }
     else {
         if (e->toe.week != src.toe.week) { printf("  FAIL: week %u != %u\n", e->toe.week, src.toe.week); ok = 0; }
-        if (e->toe.sec != src.toe.sec)   { printf("  FAIL: toe %u != %u\n", e->toe.sec, src.toe.sec); ok = 0; }
+        if (e->toe.sec != src.toe.sec)   { printf("  FAIL: toe %.0f != %.0f\n", e->toe.sec, src.toe.sec); ok = 0; }
         if (fabs(e->A - src.A) > 1.0)     { printf("  FAIL: a %.1f\n", e->A); ok = 0; }
         if (fabs(e->ecc - src.ecc) > 1e-9){ printf("  FAIL: ecc %.3e\n", e->ecc); ok = 0; }
         if (fabs(e->inc0 - src.inc0) > 1e-9)  { printf("  FAIL: i0 %.6f\n", e->inc0); ok = 0; }

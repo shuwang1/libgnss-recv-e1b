@@ -32,7 +32,7 @@ int main(void)
     const int prn = 12;
     const double doppler = 1234.5;    /* Hz  */
     const double code_off_chips = 0.37 * E1B_E1_CODE_LEN;
-    const double duration = 12.0;     /* s (>8 s so the half-rate monitor engages) */
+    const double duration = 16.0;     /* s (>11 s so the half-rate monitor engages) */
     const double amp = 1.0;
     const double noise_sigma = 0.35;
 

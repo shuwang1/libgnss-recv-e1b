@@ -40,18 +40,19 @@ typedef struct {
 #define E1B_DOPPLER_SPREAD_BINS 75
 #define E1B_PROMPT_RING 8
 
+#include "acquisition_compute_1d.h"
+#include "acquisition_config.h"
+#include "peak_search.h"
+
 /* --- Acquisition sub-state (valid only in E1B_ST_ACQ) --- */
 typedef struct {
-    int n_fft;                 /* FFT size = next_pow2(2*code_sp)           */
-    PFFFT_Setup *fft_setup;    /* PFFFT complex plan of size n_fft          */
-    float *fft_work;           /* PFFFT scratch (2*n_fft floats)            */
-    Complex_f_t *replica_fft;  /* forward FFT of zero-padded ±1 replica     */
-    float *sum_grid;           /* contiguous [bins * code_sp] non-coherent accumulation */
-    Complex_f_t *mix;          /* scratch: mixed window (n_fft)             */
-    Complex_f_t *fftbuf;       /* scratch: FFT out (n_fft)                  */
+    Acquisition_Compute_t *cpt;  /* SIMD-aligned compute workspace & PFFFT plan */
+    Acquisition_Config_t cfg;    /* Acquisition search configuration */
     int num_periods;
     unsigned num_fails;
     double cn0;
+    double pspr;
+    double pnr;
 } E1B_Acquisition_t;
 
 /* --- Tracking sub-state (valid only in E1B_ST_TRACK) --- */
@@ -75,6 +76,7 @@ typedef struct {
     int prompt_count;
     int num_periods;
     double num_tx_codes;
+    bool half_rate_checked;
 
 } E1B_Tracking_t;
 

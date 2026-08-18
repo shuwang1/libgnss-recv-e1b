@@ -4,8 +4,25 @@
       "Read(//home/shu/Documents/GNSS-Receiver/libgnss-gen-b1i/**)",
       "Bash(awk *)",
       "Read(//home/shu/Documents/GNSS-Receiver/**)",
-      "Bash(eof)"
+      "Bash(eof)",
+      "Bash(cd *)",
+      "Bash(git add *)",
+      "Bash(git status *)",
+      "Bash(grep *)",
+      "Bash(echo *)",
+      "Bash(git diff *)",
+      "Bash(tail *)",
+      "Bash(git commit *)",
+      "Bash(head *)",
+      "Bash(git log *)",
+      "Bash(./test_logger)",
+      "Bash(./test_gen_recv)"
     ]
   },
-  "$version": 4
+  "$version": 4,
+  "context": {
+    "includeDirectories": [
+      "/home/shu/Documents/GNSS-Receiver/libgnss-gen-e1b"
+    ]
+  }
 }

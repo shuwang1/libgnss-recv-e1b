@@ -73,6 +73,10 @@ add_library(libgnss-recv-e1b-core STATIC
     lib/libgnss-util/source/mixers.c
     lib/libgnss-util/source/correlators.c
     lib/libgnss-util/source/lut.c
+    # libgnss-util: acquisition subsystem (compute workspace, config, peak search)
+    lib/libgnss-util/source/acquisition/acquisition_compute_1d.c
+    lib/libgnss-util/source/acquisition/acquisition_config.c
+    lib/libgnss-util/source/acquisition/peak_search.c
     # PFFFT (single and double-precision FFT, SSE2)
     lib/pffft/src/pffft.c
     lib/pffft/src/pffft_double.c

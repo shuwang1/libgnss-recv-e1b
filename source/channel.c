@@ -40,29 +40,30 @@ int e1b_channel_init(E1B_Channel_t *ch, int prn, double fs, double fi,
     ch->code_sp = (int)llround(fs * ch->code_sec);
     ch->tau_dll = dll_tau(DLL_DISC_GAIN_BOC);
     ch->state = E1B_ST_IDLE;
-    ch->acq.n_fft = (int)e1b_next_pow2((size_t)2 * ch->code_sp);
 
-    ch->acq.fft_setup = pffft_new_setup(ch->acq.n_fft, PFFFT_COMPLEX);
-    ch->acq.fft_work  = (float *)pffft_aligned_malloc((size_t)2 * ch->acq.n_fft * sizeof(float));
-    if (!ch->acq.fft_setup || !ch->acq.fft_work)
+    /* Initialize libgnss-util acquisition compute workspace & config */
+    ch->acq.cpt = acquisition_compute_create(ch->code_sp, E1B_DOPPLER_SPREAD_BINS);
+    if (!ch->acq.cpt)
         goto fail;
 
-    /* Acquisition replica: resampled ±1 code, zero-padded, forward FFT. */
-    ch->acq.replica_fft = (Complex_f_t *)pffft_aligned_malloc((size_t)ch->acq.n_fft * sizeof(Complex_f_t));
-    Complex_f_t *rc = (Complex_f_t *)pffft_aligned_malloc((size_t)ch->acq.n_fft * sizeof(Complex_f_t));
-    if (!ch->acq.replica_fft || !rc) { pffft_aligned_free(rc); goto fail; }
-    memset(rc, 0, (size_t)ch->acq.n_fft * sizeof(Complex_f_t));
-    for (int i = 0; i < ch->code_sp; i++)
-        rc[i] = e1b_cf((float)ch->sig.code[(long)i * ch->code_len / ch->code_sp], 0.0f);
-    pffft_transform_ordered(ch->acq.fft_setup, (const float *)rc,
-                            (float *)ch->acq.replica_fft, ch->acq.fft_work, PFFFT_FORWARD);
-    pffft_aligned_free(rc);
+    if (acquisition_init(&ch->acq.cfg, ch->acq.cpt, E1B_DOPPLER_SPREAD_BINS,
+                         (float)E1B_DOPPLER_SPREAD_HZ, (float)ch->fi, (float)ch->fs) != 0)
+        goto fail;
 
-    ch->acq.mix    = (Complex_f_t *)pffft_aligned_malloc((size_t)ch->acq.n_fft * sizeof(Complex_f_t));
-    ch->acq.fftbuf = (Complex_f_t *)pffft_aligned_malloc((size_t)ch->acq.n_fft * sizeof(Complex_f_t));
+    /* Acquisition replica: resampled ±1 code, forward FFT into cpt->xcode */
+    Complex_float_t *rc = (Complex_float_t *)malloc((size_t)ch->code_sp * sizeof(Complex_float_t));
+    if (!rc) goto fail;
+    for (int i = 0; i < ch->code_sp; i++)
+        rc[i] = (float)ch->sig.code[(long)i * ch->code_len / ch->code_sp] + 0.0f * I;
+    if (acquisition_set_code_replica(ch->acq.cpt, rc, ch->code_sp) != 0) {
+        free(rc);
+        goto fail;
+    }
+    free(rc);
+
     size_t code_words = ((size_t)ch->code_len + 31) / 32;
     ch->trk.prn_code_bits = (uint32_t *)calloc(code_words, sizeof(uint32_t));
-    if (!ch->acq.mix || !ch->acq.fftbuf || !ch->trk.prn_code_bits)
+    if (!ch->trk.prn_code_bits)
         goto fail;
     /* Bit-pack the ±1 BOC replica for the libgnss-util correlator
      * (bit=1 -> +1, bit=0 -> -1, same convention as mix_bit_code). */
@@ -85,13 +86,12 @@ fail:
 
 void e1b_channel_free(E1B_Channel_t *ch)
 {
-    e1b_acq_free_grid(ch);
-    pffft_aligned_free(ch->acq.replica_fft);  ch->acq.replica_fft = NULL;
-    pffft_aligned_free(ch->acq.mix);          ch->acq.mix = NULL;
-    pffft_aligned_free(ch->acq.fftbuf);       ch->acq.fftbuf = NULL;
-    free(ch->trk.prn_code_bits);              ch->trk.prn_code_bits = NULL;
-    pffft_aligned_free(ch->acq.fft_work);     ch->acq.fft_work = NULL;
-    if (ch->acq.fft_setup) { pffft_destroy_setup(ch->acq.fft_setup); ch->acq.fft_setup = NULL; }
+    if (ch->acq.cpt) {
+        acquisition_compute_destroy(ch->acq.cpt);
+        ch->acq.cpt = NULL;
+    }
+    free(ch->trk.prn_code_bits);
+    ch->trk.prn_code_bits = NULL;
 }
 
 /* === state queries === */
@@ -113,7 +113,7 @@ void e1b_channel_idle_start(E1B_Channel_t *ch)
 {
     if (ch->state == E1B_ST_TRACK && ch->verbose)
         LOG_W("E%02d: LOST cn0=%.1f ts=%.3f", ch->prn, ch->trk.cn0, ch->ts_sec);
-    e1b_acq_free_grid(ch);
+    e1b_acq_reset_grid(ch);
     ch->state = E1B_ST_IDLE;
     ch->num_idl_periods = 0;
     ch->trk.num_periods = 0;

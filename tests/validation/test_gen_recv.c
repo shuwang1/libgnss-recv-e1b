@@ -66,7 +66,7 @@ int main(void)
     const int    prn      = 12;
     const double fs       = 4.092e6;
     const double doppler  = -800.0;
-    const double duration = 16.0;
+    const double duration = 38.0;
     const double cn0      = 45.0;
 
     /* 1. set up ephemeris (receiver format) */
