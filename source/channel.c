@@ -113,7 +113,7 @@ void e1b_channel_idle_start(E1B_Channel_t *ch)
 {
     if (ch->state == E1B_ST_TRACK && ch->verbose)
         LOG_W("E%02d: LOST cn0=%.1f ts=%.3f", ch->prn, ch->trk.cn0, ch->ts_sec);
-    e1b_acq_reset_grid(ch);
+    e1b_acq_reset_grid( &ch->acq );
     ch->state = E1B_ST_IDLE;
     ch->num_idl_periods = 0;
     ch->trk.num_periods = 0;
@@ -126,7 +126,12 @@ void e1b_channel_tracking_start(E1B_Channel_t *ch, double doppler_hz, double cn0
     if (ch->verbose)
         LOG_I("E%02d: LOCK cn0=%.1f dopp=%5.0f code_off=%4d ts=%.3f",
               ch->prn, cn0, doppler_hz, code_offset_idx, ch->ts_sec);
-    e1b_tracking_init(ch);
+    
+    e1b_tracking_init( &ch->trk );
+
+    memset(&ch->meas, 0, sizeof(ch->meas));
+    e1b_inav_reset(&ch->nav);
+
     ch->state = E1B_ST_TRACK;
     ch->acq.num_fails = 0;
     ch->locks += 1;
@@ -156,7 +161,15 @@ void e1b_channel_process(E1B_Channel_t *ch, const Complex_f_t *window, double ts
     ch->ts_sec = ts_sec;
     logger_set_sim_time(ts_sec);
     switch (ch->state) {
-    case E1B_ST_ACQ:   e1b_acquisition_process(ch, window); break;
+    case E1B_ST_ACQ:
+        e1b_acquisition_process (
+                &ch->acq,
+                window, 
+                ch->code_sec,
+                ch->code_len,
+                ch->code_sp,
+                ch );
+        break;
     case E1B_ST_TRACK: e1b_tracking_process(ch, window); break;
     case E1B_ST_IDLE:  idle_process(ch); break;
     }

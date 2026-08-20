@@ -10,10 +10,12 @@
 #include "channel.h"
 
 /* Reset tracking sub-state for a fresh lock (preserves code_rate_trim). */
-void e1b_tracking_init(E1B_Channel_t *ch);
+void e1b_tracking_init( E1B_Tracking_t *trk );
 
 /* Run one code period of tracking: correlate → FLL/PLL → DLL → CN0 →
  * I/NAV feed → false-lock monitor → measurement snapshot. */
-void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window);
+void e1b_tracking_process(
+        E1B_Channel_t *ch,
+        const Complex_f_t *window );
 
 #endif /* E1B_TRACKING_H */

@@ -31,62 +31,66 @@
 static inline double cd_norm(Complex_t c) { return cabs(c); }
 static inline double cd_norm_sqr(Complex_t c) { return creal(c) * creal(c) + cimag(c) * cimag(c); }
 
-static double trk_elapsed(const E1B_Channel_t *ch)
+static double trk_elapsed( const E1B_Tracking_t *trk, float code_sec )
 {
-    return ch->trk.num_periods * ch->code_sec;
+    return trk->num_periods * code_sec;
 }
 
+
 /* === prompt ring === */
-static void prompt_push(E1B_Channel_t *ch, Complex_t v)
+static void prompt_push( E1B_Tracking_t *trk, Complex_t v )
 {
-    if (ch->trk.prompt_count == E1B_PROMPT_RING) {
-        memmove(&ch->trk.prompt[0], &ch->trk.prompt[1],
+    if ( trk->prompt_count == E1B_PROMPT_RING )
+    {
+        memmove ( &trk->prompt[0],  &trk->prompt[1],
                 (E1B_PROMPT_RING - 1) * sizeof(Complex_t));
-        ch->trk.prompt_count--;
+        trk->prompt_count--;
     }
-    ch->trk.prompt[ch->trk.prompt_count++] = v;
+    trk->prompt[ trk->prompt_count++ ] = v;
 }
-static Complex_t prompt_back(const E1B_Channel_t *ch)
+
+
+static Complex_t prompt_back( const E1B_Tracking_t *trk )
 {
-    return ch->trk.prompt[ch->trk.prompt_count - 1];
+    return trk->prompt[ trk->prompt_count - 1 ];
 }
-static Complex_t prompt_from_back(const E1B_Channel_t *ch, int k)
+
+static Complex_t prompt_from_back( const E1B_Tracking_t *trk, int k )
 {
-    return ch->trk.prompt[ch->trk.prompt_count - 1 - k];
+    return trk->prompt[ trk->prompt_count - 1 - k ];
 }
 
 /* === public entry points === */
 
-void e1b_tracking_init(E1B_Channel_t *ch)
+void e1b_tracking_init( E1B_Tracking_t *trk )
 {
-    ch->trk.doppler_hz = 0.0;
-    ch->trk.cn0 = 0.0;
-    ch->trk.accum_doppler_cyc = 0.0;
-    ch->trk.code_off_sec = 0.0;
+    trk->doppler_hz = 0.0;
+    trk->cn0 = 0.0;
+    trk->accum_doppler_cyc = 0.0;
+    trk->code_off_sec = 0.0;
     /* code_rate_trim deliberately survives re-locks (front-end skew constant). */
-    ch->trk.disc_saturated_streak = 0;
-    ch->trk.err_phase = 0.0;
-    ch->trk.sum_corr_p = ch->trk.sum_corr_e = ch->trk.sum_corr_l = ch->trk.sum_corr_noise = 0.0;
-    ch->trk.tx_phase_ref_ts = 0.0;
-    ch->trk.tx_phase_ref = 0.0;
-    ch->trk.last_code_off_samples = 0.0;
-    ch->trk.num_periods = 0;
-    ch->trk.num_tx_codes = 0.0;
-    ch->trk.prompt_count = 0;
-    ch->trk.half_rate_checked = false;
+    trk->disc_saturated_streak = 0;
+    trk->err_phase = 0.0;
+    trk->sum_corr_p = trk->sum_corr_e = trk->sum_corr_l = trk->sum_corr_noise = 0.0;
+    trk->tx_phase_ref_ts = 0.0;
+    trk->tx_phase_ref = 0.0;
+    trk->last_code_off_samples = 0.0;
+    trk->num_periods = 0;
+    trk->num_tx_codes = 0.0;
+    trk->prompt_count = 0;
+    trk->half_rate_checked = false;
     /* PELN tap geometry in chips: prompt, early, late, and the noise tap
      * that feeds the C/N0 denominator. */
-    ch->trk.corr.spacing_chip[0] = 0.0f;
-    ch->trk.corr.spacing_chip[1] = (float)SP_CORR;
-    ch->trk.corr.spacing_chip[2] = (float)-SP_CORR;
-    ch->trk.corr.spacing_chip[3] = (float)NEUTRAL_CORR;
-    ch->trk.corr.carr_phase_cycle = 0.0;
-    ch->trk.corr.code_phase_chip = 0.0;
-    memset(&ch->meas, 0, sizeof(ch->meas));
-    e1b_inav_reset(&ch->nav);
+    trk->corr.spacing_chip[0] = 0.0f;
+    trk->corr.spacing_chip[1] = (float)SP_CORR;
+    trk->corr.spacing_chip[2] = (float)-SP_CORR;
+    trk->corr.spacing_chip[3] = (float)NEUTRAL_CORR;
+    trk->corr.carr_phase_cycle = 0.0;
+    trk->corr.code_phase_chip = 0.0;
+
 }
 
-static void advance_code_and_carrier_phase(E1B_Channel_t *ch)
+static void advance_code_and_carrier_phase( E1B_Channel_t *ch )
 {
     double tau = ch->code_sec;
     double fc_cur = ch->fi + ch->trk.doppler_hz;
@@ -101,7 +105,7 @@ static void advance_code_and_carrier_phase(E1B_Channel_t *ch)
     } else if (ch->trk.code_off_sec < 0.0) {
         ch->trk.code_off_sec += ch->code_sec;
         ch->trk.num_tx_codes -= 1.0;
-        if (ch->trk.prompt_count > 0) { prompt_push(ch, prompt_back(ch)); ch->trk.num_periods++; }
+        if (ch->trk.prompt_count > 0) { prompt_push( &ch->trk, prompt_back(&ch->trk) ); ch->trk.num_periods++; }
     }
 
     double code_off = ch->trk.code_off_sec * ch->fs;
@@ -109,11 +113,20 @@ static void advance_code_and_carrier_phase(E1B_Channel_t *ch)
     ch->trk.last_code_off_samples = code_off;
 }
 
-static void tracking_compute_correlation(E1B_Channel_t *ch, const Complex_f_t *window,
-                                         Complex_t *p, Complex_t *e, Complex_t *l, Complex_t *nz)
+static void tracking_compute_correlation (
+        E1B_Tracking_t *trk,
+        const Complex_f_t *window,
+        float fs,
+        float fi,
+        int code_sp,
+        int code_len,
+        Complex_t *p,
+        Complex_t *e,
+        Complex_t *l,
+        Complex_t *nz )
 {
-    int n = ch->code_sp;
-    int code_idx = (int)ch->trk.last_code_off_samples;
+    int n = code_sp;
+    int code_idx = (int) trk->last_code_off_samples;
     int lo = code_idx >= 0 ? code_idx : n + code_idx;
     if (lo < 0) lo = 0;
     if (lo + n > 2 * n) lo = 2 * n - n;
@@ -123,12 +136,12 @@ static void tracking_compute_correlation(E1B_Channel_t *ch, const Complex_f_t *w
      * (cycles) feeds the correlator's DDS directly; the fractional part of
      * the code offset — which the old integer-sample shift truncated —
      * initializes the replica code phase. */
-    Correlator_t *c = &ch->trk.corr;
-    double chips_per_sample = ch->code_len / (double)ch->code_sp;
-    c->carr_cycle_per_sample = (ch->fi + ch->trk.doppler_hz) / ch->fs;
-    c->carr_phase_cycle = ch->trk.phi;
+    Correlator_t *c = & trk->corr;
+    double chips_per_sample = code_len / (double) code_sp;
+    c->carr_cycle_per_sample = ( fi + trk->doppler_hz ) / fs;
+    c->carr_phase_cycle = trk->phi;
     c->code_chip_per_sample = chips_per_sample;
-    c->code_phase_chip = (ch->trk.last_code_off_samples - code_idx) * chips_per_sample;
+    c->code_phase_chip = ( trk->last_code_off_samples - code_idx ) * chips_per_sample;
 
     correlate_peln(c, window + lo, (size_t)n);
 
@@ -138,60 +151,67 @@ static void tracking_compute_correlation(E1B_Channel_t *ch, const Complex_f_t *w
     *nz = c->correlated[3];
 }
 
-static void run_fll(E1B_Channel_t *ch)
+static void run_fll( E1B_Tracking_t *trk, float code_sec )
 {
-    if (ch->trk.num_periods < 2) return;
-    Complex_t c1 = prompt_from_back(ch, 0);
-    Complex_t c2 = prompt_from_back(ch, 1);
+    if ( trk->num_periods < 2 ) return;
+    Complex_t c1 = prompt_from_back( trk, 0 );
+    Complex_t c2 = prompt_from_back( trk, 1 );
     double dot = creal(c1) * creal(c2) + cimag(c1) * cimag(c2);
     double cross = creal(c1) * cimag(c2) - cimag(c1) * creal(c2);
     if (dot == 0.0) return;
-    double b = trk_elapsed(ch) < T_FPULLIN / 2.0 ? B_FLL_WIDE : B_FLL_NARROW;
+    double b = trk_elapsed( trk, code_sec ) < T_FPULLIN / 2.0 ? B_FLL_WIDE : B_FLL_NARROW;
     double err_freq = atan(cross / dot) / 2.0 / M_PI;
-    ch->trk.doppler_hz -= b / 0.25 * err_freq;
+    trk->doppler_hz -= b / 0.25 * err_freq;
 }
 
-static void run_pll(E1B_Channel_t *ch, Complex_t p)
+static void run_pll( E1B_Tracking_t *trk, Complex_t p, float code_sec )
 {
     if (creal(p) == 0.0) return;
     double err_phase = atan(cimag(p) / creal(p)) / 2.0 / M_PI;
     double w = B_PLL / 0.53;
-    double d_err = err_phase - ch->trk.err_phase;
+    double d_err = err_phase - trk->err_phase;
     while (d_err > 0.25) d_err -= 0.5;
     while (d_err < -0.25) d_err += 0.5;
-    ch->trk.doppler_hz += 1.4 * w * d_err + w * w * err_phase * ch->code_sec;
-    ch->trk.err_phase = err_phase;
+    trk->doppler_hz += 1.4 * w * d_err + w * w * err_phase * code_sec;
+    trk->err_phase = err_phase;
 }
 
-static void run_dll(E1B_Channel_t *ch, Complex_t e, Complex_t l)
+static void run_dll (
+        E1B_Tracking_t *trk,
+        float code_sec,
+        int code_len,
+        float tau_dll,
+        Complex_t e,
+        Complex_t l )
 {
-    int n = (int)(T_DLL / ch->code_sec);
+    int n = (int)(T_DLL / code_sec);
     if (n < 1) n = 1;
-    ch->trk.sum_corr_e += cd_norm(e);
-    ch->trk.sum_corr_l += cd_norm(l);
-    if (ch->trk.num_periods % n != 0) return;
+    trk->sum_corr_e += cd_norm(e);
+    trk->sum_corr_l += cd_norm(l);
+    if (trk->num_periods % n != 0) return;
 
-    double ee = ch->trk.sum_corr_e, ll = ch->trk.sum_corr_l;
+    double ee = trk->sum_corr_e, ll = trk->sum_corr_l;
     double disc = (ee - ll) / (ee + ll);
-    double err_code = disc / 2.0 * ch->code_sec / ch->code_len;
-    double t_u = ch->code_sec * n;
+    double err_code = disc / 2.0 * code_sec / code_len;
+    double t_u = code_sec * n;
 
-    ch->trk.disc_saturated_streak = (fabs(disc) > 0.5) ? ch->trk.disc_saturated_streak + 1 : 0;
-    bool pull_in = ch->trk.disc_saturated_streak >= 3;
-    double gain = pull_in ? 0.5 * ch->tau_dll / t_u : B_DLL / 0.25;
+    trk->disc_saturated_streak = (fabs(disc) > 0.5) ? trk->disc_saturated_streak + 1 : 0;
+    bool pull_in = trk->disc_saturated_streak >= 3;
+    double gain = pull_in ? 0.5 * tau_dll / t_u : B_DLL / 0.25;
 
     double dclamp = disc < -0.3 ? -0.3 : (disc > 0.3 ? 0.3 : disc);
-    double err_learn = dclamp / 2.0 * ch->code_sec / ch->code_len;
-    if (trk_elapsed(ch) > T_FPULLIN) {
-        ch->trk.code_rate_trim -= 0.02 * B_DLL / ch->tau_dll * err_learn * t_u;
-        ch->trk.code_rate_trim *= 0.99;
-        if (ch->trk.code_rate_trim > 20e-9) ch->trk.code_rate_trim = 20e-9;
-        if (ch->trk.code_rate_trim < -20e-9) ch->trk.code_rate_trim = -20e-9;
+    double err_learn = dclamp / 2.0 * code_sec / code_len;
+    if (trk_elapsed( trk, code_sec ) > T_FPULLIN)
+    {
+        trk->code_rate_trim -= 0.02 * B_DLL / tau_dll * err_learn * t_u;
+        trk->code_rate_trim *= 0.99;
+        if (trk->code_rate_trim > 20e-9) trk->code_rate_trim = 20e-9;
+        if (trk->code_rate_trim < -20e-9) trk->code_rate_trim = -20e-9;
     }
-    ch->trk.code_off_sec += ch->trk.code_rate_trim * t_u;
-    ch->trk.code_off_sec -= gain * err_code * t_u;
-    ch->trk.sum_corr_e = 0.0;
-    ch->trk.sum_corr_l = 0.0;
+    trk->code_off_sec += trk->code_rate_trim * t_u;
+    trk->code_off_sec -= gain * err_code * t_u;
+    trk->sum_corr_e = 0.0;
+    trk->sum_corr_l = 0.0;
 }
 
 static void update_cn0(E1B_Channel_t *ch, Complex_t p, Complex_t nz)
@@ -215,9 +235,9 @@ static void update_cn0(E1B_Channel_t *ch, Complex_t p, Complex_t nz)
 static void monitor_code_carrier_consistency(E1B_Channel_t *ch)
 {
     if (ch->trk.half_rate_checked) return;
-    double tx_phase = trk_elapsed(ch) - ch->trk.code_off_sec;
+    double tx_phase = trk_elapsed( &ch->trk, ch->code_sec ) - ch->trk.code_off_sec;
     if (ch->trk.tx_phase_ref == 0.0) {
-        if (trk_elapsed(ch) > T_FPULLIN + 4.0) {
+        if (trk_elapsed( &ch->trk, ch->code_sec ) > T_FPULLIN + 4.0) {
             ch->trk.tx_phase_ref_ts = ch->ts_sec;
             ch->trk.tx_phase_ref = tx_phase;
         }
@@ -252,9 +272,19 @@ void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
 {
     advance_code_and_carrier_phase(ch);
     Complex_t p, e, l, nz;
-    tracking_compute_correlation(ch, window, &p, &e, &l, &nz);
+    tracking_compute_correlation (
+            &ch->trk,
+            window,
+            ch->fs,
+            ch->fi,
+            ch->code_sp,
+            ch->code_len,
+            &p,
+            &e,
+            &l,
+            &nz );
 
-    prompt_push(ch, p);
+    prompt_push( &ch->trk, p );
     ch->trk.num_periods += 1;
     ch->trk.num_tx_codes += 1.0;
     ch->trk_periods += 1;
@@ -262,7 +292,7 @@ void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
     if (ch->trk_streak > ch->max_trk_streak) ch->max_trk_streak = ch->trk_streak;
     if (ch->trk.cn0 > ch->peak_cn0) ch->peak_cn0 = ch->trk.cn0;
 
-    ch->meas.trk_phase = trk_elapsed(ch);
+    ch->meas.trk_phase = trk_elapsed( &ch->trk, ch->code_sec );
     ch->meas.ts_sec = ch->ts_sec;
     ch->meas.code_off_sec = ch->trk.code_off_sec;
     ch->meas.carrier_cyc = ch->trk.accum_doppler_cyc;
@@ -270,15 +300,15 @@ void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
     ch->meas.carrier_hz = ch->fc;
     ch->meas.doppler_hz = ch->trk.doppler_hz;
 
-    if (trk_elapsed(ch) < T_FPULLIN)
-        run_fll(ch);
+    if (trk_elapsed( &ch->trk, ch->code_sec ) < T_FPULLIN)
+        run_fll(ch, ch->code_sec);
     else
-        run_pll(ch, p);
+        run_pll(ch, p, ch->code_sec);
 
-    run_dll(ch, e, l);
+    run_dll(&ch->trk, ch->code_sec, ch->code_len, ch->tau_dll, e, l);
     update_cn0(ch, p, nz);
 
-    if (trk_elapsed(ch) >= T_NPULLIN)
+    if (trk_elapsed( &ch->trk, ch->code_sec ) >= T_NPULLIN)
         e1b_inav_feed(&ch->nav, creal(p), ch->ts_sec, ch->meas.trk_phase);
 
     monitor_code_carrier_consistency(ch);

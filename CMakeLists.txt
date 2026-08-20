@@ -71,12 +71,17 @@ add_library(libgnss-recv-e1b-core STATIC
     lib/libgnss-util/source/pvt_solver.c
     # libgnss-util: carrier/code mixers + P/E/L/N correlator (fixed-point DDS + LUTs)
     lib/libgnss-util/source/mixers.c
-    lib/libgnss-util/source/correlators.c
+    lib/libgnss-util/source/correlation/correlators.c
+    lib/libgnss-util/source/correlation/correlators_avx2.c
+    lib/libgnss-util/source/correlation/correlators_avx512.c
     lib/libgnss-util/source/lut.c
     # libgnss-util: acquisition subsystem (compute workspace, config, peak search)
     lib/libgnss-util/source/acquisition/acquisition_compute_1d.c
     lib/libgnss-util/source/acquisition/acquisition_config.c
     lib/libgnss-util/source/acquisition/peak_search.c
+    lib/libgnss-util/source/acquisition/acquisition_proc_compute_noncoherent.c
+    lib/libgnss-util/source/acquisition/acquisition_proc_compute_diff_coherent.c
+    lib/libgnss-util/source/acquisition/acquisition_proc_compute_dual_channel.c
     # PFFFT (single and double-precision FFT, SSE2)
     lib/pffft/src/pffft.c
     lib/pffft/src/pffft_double.c
@@ -107,6 +112,16 @@ target_include_directories(libgnss-recv-e1b-core PUBLIC
     ${CMAKE_SOURCE_DIR}/lib/libgnss-ephemeris/include
     ${CMAKE_SOURCE_DIR}/lib/libgnss-util/include
 )
+
+# Compiler flags for AVX2 and AVX-512 accelerated correlators
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    set_source_files_properties(lib/libgnss-util/source/correlation/correlators_avx2.c PROPERTIES COMPILE_FLAGS "-mavx2 -mfma")
+    set_source_files_properties(lib/libgnss-util/source/correlation/correlators_avx512.c PROPERTIES COMPILE_FLAGS "-mavx512f -mavx512bw -mavx512dq -mavx512vl -mfma")
+elseif(MSVC)
+    set_source_files_properties(lib/libgnss-util/source/correlation/correlators_avx2.c PROPERTIES COMPILE_FLAGS "/arch:AVX2")
+    set_source_files_properties(lib/libgnss-util/source/correlation/correlators_avx512.c PROPERTIES COMPILE_FLAGS "/arch:AVX512")
+endif()
+
 
 
 find_package(Threads REQUIRED)

@@ -33,11 +33,11 @@ void e1b_acq_free_grid( E1B_Acquisition_t *acq )
     }
 }
 
-void e1b_acq_reset_grid( E1B_Channel_t *ch )
+void e1b_acq_reset_grid( E1B_Acquisition_t *acq )
 {
-    if ( ch && ch->acq.cpt )
+    if ( acq && acq->cpt )
     {
-        acquisition_compute_reset_power( ch->acq.cpt, E1B_DOPPLER_SPREAD_BINS );
+        acquisition_compute_reset_power( acq->cpt, E1B_DOPPLER_SPREAD_BINS );
     }
 }
 
@@ -45,7 +45,7 @@ void e1b_acq_reset_grid( E1B_Channel_t *ch )
 
 static void acquisition_start(E1B_Channel_t *ch)
 {
-    e1b_acq_reset_grid( ch );
+    e1b_acq_reset_grid( &ch->acq );
 
     ch->acq.num_periods = 0;
     ch->num_idl_periods = 0;
@@ -61,30 +61,37 @@ void e1b_channel_admit_acquisition(E1B_Channel_t *ch)
 
 /* === acquisition search === */
 
-void e1b_acquisition_process(E1B_Channel_t *ch, const Complex_f_t *window)
+void e1b_acquisition_process (
+        E1B_Acquisition_t *acq,
+        const Complex_f_t *window,
+        double code_sec,
+        int code_len,
+        int code_sp,
+        E1B_Channel_t *ch )
 {
-    if (!ch || !ch->acq.cpt || !window) {
-        return;
-    }
+    if ( !acq || !acq->cpt || !window ) { return; }
 
     /* Execute 1D Parallel Code Phase Search across all Doppler bins for this code period */
-    if (acquisition_proc(&ch->acq.cfg, window, (size_t) ch->code_sp) != 0) {
+    if (acquisition_proc( &acq->cfg, window, (size_t) code_sp ) != 0)
+    {
         return;
     }
 
-    ch->acq.num_periods += 1;
-    if (ch->acq.num_periods * ch->code_sec < T_ACQ)
-        return;
+    acq->num_periods += 1;
+    if ( acq->num_periods * code_sec < T_ACQ ) return;
 
     /* Dwell time T_ACQ reached: evaluate 2D correlation surface */
     Acquisition_Peak_t peak;
-    int exclusion_window = (int) llround((double) ch->code_sp / (double) ch->code_len * 2.0);
-    if (exclusion_window < 4) {
+    int exclusion_window = (int) llround( (double) code_sp / (double) code_len * 2.0 );
+    if (exclusion_window < 4)
+    {
         exclusion_window = 4;
     }
 
-    if (search_peak(&peak, &ch->acq.cfg, ch->acq.cpt->powerspectrum, ch->code_sp, exclusion_window) != 0) {
-        if (ch->acq.num_fails < 0xffffffffu) ch->acq.num_fails++;
+    if (search_peak( &peak, &acq->cfg, acq->cpt->powerspectrum,
+                     code_sp, E1B_DOPPLER_SPREAD_BINS, exclusion_window) != 0)
+    {
+        if ( acq->num_fails < 0xffffffffu) acq->num_fails++;
         e1b_channel_idle_start(ch);
         return;
     }
@@ -92,24 +99,24 @@ void e1b_acquisition_process(E1B_Channel_t *ch, const Complex_f_t *window)
     /* Extract relative Doppler frequency (Hz) and code phase offset (s).
      * For circular cross-correlation IFFT(S * C*), the delay tau of s(t+tau)
      * corresponds to index (N - peak_index) % N where N = code_sp. */
-    double doppler_hz = (double) peak.estimated_doppler_hz - ch->fi;
-    int code_offset_idx = (ch->code_sp - peak.code_phase_sample) % ch->code_sp;
-    double code_off_sec = (double) code_offset_idx / (double) ch->code_sp * ch->code_sec;
+    double doppler_hz = (double) calc_doppler_in_Hz(peak.estimated_doppler_bin,
+                                                    (float) E1B_DOPPLER_SPREAD_HZ,
+                                                    E1B_DOPPLER_SPREAD_BINS);
+
+    int code_offset_idx = ( code_sp - peak.code_phase_sample ) % code_sp;
+    double code_off_sec = (double) code_offset_idx / (double) code_sp * code_sec;
 
     /* Compute C/N0 from Peak-to-Noise Ratio (PNR) */
-    double cn0 = 0.0;
-    if (peak.noise_floor > 1e-12f && peak.peak_power > peak.noise_floor) {
-        cn0 = 10.0 * log10(((double) peak.peak_power - (double) peak.noise_floor) / (double) peak.noise_floor / ch->code_sec);
-    }
-    ch->acq.cn0 = cn0;
-    ch->acq.pspr = (double) peak.pspr;
-    ch->acq.pnr = (double) peak.pnr;
+    double cn0 = (double) calc_cn0_in_dB( peak.pnr, (float) code_sec );
+    acq->cn0  = cn0;
+    acq->pspr = (double) peak.pspr;
+    acq->pnr  = (double) peak.pnr;
 
     /* Validate detection threshold and false-lock rejection metric (PSPR) */
     if (cn0 >= CN0_THRESHOLD_LOCKED && (peak.pspr >= PSPR_MIN_THRESHOLD || peak.pspr == 0.0f)) {
-        e1b_channel_tracking_start(ch, doppler_hz, cn0, code_off_sec, code_offset_idx);
+        e1b_channel_tracking_start( ch, doppler_hz, cn0, code_off_sec, code_offset_idx );
     } else {
-        if (ch->acq.num_fails < 0xffffffffu) ch->acq.num_fails++;
-        e1b_channel_idle_start(ch);
+        if ( acq->num_fails < 0xffffffffu) acq->num_fails++;
+        e1b_channel_idle_start( ch );
     }
 }
