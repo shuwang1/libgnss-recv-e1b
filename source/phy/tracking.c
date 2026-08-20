@@ -90,27 +90,43 @@ void e1b_tracking_init( E1B_Tracking_t *trk )
 
 }
 
-static void advance_code_and_carrier_phase( E1B_Channel_t *ch )
+static void advance_code_and_carrier_phase(
+        E1B_Tracking_t *trk,
+        float code_sec,
+        bool invert_spectrum,
+        float fi,
+        float fc,
+        float fs )
 {
-    double tau = ch->code_sec;
-    double fc_cur = ch->fi + ch->trk.doppler_hz;
-    ch->trk.accum_doppler_cyc += ch->trk.doppler_hz * tau;
-    double aid = ch->invert_spectrum ? -1.0 : 1.0;
-    ch->trk.code_off_sec -= aid * ch->trk.doppler_hz / ch->fc * tau;
+    double tau    = code_sec;
+    double fc_cur = fi + trk->doppler_hz;
+    trk->accum_doppler_cyc += trk->doppler_hz * tau;
+    double aid = invert_spectrum ? -1.0 : 1.0;
+    trk->code_off_sec -= aid * trk->doppler_hz / fc * tau;
 
-    if (ch->trk.code_off_sec >= ch->code_sec) {
-        ch->trk.code_off_sec -= ch->code_sec;
-        ch->trk.num_tx_codes += 1.0;
-        if (ch->trk.prompt_count > 0) { ch->trk.prompt_count--; ch->trk.num_periods--; }
-    } else if (ch->trk.code_off_sec < 0.0) {
-        ch->trk.code_off_sec += ch->code_sec;
-        ch->trk.num_tx_codes -= 1.0;
-        if (ch->trk.prompt_count > 0) { prompt_push( &ch->trk, prompt_back(&ch->trk) ); ch->trk.num_periods++; }
+    if ( trk->code_off_sec >= code_sec )
+    {
+        trk->code_off_sec -= code_sec;
+        trk->num_tx_codes += 1.0;
+        if (trk->prompt_count > 0)
+        {
+            trk->prompt_count--;
+            trk->num_periods--;
+        }
+    } else if (trk->code_off_sec < 0.0)
+    {
+        trk->code_off_sec += code_sec;
+        trk->num_tx_codes -= 1.0;
+        if (trk->prompt_count > 0)
+        {
+            prompt_push( trk, prompt_back(trk) );
+            trk->num_periods++;
+        }
     }
 
-    double code_off = ch->trk.code_off_sec * ch->fs;
-    ch->trk.phi = ch->fi * tau + ch->trk.accum_doppler_cyc + fc_cur * ch->trk.code_off_sec;
-    ch->trk.last_code_off_samples = code_off;
+    double code_off = trk->code_off_sec * fs;
+    trk->phi = fi * tau + trk->accum_doppler_cyc + fc_cur * trk->code_off_sec;
+    trk->last_code_off_samples = code_off;
 }
 
 static void tracking_compute_correlation (
@@ -214,55 +230,73 @@ static void run_dll (
     trk->sum_corr_l = 0.0;
 }
 
-static void update_cn0(E1B_Channel_t *ch, Complex_t p, Complex_t nz)
+static void update_cn0 (
+        E1B_Tracking_t *trk,
+        float *mean_cn0,
+        float code_sec,
+        Complex_t p,
+        Complex_t nz )
 {
-    ch->trk.sum_corr_p += cd_norm_sqr(p);
-    ch->trk.sum_corr_noise += cd_norm_sqr(nz);
-    int n = (int)(T_CN0 / ch->code_sec);
+    trk->sum_corr_p += cd_norm_sqr(p);
+    trk->sum_corr_noise += cd_norm_sqr(nz);
+    int n = (int)(T_CN0 / code_sec);
     if (n < 1) n = 1;
-    if (ch->trk.num_periods % n != 0) return;
-    if (ch->trk.sum_corr_noise > 0.0) {
-        double cn0 = 10.0 * log10(ch->trk.sum_corr_p / ch->trk.sum_corr_noise / ch->code_sec);
-        ch->trk.cn0 += 0.5 * (cn0 - ch->trk.cn0);
-        if (ch->mean_cn0 == 0.0) ch->mean_cn0 = ch->trk.cn0;
-        else ch->mean_cn0 += CN0_MEAN_ALPHA * (ch->trk.cn0 - ch->mean_cn0);
+    if (trk->num_periods % n != 0) return;
+    if (trk->sum_corr_noise > 0.0)
+    {
+        double cn0 = 10.0 * log10(trk->sum_corr_p / trk->sum_corr_noise / code_sec);
+        trk->cn0 += 0.5 * (cn0 - trk->cn0);
+
+        if ( *mean_cn0 == 0.0) *mean_cn0 = trk->cn0;
+        else *mean_cn0 += CN0_MEAN_ALPHA * (trk->cn0 - *mean_cn0);
+
     }
-    ch->trk.sum_corr_noise = 0.0;
-    ch->trk.sum_corr_p = 0.0;
+    trk->sum_corr_noise = 0.0;
+    trk->sum_corr_p = 0.0;
 }
 
 /* Galileo half-symbol-rate Costas false-lock monitor (channel.rs). */
-static void monitor_code_carrier_consistency(E1B_Channel_t *ch)
+static void monitor_code_carrier_consistency (
+        E1B_Tracking_t *trk,
+        float code_sec,
+        double ts_sec,
+        float fc,
+        bool invert_spectrum,
+        bool verbose,
+        int prn )
 {
-    if (ch->trk.half_rate_checked) return;
-    double tx_phase = trk_elapsed( &ch->trk, ch->code_sec ) - ch->trk.code_off_sec;
-    if (ch->trk.tx_phase_ref == 0.0) {
-        if (trk_elapsed( &ch->trk, ch->code_sec ) > T_FPULLIN + 4.0) {
-            ch->trk.tx_phase_ref_ts = ch->ts_sec;
-            ch->trk.tx_phase_ref = tx_phase;
+    if (trk->half_rate_checked) return;
+    double tx_phase = trk_elapsed( trk, code_sec ) - trk->code_off_sec;
+    if (trk->tx_phase_ref == 0.0) {
+        if (trk_elapsed( trk, code_sec ) > T_FPULLIN + 4.0) {
+            trk->tx_phase_ref_ts = ts_sec;
+            trk->tx_phase_ref = tx_phase;
         }
         return;
     }
-    double dt = ch->ts_sec - ch->trk.tx_phase_ref_ts;
+    double dt = ts_sec - trk->tx_phase_ref_ts;
     if (dt < HALF_RATE_WINDOW) return;
-    double code_dopp = ((tx_phase - ch->trk.tx_phase_ref) / dt - 1.0) * ch->fc;
-    double phys_dopp = ch->invert_spectrum ? -ch->trk.doppler_hz : ch->trk.doppler_hz;
+    double code_dopp = ((tx_phase - trk->tx_phase_ref) / dt - 1.0) * fc;
+    double phys_dopp = invert_spectrum ? -trk->doppler_hz : trk->doppler_hz;
     double div = code_dopp - phys_dopp;
-    double stephz = 1.0 / (2.0 * ch->code_sec);   /* 125 Hz for E1-B */
+    double stephz = 1.0 / (2.0 * code_sec);   /* 125 Hz for E1-B */
     double k = 0.0;
     if (div > 85.0 && div < 165.0) k = 1.0;
     else if (div < -85.0 && div > -165.0) k = -1.0;
     if (k != 0.0) {
-        ch->trk.doppler_hz += k * stephz;
-        ch->trk.err_phase = 0.0;
-        ch->trk.code_rate_trim = 0.0;
-        ch->trk.sum_corr_p = 0.0;
-        ch->trk.sum_corr_noise = 0.0;
-        if (ch->verbose)
+        trk->doppler_hz += k * stephz;
+        trk->err_phase = 0.0;
+        trk->code_rate_trim = 0.0;
+        trk->sum_corr_p = 0.0;
+        trk->sum_corr_noise = 0.0;
+        if ( verbose )
+        {
             LOG_W("E%02d: half-rate false lock corrected %+.0f Hz -> %.0f Hz ts=%.1f",
-                  ch->prn, k * stephz, ch->trk.doppler_hz, ch->ts_sec);
+                  prn, k * stephz, trk->doppler_hz, ts_sec);
+            
+        }
     }
-    ch->trk.half_rate_checked = true;
+    trk->half_rate_checked = true;
 }
 
 /* Forward declaration — idle_start lives in channel.c */
@@ -270,7 +304,14 @@ extern void e1b_channel_idle_start(E1B_Channel_t *ch);
 
 void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
 {
-    advance_code_and_carrier_phase(ch);
+    advance_code_and_carrier_phase (
+            &ch->trk,
+            ch->code_sec,
+            ch->invert_spectrum,
+            ch->fi,
+            ch->fc,
+            ch->fs );
+
     Complex_t p, e, l, nz;
     tracking_compute_correlation (
             &ch->trk,
@@ -305,13 +346,21 @@ void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
     else
         run_pll(ch, p, ch->code_sec);
 
-    run_dll(&ch->trk, ch->code_sec, ch->code_len, ch->tau_dll, e, l);
-    update_cn0(ch, p, nz);
+    run_dll( &ch->trk, ch->code_sec, ch->code_len, ch->tau_dll, e, l );
+    update_cn0( &ch-trk, &ch->mean_cn0, code_sec, p, nz );
 
     if (trk_elapsed( &ch->trk, ch->code_sec ) >= T_NPULLIN)
         e1b_inav_feed(&ch->nav, creal(p), ch->ts_sec, ch->meas.trk_phase);
 
-    monitor_code_carrier_consistency(ch);
+    monitor_code_carrier_consistency(
+            ch->trk,
+            ch->code_sec,
+            ch->ts_sec,
+            ch->fc,
+            ch->invert_spectrum,
+            ch->verbose,
+            ch->prn );
+
     ch->meas.cn0 = ch->trk.cn0;
 
     if (ch->verbose && ch->trk.num_periods % 250 == 0)
