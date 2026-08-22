@@ -3,7 +3,8 @@
  *
  * Doppler × code-phase search using FFT correlation with the BOC(1,1)
  * replica. Non-coherent accumulation over T_ACQ seconds, peak detection,
- * CN0 estimation, and transition to tracking or back to idle.
+ * CN0 estimation, and a lock decision returned to the channel state
+ * machine (which performs the transitions).
  *
  * Delegates core FFT execution and peak search to libgnss-util:
  *   - acquisition_config.h / acquisition_proc()
@@ -25,19 +26,11 @@
 
 /* === grid management === */
 
-void e1b_acq_free_grid( E1B_Acquisition_t *acq )
-{
-    if ( acq && acq->cpt )
-    {
-        acquisition_compute_reset_power( acq->cpt, E1B_DOPPLER_SPREAD_BINS );
-    }
-}
-
 void e1b_acq_reset_grid( E1B_Acquisition_t *acq )
 {
     if ( acq && acq->cpt )
     {
-        acquisition_compute_reset_power( acq->cpt, E1B_DOPPLER_SPREAD_BINS );
+        acquisition_compute_reset_power( acq->cpt, acq->cfg.nfreqbin );
     }
 }
 
@@ -61,24 +54,26 @@ void e1b_channel_admit_acquisition(E1B_Channel_t *ch)
 
 /* === acquisition search === */
 
-void e1b_acquisition_process (
+bool e1b_acquisition_process (
         E1B_Acquisition_t *acq,
         const Complex_f_t *window,
         double code_sec,
         int code_len,
-        int code_sp,
-        E1B_Channel_t *ch )
+        e1b_acq_result_t *out )
 {
-    if ( !acq || !acq->cpt || !window ) { return; }
+    if ( !acq || !acq->cpt || !window || !out ) { return false; }
+
+    const int nfreqbin = acq->cfg.nfreqbin;
+    const int code_sp  = acq->cpt->codelen_sample;
 
     /* Execute 1D Parallel Code Phase Search across all Doppler bins for this code period */
     if (acquisition_proc( &acq->cfg, window, (size_t) code_sp ) != 0)
     {
-        return;
+        return false;
     }
 
     acq->num_periods += 1;
-    if ( acq->num_periods * code_sec < T_ACQ ) return;
+    if ( acq->num_periods * code_sec < T_ACQ ) return false;
 
     /* Dwell time T_ACQ reached: evaluate 2D correlation surface */
     Acquisition_Peak_t peak;
@@ -89,34 +84,42 @@ void e1b_acquisition_process (
     }
 
     if (search_peak( &peak, &acq->cfg, acq->cpt->powerspectrum,
-                     code_sp, E1B_DOPPLER_SPREAD_BINS, exclusion_window) != 0)
+                     code_sp, nfreqbin, exclusion_window) != 0)
     {
         if ( acq->num_fails < 0xffffffffu) acq->num_fails++;
-        e1b_channel_idle_start(ch);
-        return;
+        out->locked = false;
+        return true;
     }
 
-    /* Extract relative Doppler frequency (Hz) and code phase offset (s).
-     * For circular cross-correlation IFFT(S * C*), the delay tau of s(t+tau)
-     * corresponds to index (N - peak_index) % N where N = code_sp. */
+    /* Sub-bin Doppler (Hz) relative to the fi-centered grid (see
+     * calc_doppler_in_Hz); tracking mixes at fi + doppler_hz to match. */
     double doppler_hz = (double) calc_doppler_in_Hz(peak.estimated_doppler_bin,
-                                                    (float) E1B_DOPPLER_SPREAD_HZ,
-                                                    E1B_DOPPLER_SPREAD_BINS);
+                                                    acq->cfg.fmaxdoppler,
+                                                    nfreqbin);
 
-    int code_offset_idx = ( code_sp - peak.code_phase_sample ) % code_sp;
-    double code_off_sec = (double) code_offset_idx / (double) code_sp * code_sec;
+    /* Circular cross-correlation IFFT(S * C*): a delay tau corresponds to
+     * index (N - tau) mod N. The sub-chip interpolated code phase keeps the
+     * fractional part the old integer handoff discarded. */
+    double code_offset = fmod((double) code_sp - (double) peak.code_phase_interp,
+                              (double) code_sp);
+    if (code_offset < 0.0) code_offset += code_sp;
 
-    /* Compute C/N0 from Peak-to-Noise Ratio (PNR) */
     double cn0 = (double) calc_cn0_in_dB( peak.pnr, (float) code_sec );
     acq->cn0  = cn0;
     acq->pspr = (double) peak.pspr;
     acq->pnr  = (double) peak.pnr;
 
-    /* Validate detection threshold and false-lock rejection metric (PSPR) */
-    if (cn0 >= CN0_THRESHOLD_LOCKED && (peak.pspr >= PSPR_MIN_THRESHOLD || peak.pspr == 0.0f)) {
-        e1b_channel_tracking_start( ch, doppler_hz, cn0, code_off_sec, code_offset_idx );
-    } else {
-        if ( acq->num_fails < 0xffffffffu) acq->num_fails++;
-        e1b_channel_idle_start( ch );
-    }
+    out->locked          = (cn0 >= CN0_THRESHOLD_LOCKED) &&
+                           ((double) peak.pspr >= PSPR_MIN_THRESHOLD);
+    out->doppler_hz      = doppler_hz;
+    out->code_off_sec    = code_offset / (double) code_sp * code_sec;
+    out->code_offset_idx = (int) llround(code_offset) % code_sp;
+    out->cn0             = cn0;
+    out->pspr            = (double) peak.pspr;
+    out->pnr             = (double) peak.pnr;
+
+    /* pspr is INFINITY when no second peak is resolvable (ideal case), so
+     * the plain >= gate below covers noise-free synthetics without a bypass. */
+    if (!out->locked && acq->num_fails < 0xffffffffu) acq->num_fails++;
+    return true;
 }

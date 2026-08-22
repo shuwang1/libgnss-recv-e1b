@@ -161,15 +161,17 @@ void e1b_channel_process(E1B_Channel_t *ch, const Complex_f_t *window, double ts
     ch->ts_sec = ts_sec;
     logger_set_sim_time(ts_sec);
     switch (ch->state) {
-    case E1B_ST_ACQ:
-        e1b_acquisition_process (
-                &ch->acq,
-                window, 
-                ch->code_sec,
-                ch->code_len,
-                ch->code_sp,
-                ch );
+    case E1B_ST_ACQ: {
+        e1b_acq_result_t r;
+        if ( e1b_acquisition_process( &ch->acq, window, ch->code_sec, ch->code_len, &r ) ) {
+            if ( r.locked )
+                e1b_channel_tracking_start( ch, r.doppler_hz, r.cn0,
+                                            r.code_off_sec, r.code_offset_idx );
+            else
+                e1b_channel_idle_start( ch );
+        }
         break;
+    }
     case E1B_ST_TRACK: e1b_tracking_process(ch, window); break;
     case E1B_ST_IDLE:  idle_process(ch); break;
     }
