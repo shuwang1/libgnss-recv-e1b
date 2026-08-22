@@ -9,6 +9,8 @@
 #include "constants.h"
 #include "logger.h"
 #include "correlators.h"
+#include "tracking_loop_discrimination.h"
+#include "tracking_loop_nco.h"
 
 #include <string.h>
 #include <math.h>
@@ -172,24 +174,45 @@ static void run_fll( E1B_Tracking_t *trk, float code_sec )
     if ( trk->num_periods < 2 ) return;
     Complex_t c1 = prompt_from_back( trk, 0 );
     Complex_t c2 = prompt_from_back( trk, 1 );
-    double dot = creal(c1) * creal(c2) + cimag(c1) * cimag(c2);
-    double cross = creal(c1) * cimag(c2) - cimag(c1) * creal(c2);
-    if (dot == 0.0) return;
+
+    Complex_float_t prompt_f[2];
+    prompt_f[0] = (float)creal(c1) + (float)cimag(c1) * I;
+    prompt_f[1] = (float)creal(c2) + (float)cimag(c2) * I;
+
+    /* BPSK-insensitive 2-quadrant FLL discriminator */
+    float err_rad = fll_estimate_freq_error(prompt_f);
+    double err_freq = (double)err_rad / (2.0 * M_PI);
+
     double b = trk_elapsed( trk, code_sec ) < T_FPULLIN / 2.0 ? B_FLL_WIDE : B_FLL_NARROW;
-    double err_freq = atan(cross / dot) / 2.0 / M_PI;
-    trk->doppler_hz -= b / 0.25 * err_freq;
+    trk->doppler_hz += b / 0.25 * err_freq;
 }
 
 static void run_pll( E1B_Tracking_t *trk, Complex_t p, float code_sec )
 {
-    if (creal(p) == 0.0) return;
-    double err_phase = atan(cimag(p) / creal(p)) / 2.0 / M_PI;
-    double w = B_PLL / 0.53;
-    double d_err = err_phase - trk->err_phase;
-    while (d_err > 0.25) d_err -= 0.5;
-    while (d_err < -0.25) d_err += 0.5;
-    trk->doppler_hz += 1.4 * w * d_err + w * w * err_phase * code_sec;
-    trk->err_phase = err_phase;
+    Complex_float_t pf = (float)creal(p) + (float)cimag(p) * I;
+    if (crealf(pf) == 0.0f && cimagf(pf) == 0.0f) return;
+
+    /* Two-quadrant BPSK-insensitive Costas discriminator in radians [-pi/2, +pi/2] */
+    float err_phase_rad = pll_atan2_estimate_phase_error(pf);
+
+    /* Wrap delta across Costas [-pi/2, +pi/2] boundary */
+    float d_err_rad = err_phase_rad - (float)trk->err_phase;
+    while (d_err_rad > +M_PI_F / 2.0f) d_err_rad -= M_PI_F;
+    while (d_err_rad < -M_PI_F / 2.0f) d_err_rad += M_PI_F;
+
+    /* Standard 2nd-order bilinear z-transform NCO:
+     * omega_n^2 * T * phi + sqrt(2) * omega_n * d_phi */
+    PLL_Config_t pll_cfg = {
+        .T = code_sec,
+        .pll_bw = (float)B_PLL
+    };
+    float omega_n = pll_cfg.pll_bw / LOOP_FILTER_BW_RATIO;
+    float nco_rad_s = omega_n * omega_n * code_sec * err_phase_rad
+                    + LOOP_FILTER_SQRT2 * omega_n * d_err_rad;
+
+    /* Convert rad/s -> Hz for Doppler frequency tracking */
+    trk->doppler_hz += (double)nco_rad_s / (2.0 * M_PI);
+    trk->err_phase = (double)err_phase_rad;
 }
 
 static void run_dll (
@@ -304,9 +327,12 @@ extern void e1b_channel_idle_start(E1B_Channel_t *ch);
 
 void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
 {
+    E1B_Tracking_t *trk = &ch->trk;
+    float code_sec = ch->code_sec;
+
     advance_code_and_carrier_phase (
-            &ch->trk,
-            ch->code_sec,
+            trk,
+            code_sec,
             ch->invert_spectrum,
             ch->fi,
             ch->fc,
@@ -314,7 +340,7 @@ void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
 
     Complex_t p, e, l, nz;
     tracking_compute_correlation (
-            &ch->trk,
+            trk,
             window,
             ch->fs,
             ch->fi,
@@ -325,49 +351,59 @@ void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
             &l,
             &nz );
 
-    prompt_push( &ch->trk, p );
-    ch->trk.num_periods += 1;
-    ch->trk.num_tx_codes += 1.0;
-    ch->trk_periods += 1;
-    ch->trk_streak += 1;
-    if (ch->trk_streak > ch->max_trk_streak) ch->max_trk_streak = ch->trk_streak;
-    if (ch->trk.cn0 > ch->peak_cn0) ch->peak_cn0 = ch->trk.cn0;
+    prompt_push( trk, p );
+    trk->num_periods  += 1;
+    trk->num_tx_codes += 1.0;
+    ch->trk_periods   += 1;
+    ch->trk_streak    += 1;
+    if (ch->trk_streak > ch->max_trk_streak)
+    {
+        ch->max_trk_streak = ch->trk_streak;
+    }
 
-    ch->meas.trk_phase = trk_elapsed( &ch->trk, ch->code_sec );
-    ch->meas.ts_sec = ch->ts_sec;
-    ch->meas.code_off_sec = ch->trk.code_off_sec;
-    ch->meas.carrier_cyc = ch->trk.accum_doppler_cyc;
-    ch->meas.lock_id = ch->locks;
-    ch->meas.carrier_hz = ch->fc;
-    ch->meas.doppler_hz = ch->trk.doppler_hz;
+    if (trk->cn0 > ch->peak_cn0)
+    {
+        ch->peak_cn0 = trk->cn0;
+    }
 
-    if (trk_elapsed( &ch->trk, ch->code_sec ) < T_FPULLIN)
-        run_fll(ch, ch->code_sec);
-    else
-        run_pll(ch, p, ch->code_sec);
+    ch->meas.trk_phase    = trk_elapsed( trk, code_sec );
+    ch->meas.ts_sec       = ch->ts_sec;
+    ch->meas.code_off_sec = trk->code_off_sec;
+    ch->meas.carrier_cyc  = trk->accum_doppler_cyc;
+    ch->meas.lock_id      = ch->locks;
+    ch->meas.carrier_hz   = ch->fc;
+    ch->meas.doppler_hz   = trk->doppler_hz;
 
-    run_dll( &ch->trk, ch->code_sec, ch->code_len, ch->tau_dll, e, l );
-    update_cn0( &ch-trk, &ch->mean_cn0, code_sec, p, nz );
+    if ( trk_elapsed( trk, code_sec ) < T_FPULLIN )
+    {
+        run_fll( trk, code_sec);
+    }else
+    {
+        run_pll( trk, p, code_sec);
+    }
 
-    if (trk_elapsed( &ch->trk, ch->code_sec ) >= T_NPULLIN)
+    run_dll( trk, code_sec, ch->code_len, ch->tau_dll, e, l );
+    update_cn0( trk, &ch->mean_cn0, code_sec, p, nz );
+
+    if (trk_elapsed( trk, code_sec ) >= T_NPULLIN)
         e1b_inav_feed(&ch->nav, creal(p), ch->ts_sec, ch->meas.trk_phase);
 
     monitor_code_carrier_consistency(
-            ch->trk,
-            ch->code_sec,
+            trk,
+            code_sec,
             ch->ts_sec,
             ch->fc,
             ch->invert_spectrum,
             ch->verbose,
             ch->prn );
 
-    ch->meas.cn0 = ch->trk.cn0;
+    ch->meas.cn0 = trk->cn0;
 
-    if (ch->verbose && ch->trk.num_periods % 250 == 0)
+    if (ch->verbose && trk->num_periods % 250 == 0)
         LOG_I("E%02d: TRCK ts=%.2f cn0=%.1f dopp=%.1f code_off_us=%.3f trim_ns=%.2f words=%lu",
-              ch->prn, ch->ts_sec, ch->trk.cn0, ch->trk.doppler_hz,
-              ch->trk.code_off_sec * 1e6, ch->trk.code_rate_trim * 1e9, ch->nav.words_ok);
+              ch->prn, ch->ts_sec, trk->cn0, trk->doppler_hz,
+              trk->code_off_sec * 1e6, trk->code_rate_trim * 1e9, ch->nav.words_ok);
 
-    if (ch->trk.cn0 < CN0_THRESHOLD_LOST)
+    if (trk->cn0 < CN0_THRESHOLD_LOST)
         e1b_channel_idle_start(ch);
 }

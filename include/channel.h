@@ -36,9 +36,9 @@ typedef struct {
     double doppler_hz;
 } e1b_measurement_t;
 
-#define E1B_DOPPLER_SPREAD_HZ  12000.0
-#define E1B_DOPPLER_SPREAD_BINS 75
-#define E1B_PROMPT_RING 8
+#define E1B_DOPPLER_SPREAD_HZ      (12000.0)
+#define E1B_DOPPLER_SPREAD_BINS    (75)
+#define E1B_PROMPT_RING            (8)
 
 #include "acquisition_compute_1d.h"
 #include "acquisition_config.h"
