@@ -258,7 +258,7 @@ static void run_dll (
 
 static void update_cn0 (
         E1B_Tracking_t *trk,
-        float *mean_cn0,
+        double *mean_cn0,
         float code_sec,
         Complex_t p,
         Complex_t nz )
