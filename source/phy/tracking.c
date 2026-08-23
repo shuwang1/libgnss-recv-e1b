@@ -33,6 +33,13 @@
 static inline double cd_norm(Complex_t c) { return cabs(c); }
 static inline double cd_norm_sqr(Complex_t c) { return creal(c) * creal(c) + cimag(c) * cimag(c); }
 
+/* Library discriminators take float complex; correlator taps are double
+ * complex. The downcast is immaterial after a full-period integration. */
+static inline Complex_float_t cf_of_cd(Complex_t c)
+{
+    return (float)creal(c) + (float)cimag(c) * I;
+}
+
 static double trk_elapsed( const E1B_Tracking_t *trk, float code_sec )
 {
     return trk->num_periods * code_sec;
@@ -176,11 +183,13 @@ static void run_fll( E1B_Tracking_t *trk, float code_sec )
     Complex_t c2 = prompt_from_back( trk, 1 );
 
     Complex_float_t prompt_f[2];
-    prompt_f[0] = (float)creal(c1) + (float)cimag(c1) * I;
-    prompt_f[1] = (float)creal(c2) + (float)cimag(c2) * I;
+    prompt_f[0] = cf_of_cd(c1);
+    prompt_f[1] = cf_of_cd(c2);
 
-    /* BPSK-insensitive 2-quadrant FLL discriminator */
+    /* BPSK-insensitive 2-quadrant FLL discriminator (radians) */
     float err_rad = fll_estimate_freq_error(prompt_f);
+    /* radians -> cycles per update; applied to the Doppler NCO in Hz via
+     * the 1st-order proportional gain 4*BW (wide bandwidth during pull-in). */
     double err_freq = (double)err_rad / (2.0 * M_PI);
 
     double b = trk_elapsed( trk, code_sec ) < T_FPULLIN / 2.0 ? B_FLL_WIDE : B_FLL_NARROW;
@@ -189,26 +198,20 @@ static void run_fll( E1B_Tracking_t *trk, float code_sec )
 
 static void run_pll( E1B_Tracking_t *trk, Complex_t p, float code_sec )
 {
-    Complex_float_t pf = (float)creal(p) + (float)cimag(p) * I;
+    Complex_float_t pf = cf_of_cd(p);
     if (crealf(pf) == 0.0f && cimagf(pf) == 0.0f) return;
 
     /* Two-quadrant BPSK-insensitive Costas discriminator in radians [-pi/2, +pi/2] */
-    float err_phase_rad = pll_atan2_estimate_phase_error(pf);
+    float err_phase_rad = pll_costas_2q_estimate_phase_error(pf);
 
-    /* Wrap delta across Costas [-pi/2, +pi/2] boundary */
-    float d_err_rad = err_phase_rad - (float)trk->err_phase;
-    while (d_err_rad > +M_PI_F / 2.0f) d_err_rad -= M_PI_F;
-    while (d_err_rad < -M_PI_F / 2.0f) d_err_rad += M_PI_F;
-
-    /* Standard 2nd-order bilinear z-transform NCO:
-     * omega_n^2 * T * phi + sqrt(2) * omega_n * d_phi */
+    /* Standard 2nd-order bilinear z-transform NCO with the Costas wrap
+     * range (+/-pi/2) for the phase-error delta. */
     PLL_Config_t pll_cfg = {
         .T = code_sec,
         .pll_bw = (float)B_PLL
     };
-    float omega_n = pll_cfg.pll_bw / LOOP_FILTER_BW_RATIO;
-    float nco_rad_s = omega_n * omega_n * code_sec * err_phase_rad
-                    + LOOP_FILTER_SQRT2 * omega_n * d_err_rad;
+    float phase_err[2] = { (float)trk->err_phase, err_phase_rad };
+    float nco_rad_s = pll_nco_wrapped(&pll_cfg, phase_err, M_PI_F / 2.0f);
 
     /* Convert rad/s -> Hz for Doppler frequency tracking */
     trk->doppler_hz += (double)nco_rad_s / (2.0 * M_PI);
@@ -321,9 +324,6 @@ static void monitor_code_carrier_consistency (
     }
     trk->half_rate_checked = true;
 }
-
-/* Forward declaration — idle_start lives in channel.c */
-extern void e1b_channel_idle_start(E1B_Channel_t *ch);
 
 void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
 {
