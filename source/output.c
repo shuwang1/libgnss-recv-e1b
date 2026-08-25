@@ -13,7 +13,7 @@ void e1b_output_nmea(const pvt_solution_t *sol, double tow, FILE *out)
     double lla[3]; /* lat(rad), lon(rad), alt(m) */
     
     /* Use the xyz2llh function from libgnss-util */
-    xyz2llh(ecef, lla);
+    xyz2llh(lla, ecef);
     
     double lat_deg = lla[0] * RAD2DEG;
     double lon_deg = lla[1] * RAD2DEG;
