@@ -180,6 +180,7 @@ if(EXISTS ${GEN_DIR}/source/phy/e1b_signal_waveforms.c)
         ${GEN_DIR}/lib/libgnss-util/include
         ${GEN_DIR}/include
         ${GEN_DIR}/lib/libgnss-codes/inc
+        ${GEN_DIR}/lib/libgnss-ephemeris/include
         ${GEN_DIR}/lib/libgnss-channels/include
         ${GEN_DIR}/lib/libgnss-channels/include/channel_models
     )
