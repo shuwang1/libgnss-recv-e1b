@@ -5,6 +5,10 @@ project(libgnss-recv-e1b C)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_EXTENSIONS ON) # for gnu11
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wall -Wextra")
+# A mismatched pointer type is only a warning in C, and the corruption it
+# causes is silent: test_gen_recv passed an unpacked chip array into a
+# bit-packed field and the receiver tracked nothing for 37 s. Fail here instead.
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Werror=incompatible-pointer-types")
 
 # Build options
 option(FLOAT_CARR_PHASE "Use high-precision floating-point carrier phase instead of fixed-point" OFF)
