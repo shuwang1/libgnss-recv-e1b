@@ -187,7 +187,17 @@ if(EXISTS ${GEN_DIR}/source/phy/e1b_signal_waveforms.c)
     target_link_libraries(gnss-gen-e1b-phy PUBLIC gnss-codes m)
     set_target_properties(gnss-gen-e1b-phy PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-    add_executable(test_gen_recv tests/validation/test_gen_recv.c)
+    add_executable(test_gen_recv
+        tests/validation/test_gen_recv.c
+        # e1b_signal_waveforms.c synthesises with the shared multi-BOC kernel,
+        # which the receiver core deliberately does not compile.
+        lib/libgnss-util/source/waveforms/boc_synthesis.c
+    )
+    # This repo's libgnss-util headers must win over gnss-gen-e1b-phy's PUBLIC
+    # include dirs, which resolve to the generator checkout's own libgnss-util
+    # copy; the two are independent submodules and can lag one another.
+    target_include_directories(test_gen_recv PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/lib/libgnss-util/include)
     target_link_libraries(test_gen_recv PRIVATE libgnss-recv-e1b-core gnss-gen-e1b-phy)
     add_test(NAME test_gen_recv COMMAND test_gen_recv)
 endif()
