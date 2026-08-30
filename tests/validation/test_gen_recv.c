@@ -103,9 +103,20 @@ int main(void)
      * receiver's own (same gencode_E1B + BOC(1,1) lineage). */
     e1b_signal_e1b_t sig;
     if (e1b_signal_e1b_init(&sig, prn) != 0) { printf("signal init FAIL\n"); return 1; }
-    static int16_t code16[E1B_E1_CODE_LEN];
-    for (int i = 0; i < E1B_E1_CODE_LEN; i++)
-        code16[i] = sig.code[i];
+
+    /* The generator PHY wants the primary code bit-packed MSB-first, one bit per
+     * chip (phy.h:51, e1b_pack_code_chips), not the receiver's 8184-entry
+     * sub-chip replica.  Thin the sub-chips back to 4092 chips -- BOC(1,1) makes
+     * code[2i] == -code[2i+1] -- then pack.  Passing the unpacked array
+     * compiles with only a warning and synthesises a garbage PRN, which the
+     * receiver can never acquire. */
+    static uint32_t code_words[(E1B_E1_PRIMARY_LEN + 31) / 32];
+    {
+        short chips[E1B_E1_PRIMARY_LEN];
+        for (int i = 0; i < E1B_E1_PRIMARY_LEN; i++)
+            chips[i] = sig.code[2 * i];
+        e1b_pack_code_chips(code_words, chips, E1B_E1_PRIMARY_LEN);
+    }
 
     gen_e1b_synth_cfg_t cfg = {
         .prn        = prn,
@@ -114,7 +125,7 @@ int main(void)
         .doppler_hz = doppler,
         .cn0_dbhz   = cn0,
         .gain       = 1.0,
-        .code       = code16,
+        .code       = code_words,
     };
 
     long nsamp = gen_e1b_synth(&cfg, stream, stream_len, duration,
