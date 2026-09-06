@@ -37,7 +37,12 @@ typedef struct {
 } e1b_measurement_t;
 
 #define E1B_DOPPLER_SPREAD_HZ      (12000.0)
-#define E1B_DOPPLER_SPREAD_BINS    (75)
+/* 480 bins -> 2*12000/479 = 50.1 Hz steps; worst-case post-acquisition
+ * residual is half a step, inside the 4 ms Costas FLL's +/-125 Hz
+ * unambiguous range (75 bins gave 324 Hz steps: 62% of starts were
+ * born beyond it and false-locked a half symbol-rate off).  Keep the
+ * count smooth in 2/3/5: 481 (13*37) silently never acquires. */
+#define E1B_DOPPLER_SPREAD_BINS    (480)
 #define E1B_PROMPT_RING            (8)
 
 #include "acquisition_compute_1d.h"
