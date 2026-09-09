@@ -4,3 +4,7 @@
 *.a
 *.2xf32
 *.bin
+
+# Qwen Code agent state: skills belong in the repo, machine-local config does not.
+.qwen/*
+!.qwen/skills/
