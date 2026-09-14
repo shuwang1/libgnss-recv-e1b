@@ -97,11 +97,15 @@ bool e1b_acquisition_process (
                                                     acq->cfg.fmaxdoppler,
                                                     nfreqbin);
 
-    /* Circular cross-correlation IFFT(S * C*): a delay tau corresponds to
-     * index (N - tau) mod N. The sub-chip interpolated code phase keeps the
-     * fractional part the old integer handoff discarded. */
-    double code_offset = fmod((double) code_sp - (double) peak.code_phase_interp,
-                              (double) code_sp);
+    /* libgnss-util 28719ad restated the correlation convention: the row
+     * index IS the lag - "a replica delayed by d peaks at index d, not at
+     * (N - d)... Consumers that place a correlator at a window offset should
+     * pass this index straight through". The old circular-grid habit of
+     * handing tracking code_sp - peak starts the loop on the mirrored code
+     * phase (two periods apart whenever the epoch is mid-window), which the
+     * DLL cannot recover from at BOC sidelobe spacing. Sub-chip
+     * interpolation is kept. */
+    double code_offset = fmod((double) peak.code_phase_interp, (double) code_sp);
     if (code_offset < 0.0) code_offset += code_sp;
 
     double cn0 = (double) calc_cn0_in_dB( peak.pnr, (float) code_sec );
