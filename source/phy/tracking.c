@@ -40,7 +40,7 @@ static inline Complex_float_t cf_of_cd(Complex_t c)
     return (float)creal(c) + (float)cimag(c) * I;
 }
 
-static double trk_elapsed( const E1B_Tracking_t *trk, float code_sec )
+static double trk_elapsed( const E1B_Tracking_t *trk, double code_sec )
 {
     return trk->num_periods * code_sec;
 }
@@ -101,10 +101,10 @@ void e1b_tracking_init( E1B_Tracking_t *trk )
 
 static void advance_code_and_carrier_phase(
         E1B_Tracking_t *trk,
-        float code_sec,
+        double code_sec,
         bool invert_spectrum,
         float fi,
-        float fc,
+        double fc,
         float fs )
 {
     double tau    = code_sec;
@@ -176,7 +176,7 @@ static void tracking_compute_correlation (
     *nz = c->correlated[3];
 }
 
-static void run_fll( E1B_Tracking_t *trk, float code_sec )
+static void run_fll( E1B_Tracking_t *trk, double code_sec )
 {
     if ( trk->num_periods < 2 ) return;
     Complex_t c1 = prompt_from_back( trk, 0 );
@@ -196,7 +196,7 @@ static void run_fll( E1B_Tracking_t *trk, float code_sec )
     trk->doppler_hz += b / 0.25 * err_freq;
 }
 
-static void run_pll( E1B_Tracking_t *trk, Complex_t p, float code_sec )
+static void run_pll( E1B_Tracking_t *trk, Complex_t p, double code_sec )
 {
     Complex_float_t pf = cf_of_cd(p);
     if (crealf(pf) == 0.0f && cimagf(pf) == 0.0f) return;
@@ -220,7 +220,7 @@ static void run_pll( E1B_Tracking_t *trk, Complex_t p, float code_sec )
 
 static void run_dll (
         E1B_Tracking_t *trk,
-        float code_sec,
+        double code_sec,
         int code_len,
         float tau_dll,
         Complex_t e,
@@ -259,7 +259,7 @@ static void run_dll (
 static void update_cn0 (
         E1B_Tracking_t *trk,
         double *mean_cn0,
-        float code_sec,
+        double code_sec,
         Complex_t p,
         Complex_t nz )
 {
@@ -284,9 +284,9 @@ static void update_cn0 (
 /* Galileo half-symbol-rate Costas false-lock monitor (channel.rs). */
 static void monitor_code_carrier_consistency (
         E1B_Tracking_t *trk,
-        float code_sec,
+        double code_sec,
         double ts_sec,
-        float fc,
+        double fc,
         bool invert_spectrum,
         bool verbose,
         int prn )
@@ -328,7 +328,7 @@ static void monitor_code_carrier_consistency (
 void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
 {
     E1B_Tracking_t *trk = &ch->trk;
-    float code_sec = ch->code_sec;
+    double code_sec = ch->code_sec;
 
     advance_code_and_carrier_phase (
             trk,
