@@ -206,6 +206,13 @@ if(EXISTS ${GEN_DIR}/source/phy/e1b_signal_waveforms.c)
     add_test(NAME test_gen_recv COMMAND test_gen_recv)
 endif()
 
+# Half-rate monitor live-fire: force a one-step (125 Hz) false lock and
+# require the guard - not the loop filters - to restore truth. Complements
+# synthtest, which only proves the guard stays silent on healthy locks.
+add_executable(test_half_rate_guard tests/validation/test_half_rate_guard.c)
+target_link_libraries(test_half_rate_guard PRIVATE libgnss-recv-e1b-core)
+add_test(NAME test_half_rate_guard COMMAND test_half_rate_guard)
+
 # --- Integration Test (galileo-sdr-sim → receiver, requires pre-generated ishort) ---
 add_executable(test_sdr_sim_recv tests/validation/test_sdr_sim_recv.c)
 target_link_libraries(test_sdr_sim_recv PRIVATE libgnss-recv-e1b-core)

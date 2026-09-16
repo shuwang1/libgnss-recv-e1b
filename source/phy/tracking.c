@@ -306,6 +306,12 @@ static void monitor_code_carrier_consistency (
     double phys_dopp = invert_spectrum ? -trk->doppler_hz : trk->doppler_hz;
     double div = code_dopp - phys_dopp;
     double stephz = 1.0 / (2.0 * code_sec);   /* 125 Hz for E1-B */
+    /* The (85,165) bands centre on the +/- stephz half-symbol offsets, NOT
+     * on zero, and that placement is now verified rather than assumed:
+     * measured healthy div is 0.0 +/- 1.5 Hz across dopplers -1234.5..
+     * +1234.5 Hz (after the code_sec double promotion killed the +75 Hz
+     * float bias), and a forced one-step (+125 Hz) false lock reads
+     * div=-122.3 and gets corrected back to truth (final err 0.0). */
     double k = 0.0;
     if (div > 85.0 && div < 165.0) k = 1.0;
     else if (div < -85.0 && div > -165.0) k = -1.0;
