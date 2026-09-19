@@ -168,6 +168,9 @@ int main(int argc, char **argv)
      * blind zone's width depends on this, the default gate is measuring a
      * different regime from the one the field defect lives in. */
     const double gain = (argc > 3) ? atof(argv[3]) : 1.0;
+    /* Fourth knob: stop after N phases.  The phase ladder only ever needs the
+     * first one, since the profiled dwell belongs to shift 0. */
+    const int max_phases = (argc > 4) ? atoi(argv[4]) : 0;
     const long periods = (long)(dur_s / E1B_E1_CODE_PERIOD);
     const int code_sp = (int)llround(TEST_FS * E1B_E1_CODE_PERIOD);
     const long total_samples = periods * code_sp;
@@ -187,7 +190,10 @@ int main(int argc, char **argv)
     for (int shift = 0; shift < code_sp; shift += STEP_SAMPLES) {
         int ok = acquires_at(base, total_samples, code_sp, periods, shift);
         tried++;
-        if (ok != 1) {
+        if (ok == 1)
+            printf("  phase %5d samples (%6.2f chips): acquired\n", shift,
+                   shift / (TEST_FS / 1.023e6));
+        else {
             if (first_fail < 0)
                 first_fail = shift;
             last_fail = shift;
@@ -195,6 +201,8 @@ int main(int argc, char **argv)
             printf("  phase %5d samples (%6.2f chips): %s\n", shift,
                    shift / (TEST_FS / 1.023e6), ok < 0 ? "ERROR" : "NEVER ACQUIRED");
         }
+        if (max_phases > 0 && tried >= max_phases)
+            break;
     }
 
     printf("\n%d of %d phases failed to acquire", failed, tried);

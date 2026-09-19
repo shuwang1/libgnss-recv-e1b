@@ -61,6 +61,48 @@ static int acq_dump_take(void)
     return 1;
 }
 
+/* E1B_ACQ_PROFILE=<path>: write the winning row of the surface once, one
+ * "<cell> <power>" line per code cell.  The decision trace reports the peak's
+ * magnitude but not its shape, and the two candidate explanations for the
+ * blind band need separating: a peak that is sharp but small says the replica
+ * loses correlation at that offset, while a peak spread over many cells says
+ * the code is not in the same place every period.  Once per process, so a
+ * sweep of one phase is what gets profiled. */
+static void acq_profile_row(const float *spectrum, int code_sp, int nfreqbin,
+                            int bin)
+{
+    static const char *path;
+    static const char *which;
+    static int probed, done;
+    if (!probed) {
+        path = getenv("E1B_ACQ_PROFILE");
+        which = getenv("E1B_ACQ_PROFILE_BIN");   /* "win" (default) or a bin */
+        probed = 1;
+    }
+    if (!path || done || !spectrum)
+        return;
+    /* Profile on the first completed dwell.  If E1B_ACQ_PROFILE_BIN names a
+     * bin, use it: the winning bin of a failing phase is chosen by the surface
+     * itself, so profiling "the winning row" profiles a noise row and says
+     * nothing about whether the signal's own row holds a peak. */
+    if (which && strcmp(which, "win") != 0) {
+        int want = atoi(which);
+        if (want < 0 || want >= nfreqbin) {
+            fprintf(stderr, "[ACQPROFILE] bin %d outside [0,%d)\n", want, nfreqbin);
+            return;
+        }
+        bin = want;
+    }
+    FILE *f = fopen(path, "w");
+    if (!f)
+        return;
+    const float *row = &spectrum[(size_t)bin * (size_t)code_sp];
+    for (int i = 0; i < code_sp; i++)
+        fprintf(f, "%d %.9g\n", i, (double)row[i]);
+    fclose(f);
+    done = 1;
+}
+
 /* === grid management === */
 
 void e1b_acq_reset_grid( E1B_Acquisition_t *acq )
@@ -183,6 +225,8 @@ bool e1b_acquisition_process (
                 (double)peak.peak_power, (double)peak.noise_floor,
                 (double)peak.second_peak_power, (double)peak.pnr,
                 (double)peak.pspr, cn0, qualified, confirmed, out->locked);
+
+    acq_profile_row(acq->cpt->powerspectrum, code_sp, nfreqbin, peak.doppler_bin);
 
     /* Qualified but still one opinion short: this is not a failed search, so it
      * must not inherit the idle backoff (measured: charging it as a failure
