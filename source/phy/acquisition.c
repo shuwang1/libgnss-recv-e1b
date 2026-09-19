@@ -45,6 +45,22 @@
 #define CONFIRM_DOPPLER_BINS 2      /* 50.1 Hz steps: +/-100 Hz */
 #define CONFIRM_MAX_PENDING  8      /* re-dwells allowed before calling it a miss */
 
+/* Opt-in diagnostic (blind-zone investigation): per-dwell decision trace,
+ * enabled with E1B_ACQ_DUMP and bounded to 80 lines so it cannot flood.  Its
+ * only job is to separate "the surface holds no peak" from "a peak was found
+ * and a gate threw it away" -- those point at different code and cannot be told
+ * apart from outside the correlator.  Inert unless the variable is set. */
+static int acq_dump_budget = -1;
+static int acq_dump_take(void)
+{
+    if (acq_dump_budget < 0)
+        acq_dump_budget = getenv("E1B_ACQ_DUMP") ? 80 : 0;
+    if (acq_dump_budget == 0)
+        return 0;
+    acq_dump_budget--;
+    return 1;
+}
+
 /* === grid management === */
 
 void e1b_acq_reset_grid( E1B_Acquisition_t *acq )
@@ -113,6 +129,8 @@ bool e1b_acquisition_process (
         if ( acq->num_fails < 0xffffffffu) acq->num_fails++;
         acq->have_last_peak = false;   /* nothing to confirm against next time */
         out->locked = false;
+        if (acq_dump_take())
+            fprintf(stderr, "[ACQDUMP] NO PEAK FOUND in surface\n");
         return true;
     }
 
@@ -156,6 +174,15 @@ bool e1b_acquisition_process (
     out->cn0             = cn0;
     out->pspr            = (double) peak.pspr;
     out->pnr             = (double) peak.pnr;
+
+    if (acq_dump_take())
+        fprintf(stderr,
+                "[ACQDUMP] bin=%4d cell=%5d peak=%.4g floor=%.4g 2nd=%.4g "
+                "pnr=%8.2f pspr=%7.3f cn0=%5.1f qual=%d conf=%d lock=%d\n",
+                peak.doppler_bin, peak.code_phase_sample,
+                (double)peak.peak_power, (double)peak.noise_floor,
+                (double)peak.second_peak_power, (double)peak.pnr,
+                (double)peak.pspr, cn0, qualified, confirmed, out->locked);
 
     /* Qualified but still one opinion short: this is not a failed search, so it
      * must not inherit the idle backoff (measured: charging it as a failure
