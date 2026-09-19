@@ -204,6 +204,20 @@ if(EXISTS ${GEN_DIR}/source/phy/e1b_signal_waveforms.c)
         ${CMAKE_CURRENT_SOURCE_DIR}/lib/libgnss-util/include)
     target_link_libraries(test_gen_recv PRIVATE libgnss-recv-e1b-core gnss-gen-e1b-phy)
     add_test(NAME test_gen_recv COMMAND test_gen_recv)
+
+    # Acquisition must find a satellite at every code phase within the period.
+    # RED until the code-phase blind zone is fixed -- see the file header for the
+    # two widths the two measurement routes report, and why they disagree.
+    add_executable(test_acq_code_phase_sweep
+        tests/validation/test_acq_code_phase_sweep.c
+        lib/libgnss-util/source/waveforms/boc_synthesis.c
+    )
+    target_include_directories(test_acq_code_phase_sweep PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/lib/libgnss-util/include)
+    target_link_libraries(test_acq_code_phase_sweep PRIVATE
+        libgnss-recv-e1b-core gnss-gen-e1b-phy)
+    add_test(NAME test_acq_code_phase_sweep COMMAND test_acq_code_phase_sweep)
+    set_tests_properties(test_acq_code_phase_sweep PROPERTIES TIMEOUT 900)
 endif()
 
 # Half-rate monitor live-fire: force a one-step (125 Hz) false lock and
