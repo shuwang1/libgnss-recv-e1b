@@ -12,13 +12,24 @@
  * The two ways of measuring its width do NOT agree, and that is recorded rather
  * than smoothed over. Shifting the int16 capture put the dead band somewhere in
  * 250..500 samples (k=250 fails, k=500 locks). This synthesised sweep puts it
- * at 250..3250 contiguous -- an order of magnitude wider. The discrepancy is
- * unexplained; the obvious candidate is that a synthesised render lands code
- * edges exactly on the sample grid while a real capture's seed is fractional
- * (Tokyo's is 812.73 samples), but that is a hypothesis about the cause and has
- * not been tested. What both measurements agree on is the shape that matters
- * for this gate: some phases within the period never acquire at all, so the
- * assertion below is "every phase acquires", independent of any width figure.
+ * near 3000 samples wide -- roughly 18% of the period -- positioned by the
+ * initial phase. Both routes agree that Tokyo's own phase (812.73 samples) is
+ * blind; they disagree about how much of the surrounding phase space is too.
+ *
+ * Three candidate explanations for that gap were tested with the optional
+ * arguments below, and all three are dead:
+ *   - sub-sample grid alignment: an integer initial phase (203.0 chips) and
+ *     Tokyo's exact fractional seed (203.1827 chips) both fail 14 of 66; the
+ *     zone only changes position, never size;
+ *   - dwell opportunity: 0.6 s and 2.0 s per phase give the identical set;
+ *   - signal level: gain 1.0 and gain 3000 (the capture's AGC'd order of
+ *     magnitude) give the identical set.
+ * Remaining untested differences from the capture route: the data pattern (real
+ * I/NAV page versus the random symbols used here) and int16 quantization.
+ *
+ * What both measurements agree on is the shape that matters for this gate: some
+ * phases within the period never acquire at all, so the assertion below is
+ * "every phase acquires", independent of any width figure.
  *
  * Why the test synthesises rather than reading a capture: the generator binary
  * is a cross-repo dependency and the phenomenon does not need it. One render,
@@ -55,7 +66,8 @@ static double urand(void)
 
 /* Render one continuous stretch of PRN 3 BOC(1,1) and return it as complex
  * float, plus the symbol stream that modulates it. */
-static Complex_f_t *render(long total_samples, long periods)
+static Complex_f_t *render(long total_samples, long periods, double init_chips,
+                           double dur_s, double gain)
 {
     e1b_signal_e1b_t sig;
     if (e1b_signal_e1b_init(&sig, TEST_PRN) != 0) {
@@ -85,10 +97,14 @@ static Complex_f_t *render(long total_samples, long periods)
         .fi         = 0.0,
         .doppler_hz = TEST_DOPPLER,
         .cn0_dbhz   = 0.0,          /* noise-free: the defect is not SNR-driven */
-        .gain       = 1.0,
+        .gain       = gain,
         .code       = code_words,
+        /* 32.32 fixed chips in [0, CA_SEQ_LEN_E1) -- phy.h:74.  A fractional
+         * value is what makes the sub-sample alignment experiment possible:
+         * 0 puts every code edge exactly on a sample boundary. */
+        .code_phase = (uint64_t)(init_chips * 4294967296.0),
     };
-    long got = gen_e1b_synth(&cfg, stream, stream_len, TEST_DUR_S,
+    long got = gen_e1b_synth(&cfg, stream, stream_len, dur_s,
                              (float *)buf, total_samples);
     free(stream);
     if (got < 0) {
@@ -136,17 +152,36 @@ static int acquires_at(const Complex_f_t *base, long total_samples, int code_sp,
     return locked;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    /* Optional initial code phase, in chips.  203.1827 reproduces the Tokyo
+     * seed exactly (812.73 samples at 4.092 MHz); 203.0 is the same integer
+     * position with no sub-sample offset, which separates "where in the period"
+     * from "aligned to the sample grid".  Default 0 keeps the committed gate.
+     *
+     * Optional second argument: seconds of signal per phase.  This matters
+     * because a phase that is merely slow to acquire is a different defect from
+     * one that is blind -- the int16 capture this was modelled on carried 10 s,
+     * while the default here is 0.6 s. */
+    const double init_chips = (argc > 1) ? atof(argv[1]) : 0.0;
+    const double dur_s = (argc > 2) ? atof(argv[2]) : TEST_DUR_S;
+    /* Third knob: signal amplitude.  The generator renders on a x100 scale and
+     * the AGC drives the file to ~7500 RMS, so a bare render at gain 1.0 is
+     * thousands of times quieter than the capture this was modelled on.  If the
+     * blind zone's width depends on this, the default gate is measuring a
+     * different regime from the one the field defect lives in. */
+    const double gain = (argc > 3) ? atof(argv[3]) : 1.0;
+    const long periods = (long)(dur_s / E1B_E1_CODE_PERIOD);
     const int code_sp = (int)llround(TEST_FS * E1B_E1_CODE_PERIOD);
-    const long periods = (long)(TEST_DUR_S / E1B_E1_CODE_PERIOD);
     const long total_samples = periods * code_sp;
 
     printf("acq code-phase sweep: PRN %d, %.1f Hz Doppler, fs=%.3f MHz, "
-           "period=%d samples, %ld periods\n",
-           TEST_PRN, TEST_DOPPLER, TEST_FS / 1e6, code_sp, periods);
+           "period=%d samples, %ld periods (%.1f s), initial phase %.4f chips, "
+           "gain %.1f\n",
+           TEST_PRN, TEST_DOPPLER, TEST_FS / 1e6, code_sp, periods, dur_s,
+           init_chips, gain);
 
-    Complex_f_t *base = render(total_samples, periods);
+    Complex_f_t *base = render(total_samples, periods, init_chips, dur_s, gain);
     if (!base)
         return 1;
 
