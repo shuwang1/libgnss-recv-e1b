@@ -99,7 +99,12 @@ static admission_t run_prn(int prn, long periods, int code_sp, int with_signal,
                            const e1b_signal_e1b_t *sig)
 {
     admission_t a = { 0, 0.0, 0.0, 0.0, 0.0 };
-    Complex_f_t *w = (Complex_f_t *)malloc((size_t)code_sp * sizeof *w);
+    /* e1b_channel_process takes a two-period window: the previous period in
+     * the first half, the one just read in the second.  Allocating one period
+     * here made acquisition_proc read past the end of the allocation, which is
+     * how this test reported pnr=inf once acquisition started honouring the
+     * two-period contract it was always documented to have. */
+    Complex_f_t *w = (Complex_f_t *)malloc((size_t)code_sp * 2 * sizeof *w);
     if (!w) { fprintf(stderr, "alloc FAIL\n"); exit(2); }
 
     E1B_Channel_t ch;
@@ -113,8 +118,10 @@ static admission_t run_prn(int prn, long periods, int code_sp, int with_signal,
     /* Reseed per PRN: identical input stream for every replica. */
     rng_seed(0x5deece66dULL);
     for (long k = 0; k < periods; k++) {
-        fill_window(w, code_sp, k, with_signal ? CTRL_AMP : 0.0,
+        fill_window(w + code_sp, code_sp, k, with_signal ? CTRL_AMP : 0.0,
                     with_signal ? CTRL_DOPP : 0.0, sig);
+        if (k == 0)
+            memcpy(w, w + code_sp, (size_t)code_sp * sizeof *w);
         double ts = (double)(k + 1) * (double)code_sp / TEST_FS;
         e1b_channel_process(&ch, w, ts);
         if (!a.admitted && e1b_channel_is_tracking(&ch)) {
@@ -125,6 +132,8 @@ static admission_t run_prn(int prn, long periods, int code_sp, int with_signal,
             a.pnr  = ch.acq.pnr;
         }
         if (e1b_channel_wants_acq(&ch)) e1b_channel_admit_acquisition(&ch);
+        /* Roll: the period just consumed becomes the window's history half. */
+        memcpy(w, w + code_sp, (size_t)code_sp * sizeof *w);
     }
 
     e1b_channel_free(&ch);

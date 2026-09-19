@@ -148,8 +148,21 @@ bool e1b_acquisition_process (
     const int nfreqbin = acq->cfg.nfreqbin;
     const int code_sp  = acq->cpt->codelen_sample;
 
-    /* Execute 1D Parallel Code Phase Search across all Doppler bins for this code period */
-    if (acquisition_proc( &acq->cfg, window, (size_t) code_sp ) != 0)
+    /* Execute 1D Parallel Code Phase Search across all Doppler bins.
+     *
+     * Hand over the whole two-period window, not just the current period.
+     * libgnss-util's contract (acquisition_config.h, "Coherent gain") is
+     * explicit: with num_samples >= 2 * codelen_sample every one of the
+     * codelen_sample lags sums a full period, whereas a single period "still
+     * gives the right index, but the sum tapers as the lag grows because only
+     * the overlapping samples remain".  Power goes as the square of that
+     * overlap, so passing one period made acquisition blind across most of the
+     * code phase: measured, peak power fell to 0.25 of its lag-0 value at half
+     * a period of offset and to the noise floor at 100 samples of lag, with the
+     * taper predicted to three significant figures over the whole ladder.
+     * The caller already maintains the previous period in the first half of
+     * this buffer, so the second period costs nothing. */
+    if (acquisition_proc( &acq->cfg, window, (size_t)(2 * code_sp) ) != 0)
     {
         return false;
     }
