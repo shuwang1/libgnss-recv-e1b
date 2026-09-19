@@ -24,6 +24,27 @@
 #define CN0_THRESHOLD_LOCKED 35.0
 #define PSPR_MIN_THRESHOLD   1.2f
 
+/* Cross-dwell confirmation: a dwell that clears both thresholds above is
+ * admitted only if the previous completed dwell of this channel peaked in the
+ * same part of the Doppler axis.
+ *
+ * Why it is needed: `cn0` below is not a C/N0 measurement but
+ * 10*log10(pnr-1) - 10*log10(T) with pnr = peak / mean-of-surface, so at the
+ * 4 ms primary period the 35 dB-Hz gate asks for pnr >= 13.6, while the
+ * max/mean of a 480 x 9936-cell pure-noise surface is itself ~13.5
+ * (ln(N_eff) + 0.577 over ~4e5 effectively independent cells). The gate sits
+ * on the noise distribution, which is measured, not inferred: a stream with no
+ * satellite in it admitted 1 channel in 36 over 400 dwells, at pnr 14.5
+ * (tests/validation/test_acq_false_lock.c). A noise maximum has no reason to
+ * recur in the same bin row, so a second dwell removes it.
+ *
+ * Code phase is deliberately NOT compared: it walks with code Doppler at
+ * code_sp * d / fc ~= 21 samples per period at the edge of the 12 kHz window,
+ * so a code-phase agreement test would reject real satellites rather than
+ * noise. */
+#define CONFIRM_DOPPLER_BINS 2      /* 50.1 Hz steps: +/-100 Hz */
+#define CONFIRM_MAX_PENDING  8      /* re-dwells allowed before calling it a miss */
+
 /* === grid management === */
 
 void e1b_acq_reset_grid( E1B_Acquisition_t *acq )
@@ -41,6 +62,7 @@ static void acquisition_start(E1B_Channel_t *ch)
     e1b_acq_reset_grid( &ch->acq );
 
     ch->acq.num_periods = 0;
+    ch->acq.pending_streak = 0;
     ch->num_idl_periods = 0;
     ch->trk.num_periods = 0;
     ch->state = E1B_ST_ACQ;
@@ -62,6 +84,8 @@ bool e1b_acquisition_process (
         e1b_acq_result_t *out )
 {
     if ( !acq || !acq->cpt || !window || !out ) { return false; }
+    out->locked = false;
+    out->pending_confirm = false;
 
     const int nfreqbin = acq->cfg.nfreqbin;
     const int code_sp  = acq->cpt->codelen_sample;
@@ -87,6 +111,7 @@ bool e1b_acquisition_process (
                      code_sp, nfreqbin, exclusion_window) != 0)
     {
         if ( acq->num_fails < 0xffffffffu) acq->num_fails++;
+        acq->have_last_peak = false;   /* nothing to confirm against next time */
         out->locked = false;
         return true;
     }
@@ -113,8 +138,18 @@ bool e1b_acquisition_process (
     acq->pspr = (double) peak.pspr;
     acq->pnr  = (double) peak.pnr;
 
-    out->locked          = (cn0 >= CN0_THRESHOLD_LOCKED) &&
-                           ((double) peak.pspr >= PSPR_MIN_THRESHOLD);
+    /* A dwell may qualify on its own merits; only two consecutive dwells
+     * agreeing on the Doppler bin admit the channel (see CONFIRM_DOPPLER_BINS).
+     * pspr is INFINITY when no second peak is resolvable (ideal, noise-free
+     * synthetics), so the plain >= gate needs no bypass. */
+    bool qualified = (cn0 >= CN0_THRESHOLD_LOCKED) &&
+                     ((double) peak.pspr >= PSPR_MIN_THRESHOLD);
+    bool confirmed = acq->have_last_peak &&
+                     (abs(peak.doppler_bin - acq->last_peak_bin) <= CONFIRM_DOPPLER_BINS);
+    acq->last_peak_bin = peak.doppler_bin;
+    acq->have_last_peak = true;
+
+    out->locked          = qualified && confirmed;
     out->doppler_hz      = doppler_hz;
     out->code_off_sec    = code_offset / (double) code_sp * code_sec;
     out->code_offset_idx = (int) llround(code_offset) % code_sp;
@@ -122,8 +157,26 @@ bool e1b_acquisition_process (
     out->pspr            = (double) peak.pspr;
     out->pnr             = (double) peak.pnr;
 
-    /* pspr is INFINITY when no second peak is resolvable (ideal case), so
-     * the plain >= gate below covers noise-free synthetics without a bypass. */
-    if (!out->locked && acq->num_fails < 0xffffffffu) acq->num_fails++;
+    /* Qualified but still one opinion short: this is not a failed search, so it
+     * must not inherit the idle backoff (measured: charging it as a failure
+     * pushed synthtest's time-to-lock from 12 ms to 3.03 s and tripped its 2 s
+     * assertion). Bounded so a surface that keeps qualifying in a *shifting*
+     * bin cannot hold the channel in a permanent re-dwell. */
+    out->pending_confirm = qualified && !confirmed &&
+                           (acq->pending_streak < CONFIRM_MAX_PENDING);
+
+    if (out->locked)
+    {
+        acq->pending_streak = 0;
+        acq->have_last_peak = false;   /* the next search re-earns confirmation */
+    }
+    else if (out->pending_confirm)
+    {
+        acq->pending_streak++;
+    }
+    else if (acq->num_fails < 0xffffffffu)
+    {
+        acq->num_fails++;
+    }
     return true;
 }

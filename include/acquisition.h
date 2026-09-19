@@ -18,6 +18,8 @@ void e1b_acq_reset_grid( E1B_Acquisition_t *acq );
 /* Decision handed back to the channel state machine once dwell completes. */
 typedef struct {
     bool   locked;
+    bool   pending_confirm;  /* qualified, but needs a second agreeing dwell:
+                              * re-search immediately, do not treat as a miss */
     double doppler_hz;
     double code_off_sec;
     int    code_offset_idx;   /* interpolated code offset, rounded (logging only) */

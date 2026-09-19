@@ -58,6 +58,14 @@ typedef struct {
     double cn0;
     double pspr;
     double pnr;
+    /* Winning Doppler bin of the previous completed dwell, kept so a decision
+     * needs two consecutive dwells to agree (see CONFIRM_ in acquisition.c).
+     * Deliberately NOT cleared by the grid/admission resets: those fire on
+     * every failed dwell, and the memory has to survive the idle gap between
+     * two searches of the same channel. */
+    int  last_peak_bin;
+    bool have_last_peak;
+    int  pending_streak;   /* consecutive qualified-but-unconfirmed dwells */
 } E1B_Acquisition_t;
 
 /* --- Tracking sub-state (valid only in E1B_ST_TRACK) --- */

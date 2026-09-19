@@ -213,6 +213,16 @@ add_executable(test_half_rate_guard tests/validation/test_half_rate_guard.c)
 target_link_libraries(test_half_rate_guard PRIVATE libgnss-recv-e1b-core)
 add_test(NAME test_half_rate_guard COMMAND test_half_rate_guard)
 
+# Acquisition admission gate: a noise-only stream (no satellite on air) must
+# admit none of the 36 channels, and the same stream carrying one real PRN 12
+# carrier must admit that one. The 35 dB-Hz "cn0" in acquisition.c is a
+# peak-over-surface-mean detection statistic, not a C/N0, and at a 4 ms period
+# its threshold sits on the pure-noise distribution - see the file header.
+add_executable(test_acq_false_lock tests/validation/test_acq_false_lock.c)
+target_link_libraries(test_acq_false_lock PRIVATE libgnss-recv-e1b-core)
+add_test(NAME test_acq_false_lock COMMAND test_acq_false_lock)
+set_tests_properties(test_acq_false_lock PROPERTIES TIMEOUT 600)
+
 # --- Integration Test (galileo-sdr-sim → receiver, requires pre-generated ishort) ---
 add_executable(test_sdr_sim_recv tests/validation/test_sdr_sim_recv.c)
 target_link_libraries(test_sdr_sim_recv PRIVATE libgnss-recv-e1b-core)

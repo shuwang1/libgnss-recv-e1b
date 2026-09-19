@@ -167,6 +167,15 @@ void e1b_channel_process(E1B_Channel_t *ch, const Complex_f_t *window, double ts
             if ( r.locked )
                 e1b_channel_tracking_start( ch, r.doppler_hz, r.cn0,
                                             r.code_off_sec, r.code_offset_idx );
+            else if ( r.pending_confirm )
+            {
+                /* One qualifying dwell is not yet a detection, and it is not a
+                 * miss either: idle would cost T_IDLE (3 s), so clear the
+                 * surface and take a second, independent look on the next
+                 * dwell's samples instead. */
+                e1b_acq_reset_grid( &ch->acq );
+                ch->acq.num_periods = 0;
+            }
             else
                 e1b_channel_idle_start( ch );
         }
