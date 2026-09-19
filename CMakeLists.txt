@@ -218,6 +218,29 @@ if(EXISTS ${GEN_DIR}/source/phy/e1b_signal_waveforms.c)
         libgnss-recv-e1b-core gnss-gen-e1b-phy)
     add_test(NAME test_acq_code_phase_sweep COMMAND test_acq_code_phase_sweep)
     set_tests_properties(test_acq_code_phase_sweep PROPERTIES TIMEOUT 900)
+
+    # Same assertion, but measured on a capture the generator itself produced --
+    # the path the original field observation came from.  Both routes report the
+    # same ~3000-sample blind band, so this is the independent confirmation
+    # rather than a replacement; it shells out to the generator binary at run
+    # time and fails loudly if that binary is missing.
+    # Resolve to a real path first: the generator's path buffers are MAX_CHAR
+    # (100) and the un-normalised ${GEN_DIR} form with its ".." segment is 108
+    # characters for the RINEX, which it silently truncates and then reports as
+    # "Failed to open RINEX file: .../20feb".
+    get_filename_component(GEN_ROOT "${GEN_DIR}" REALPATH)
+    add_executable(test_acq_capture_phase_sweep
+        tests/validation/test_acq_capture_phase_sweep.c)
+    target_compile_definitions(test_acq_capture_phase_sweep PRIVATE
+        GEN_CLI="${GEN_ROOT}/build/galileo-sdr-sim"
+        GEN_RINEX="${GEN_ROOT}/data/rinex_files/20feb2022.rnx"
+        # A 10 s capture at 4.092 MHz is 164 MB; /tmp here is a 16 GB tmpfs that
+        # old harness captures have filled, so scratch goes to the build tree.
+        TEST_TMP_CAPTURE="${CMAKE_CURRENT_BINARY_DIR}/test_acq_phase_capture.bin")
+    target_link_libraries(test_acq_capture_phase_sweep PRIVATE
+        libgnss-recv-e1b-core)
+    add_test(NAME test_acq_capture_phase_sweep COMMAND test_acq_capture_phase_sweep)
+    set_tests_properties(test_acq_capture_phase_sweep PROPERTIES TIMEOUT 900)
 endif()
 
 # Half-rate monitor live-fire: force a one-step (125 Hz) false lock and

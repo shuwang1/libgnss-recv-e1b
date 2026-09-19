@@ -9,23 +9,20 @@
  * whole code period (16368 samples at 4.092 MHz) failed again. So the blind
  * region is fixed in the phase space and recurs once per period.
  *
- * The two ways of measuring its width do NOT agree, and that is recorded rather
- * than smoothed over. Shifting the int16 capture put the dead band somewhere in
- * 250..500 samples (k=250 fails, k=500 locks). This synthesised sweep puts it
- * near 3000 samples wide -- roughly 18% of the period -- positioned by the
- * initial phase. Both routes agree that Tokyo's own phase (812.73 samples) is
- * blind; they disagree about how much of the surrounding phase space is too.
- *
- * Three candidate explanations for that gap were tested with the optional
- * arguments below, and all three are dead:
+ * Width, and a correction. Measured on a generator capture (see
+ * test_acq_capture_phase_sweep) the band is roughly 2900-3400 samples, and this
+ * synthesised sweep puts it near 3000 -- the two routes agree. An intermediate
+ * reading of mine claimed they disagreed by an order of magnitude; that was my
+ * own arithmetic, which treated a band wrapping the period end as a narrow one
+ * lying beyond 500 samples. Three candidate explanations were tested with the
+ * optional arguments below and all three are dead:
  *   - sub-sample grid alignment: an integer initial phase (203.0 chips) and
  *     Tokyo's exact fractional seed (203.1827 chips) both fail 14 of 66; the
  *     zone only changes position, never size;
- *   - dwell opportunity: 0.6 s and 2.0 s per phase give the identical set;
- *   - signal level: gain 1.0 and gain 3000 (the capture's AGC'd order of
- *     magnitude) give the identical set.
- * Remaining untested differences from the capture route: the data pattern (real
- * I/NAV page versus the random symbols used here) and int16 quantization.
+ *   - dwell opportunity: identical sets at 0.6 s, 2.0 s and, on the capture
+ *     route, 4.0 s and 10.0 s per phase -- so this is a blind band, not slow
+ *     acquisition;
+ *   - signal level: gain 1.0 and gain 3000 give the identical set.
  *
  * What both measurements agree on is the shape that matters for this gate: some
  * phases within the period never acquire at all, so the assertion below is
