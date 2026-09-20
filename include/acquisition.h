@@ -12,6 +12,17 @@
 #include <stdbool.h>
 #include "channel.h"
 
+/* === admission tuning surface ===
+ * Declared here rather than file-static in acquisition.c so that a validation
+ * gate can report the bar it actually measured against instead of restating a
+ * number that may have drifted: tests/validation/test_acq_residual_ghost.c.
+ * The reasoning behind each value is in source/phy/acquisition.c.
+ */
+#define CN0_THRESHOLD_LOCKED 35.0   /* a peak-over-surface-mean detection
+                                     * statistic labelled in dB-Hz, not a C/N0 */
+#define PSPR_MIN_THRESHOLD   2.0f   /* second-peak ratio; 1.2 admitted a dead
+                                     * replica measuring 1.215 (see acquisition.c) */
+
 /* Reset the non-coherent accumulation grid (NULL-safe). */
 void e1b_acq_reset_grid( E1B_Acquisition_t *acq );
 

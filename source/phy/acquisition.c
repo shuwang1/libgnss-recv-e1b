@@ -21,8 +21,21 @@
 
 /* === tuning constants === */
 #define T_ACQ                0.01
-#define CN0_THRESHOLD_LOCKED 35.0
-#define PSPR_MIN_THRESHOLD   1.2f
+/* CN0_THRESHOLD_LOCKED and PSPR_MIN_THRESHOLD live in acquisition.h so a gate
+ * can report the bar it measured against.
+ *
+ * PSPR_MIN_THRESHOLD was 1.2 and is 2.0.  Measured on the Tokyo capture with
+ * both visible satellites on air (tests/validation/test_acq_residual_ghost.c
+ * records the full set): every dead replica carries a residual hump whose
+ * second-peak ratio lands at 1.02-1.24 -- PRN 05 1.076, PRN 25 1.182, PRN 09
+ * 1.238 at its best and 1.215 in the dwell that actually admitted it -- while
+ * the satellites that are transmitted measure 20.4-21.1.  A bar at 1.2 sat
+ * three percent under the largest non-signal in the set, so admission depended
+ * on which replica happened to be luckiest, not on whether a satellite was
+ * behind it.  2.0 keeps 1.6x of margin below the worst non-signal and 1.7x
+ * above the weakest signal the receiver admits at all (3.55 at a commanded
+ * 45 dB-Hz; at 40 dB-Hz the pnr bar already refuses admission, so the change
+ * costs no sensitivity that was working). */
 
 /* Cross-dwell confirmation: a dwell that clears both thresholds above is
  * admitted only if the previous completed dwell of this channel peaked in the
@@ -101,6 +114,35 @@ static void acq_profile_row(const float *spectrum, int code_sp, int nfreqbin,
         fprintf(f, "%d %.9g\n", i, (double)row[i]);
     fclose(f);
     done = 1;
+}
+
+/* Contiguous width of the winning cell's mainlobe: how many adjacent cells in
+ * the same Doppler row stay above half the peak power.
+ *
+ * Kept because it is a measured NEGATIVE result, and the alternative is to
+ * re-derive the same wrong hypothesis next time.  Peak width looks like the
+ * obvious discriminator between a satellite and a residual hump -- the ghost's
+ * row has 73 cells above half its peak against 1 for a real one -- but those
+ * cells are scattered elsewhere in the row, not around the winner.  Walked
+ * contiguously from the peak, the hump is 1 cell wide too (neighbours at 8% of
+ * peak), and a sweep of 35 (capture, PRN) pairs reports width 1 for every
+ * satellite and every non-satellite.  Width separates nothing; the second-peak
+ * ratio does (see CONFIRM_DOPPLER_BINS above and PSPR_MIN_THRESHOLD below).
+ *
+ * Circular in the code axis: the epoch can sit at either end of the row. */
+static int acq_mainlobe_width(const float *row, int code_sp, int peak_idx,
+                              float half)
+{
+    if (!row || code_sp <= 0) return 0;
+    int w = 1;
+    for (int i = 1; i < code_sp; i++) {
+        int l = (peak_idx - i + code_sp) % code_sp;
+        int r = (peak_idx + i) % code_sp;
+        if (row[l] <= half && row[r] <= half) break;
+        if (row[l] > half) w++;
+        if (row[r] > half) w++;
+    }
+    return w;
 }
 
 /* === grid management === */
@@ -231,13 +273,18 @@ bool e1b_acquisition_process (
     out->pnr             = (double) peak.pnr;
 
     if (acq_dump_take())
+    {
+        const float *win_row = &acq->cpt->powerspectrum[(size_t)peak.doppler_bin * (size_t)code_sp];
+        int width = acq_mainlobe_width(win_row, code_sp, peak.code_phase_sample,
+                                       peak.peak_power * 0.5f);
         fprintf(stderr,
                 "[ACQDUMP] bin=%4d cell=%5d peak=%.4g floor=%.4g 2nd=%.4g "
-                "pnr=%8.2f pspr=%7.3f cn0=%5.1f qual=%d conf=%d lock=%d\n",
+                "pnr=%8.2f pspr=%7.3f width=%4d cn0=%5.1f qual=%d conf=%d lock=%d\n",
                 peak.doppler_bin, peak.code_phase_sample,
                 (double)peak.peak_power, (double)peak.noise_floor,
                 (double)peak.second_peak_power, (double)peak.pnr,
-                (double)peak.pspr, cn0, qualified, confirmed, out->locked);
+                (double)peak.pspr, width, cn0, qualified, confirmed, out->locked);
+    }
 
     acq_profile_row(acq->cpt->powerspectrum, code_sp, nfreqbin, peak.doppler_bin);
 

@@ -241,6 +241,22 @@ if(EXISTS ${GEN_DIR}/source/phy/e1b_signal_waveforms.c)
         libgnss-recv-e1b-core)
     add_test(NAME test_acq_capture_phase_sweep COMMAND test_acq_capture_phase_sweep)
     set_tests_properties(test_acq_capture_phase_sweep PROPERTIES TIMEOUT 900)
+
+    # A replica with no satellite behind it must not be admitted on the residual
+    # hump of a neighbouring transmission.  Measured on the generator's own Tokyo
+    # capture with both visible satellites on air and no thermal noise -- the
+    # condition the ghost was observed under; the file header records the three
+    # measurements that rule out near-far cross-correlation.
+    add_executable(test_acq_residual_ghost
+        tests/validation/test_acq_residual_ghost.c)
+    target_compile_definitions(test_acq_residual_ghost PRIVATE
+        GEN_CLI="${GEN_ROOT}/build/galileo-sdr-sim"
+        GEN_RINEX="${GEN_ROOT}/data/rinex_files/20feb2022.rnx"
+        TEST_GHOST_CAPTURE="${CMAKE_CURRENT_BINARY_DIR}/test_acq_residual_ghost.bin")
+    target_link_libraries(test_acq_residual_ghost PRIVATE
+        libgnss-recv-e1b-core)
+    add_test(NAME test_acq_residual_ghost COMMAND test_acq_residual_ghost)
+    set_tests_properties(test_acq_residual_ghost PROPERTIES TIMEOUT 900)
 endif()
 
 # Half-rate monitor live-fire: force a one-step (125 Hz) false lock and
