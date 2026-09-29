@@ -1,0 +1,57 @@
+name: Invoke Jules Agent
+
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: 'Task for Jules to complete'
+        required: true
+  schedule:
+    - cron: '0 3 * * 1' 
+  issues:
+    types: [labeled]      
+
+jobs:
+  run-jules:
+    # Only run on issues if the label added is 'jules'
+    if: github.event_name != 'issues' || github.event.label.name == 'jules'
+    runs-on: self-hosted
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Check API Key
+        id: check-key
+        run: |
+          if [ -z "${{ secrets.JULES_API_KEY }}" ]; then
+            echo "has_key=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::JULES_API_KEY is not configured; skipping Jules execution."
+          else
+            echo "has_key=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Determine Prompt
+        if: steps.check-key.outputs.has_key == 'true'
+        id: prompt
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "prompt<<EOF" >> "$GITHUB_OUTPUT"
+            echo "${{ github.event.inputs.prompt }}" >> "$GITHUB_OUTPUT"
+            echo "EOF" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "prompt=Perform weekly codebase audit, code quality review, and dependency verification." >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "issues" ]; then
+            echo "prompt<<EOF" >> "$GITHUB_OUTPUT"
+            echo "Resolve issue #${{ github.event.issue.number }}: ${{ github.event.issue.title }}" >> "$GITHUB_OUTPUT"
+            echo "${{ github.event.issue.body }}" >> "$GITHUB_OUTPUT"
+            echo "EOF" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trigger Jules
+        if: steps.check-key.outputs.has_key == 'true'
+        uses: google-labs-code/jules-invoke@v1
+        with:
+          prompt: ${{ steps.prompt.outputs.prompt }}
+        env:
+          JULES_API_KEY: ${{ secrets.JULES_API_KEY }}

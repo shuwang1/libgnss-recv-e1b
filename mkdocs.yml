@@ -1,0 +1,28 @@
+site_name: Libgnss-recv-e1b
+site_description: Galileo E1B Software-Defined Radio (SDR) Receiver
+repo_url: https://github.com/shuwang1/libgnss-recv-e1b
+
+theme:
+  name: material
+  features:
+    - navigation.tabs
+    - navigation.sections
+
+nav:
+  - Home: index.md
+  - Architecture & Design: GEMINI.md
+  - Installation: INSTALL.md
+  - Documentation:
+    - Codebase Comparison: codebase_comparison.md
+    - Implementation Plan: implementation_plan_replace.md
+    - I/NAV Consolidation: inav_consolidation_plan.md
+    - Security Policy: SECURITY.md
+
+markdown_extensions:
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences

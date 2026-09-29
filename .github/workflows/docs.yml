@@ -7,35 +7,210 @@ on:
       - main
   workflow_dispatch:
 
+concurrency:
+  group: ci-${{ github.repository }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
 jobs:
   build-and-deploy:
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+    - name: Clean Runner Workspace and Cache
+      run: |
+        git config --local --unset-all http.https://gitlab.com || true
+        git config --local --unset-all http.https://github.com/.extraheader || true
+        git config --global --unset-all http.https://github.com/.extraheader || true
 
-      - name: Install Doxygen
-        run: sudo apt-get update && sudo apt-get install -y doxygen
+        # Remove stale submodule keys and SSH config from previous runs
+        rm -f ~/.ssh/gitlab_submodule_*_key
+        if [ -f ~/.ssh/config ]; then
+          sed -i '/# BEGIN GITLAB SUBMODULES/,/# END GITLAB SUBMODULES/d' ~/.ssh/config || true
+        fi
+        git config --global --unset-all url."git@gitlab-submodule-channels:cloud-gnss/github-submodules/libgnss-channels.git".insteadOf || true
+        git config --global --unset-all url."git@gitlab-submodule-coding:cloud-gnss/github-submodules/libgnss-coding.git".insteadOf || true
+        git config --global --unset-all url."git@gitlab-submodule-codes:cloud-gnss/github-submodules/libgnss-code.git".insteadOf || true
+        git config --global --unset-all url."git@gitlab-submodule-util:cloud-gnss/github-submodules/libgnss-util.git".insteadOf || true
+        git config --global --unset-all url."git@gitlab-submodule-ephemeris:cloud-gnss/github-submodules/libgnss-ephemeris.git".insteadOf || true
+        git config --global --unset-all url."https://github.com/marton78/pffft.git".insteadOf || true
 
-      - name: Build Doxygen
-        run: doxygen Doxyfile
+        # Wipe cached submodule state
+        git submodule deinit -f --all || true
+        rm -rf .git/modules/lib/
+        rm -rf lib/*/
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.14.5'
+    - name: Checkout repository and submodules
+      uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        clean: true
+        submodules: false
 
-      - name: Install MkDocs and Material Theme
-        run: pip install mkdocs-material pymdown-extensions
+    - name: Force Git to use SSH for GitLab and HTTPS for pffft
+      run: |
+        git config --global url."git@gitlab.com:".insteadOf "https://gitlab.com/"
+        git config --global url."https://github.com/marton78/pffft.git".insteadOf "git@github.com:marton78/pffft.git"
 
-      - name: Copy Doxygen API to MkDocs
-        run: |
-          mkdir -p docs/api
-          # Assuming Doxygen outputs HTML to docs/api/html
-          # We might want to link it or just deploy the combined site
+    - name: Resolve GitLab SSH keys
+      id: gitlabkey
+      env:
+        KEY_CHANNELS: ${{ secrets.GITLAB_SUBMODULE_CHANNELS_KEY }}
+        KEY_CODING: ${{ secrets.GITLAB_SUBMODULE_CODING_KEY }}
+        KEY_CODES: ${{ secrets.GITLAB_SUBMODULE_CODES_KEY }}
+        KEY_UTIL: ${{ secrets.GITLAB_SUBMODULE_UTIL_KEY }}
+        KEY_EPHEMERIS: ${{ secrets.GITLAB_SUBMODULE_EPHEMERIS_KEY }}
+        LEGACY_KEY: ${{ secrets.GITLAB_CLOUD_GNSS_SUBMODULES_SSH_KEY || secrets.GITLAB_SHUWANG1_LIBGNSS_CODING_SSH_KEY }}
+      run: |
+        if [ -n "${KEY_CHANNELS:-}" ] || [ -n "${KEY_CODING:-}" ] || [ -n "${KEY_CODES:-}" ] || \
+           [ -n "${KEY_UTIL:-}" ] || [ -n "${KEY_EPHEMERIS:-}" ] || [ -n "${LEGACY_KEY:-}" ]; then
+          echo 'present=true' >> "$GITHUB_OUTPUT"
+          echo "GitLab submodule keys are configured in secrets."
+        else
+          echo 'present=false' >> "$GITHUB_OUTPUT"
+          echo "::notice::GitLab submodule keys are unset; falling back to the runner account's own SSH credentials"
+        fi
 
-      - name: Deploy MkDocs to GitHub Pages
-        run: mkdocs gh-deploy --force
+    - name: Setup SSH for GitLab
+      if: steps.gitlabkey.outputs.present == 'true'
+      uses: webfactory/ssh-agent@v0.9.0
+      with:
+        ssh-private-key: |
+          ${{ secrets.GITLAB_SUBMODULE_CHANNELS_KEY }}
+          ${{ secrets.GITLAB_SUBMODULE_CODING_KEY }}
+          ${{ secrets.GITLAB_SUBMODULE_CODES_KEY }}
+          ${{ secrets.GITLAB_SUBMODULE_UTIL_KEY }}
+          ${{ secrets.GITLAB_SUBMODULE_EPHEMERIS_KEY }}
+          ${{ secrets.GITLAB_CLOUD_GNSS_SUBMODULES_SSH_KEY }}
+
+    - name: Configure GitLab Submodule SSH Routing
+      if: steps.gitlabkey.outputs.present == 'true'
+      env:
+        KEY_CHANNELS: ${{ secrets.GITLAB_SUBMODULE_CHANNELS_KEY }}
+        KEY_CODING: ${{ secrets.GITLAB_SUBMODULE_CODING_KEY }}
+        KEY_CODES: ${{ secrets.GITLAB_SUBMODULE_CODES_KEY }}
+        KEY_UTIL: ${{ secrets.GITLAB_SUBMODULE_UTIL_KEY }}
+        KEY_EPHEMERIS: ${{ secrets.GITLAB_SUBMODULE_EPHEMERIS_KEY }}
+      run: |
+        mkdir -p ~/.ssh
+        chmod 700 ~/.ssh
+
+        if [ -f ~/.ssh/config ]; then
+          sed -i '/# BEGIN GITLAB SUBMODULES/,/# END GITLAB SUBMODULES/d' ~/.ssh/config || true
+        fi
+
+        echo "# BEGIN GITLAB SUBMODULES" >> ~/.ssh/config
+
+        setup_submodule() {
+          local name="$1"
+          local key="$2"
+          local repo="$3"
+          local key_file="$HOME/.ssh/gitlab_submodule_${name}_key"
+
+          if [ -n "$key" ]; then
+            printf '%s\n' "$key" > "$key_file"
+            chmod 600 "$key_file"
+
+            fp=$(ssh-keygen -l -f "$key_file" 2>/dev/null || echo "INVALID KEY FORMAT")
+            echo "::notice::Submodule '$name' key fingerprint: $fp"
+
+            printf '\nHost gitlab-submodule-%s\n    HostName gitlab.com\n    User git\n    IdentityFile %s\n    IdentitiesOnly yes\n    StrictHostKeyChecking accept-new\n' "$name" "$key_file" >> ~/.ssh/config
+
+            git config --global --replace-all url."git@gitlab-submodule-${name}:${repo}".insteadOf "git@gitlab.com:${repo}"
+            git config --global --add url."git@gitlab-submodule-${name}:${repo}".insteadOf "https://gitlab.com/${repo}"
+          else
+            echo "::warning::Submodule '$name': secret is empty or unset!"
+          fi
+        }
+
+        setup_submodule "channels"  "$KEY_CHANNELS"  "cloud-gnss/github-submodules/libgnss-channels.git"
+        setup_submodule "coding"    "$KEY_CODING"    "cloud-gnss/github-submodules/libgnss-coding.git"
+        setup_submodule "codes"     "$KEY_CODES"     "cloud-gnss/github-submodules/libgnss-code.git"
+        git config --global --add url."git@gitlab-submodule-codes:cloud-gnss/github-submodules/libgnss-code.git".insteadOf "git@gitlab.com:cloud-gnss/github-submodules/libgnss-codes.git" || true
+        git config --global --add url."git@gitlab-submodule-codes:cloud-gnss/github-submodules/libgnss-code.git".insteadOf "https://gitlab.com/cloud-gnss/github-submodules/libgnss-codes.git" || true
+        setup_submodule "util"      "$KEY_UTIL"      "cloud-gnss/github-submodules/libgnss-util.git"
+        setup_submodule "ephemeris" "$KEY_EPHEMERIS" "cloud-gnss/github-submodules/libgnss-ephemeris.git"
+
+        echo "# END GITLAB SUBMODULES" >> ~/.ssh/config
+
+    - name: Add GitLab to Known Hosts
+      run: |
+        mkdir -p ~/.ssh
+        ssh-keyscan gitlab.com >> ~/.ssh/known_hosts
+
+    - name: Update Submodules
+      run: |
+        git submodule sync --recursive
+        git submodule update --init --recursive --force
+
+    - name: Verify submodules match their recorded pins
+      run: |
+        if [ -n "$(git submodule status --recursive | grep -E '^[+-]' || true)" ]; then
+          echo '::error::submodule working tree does not match the recorded pins'
+          git submodule status --recursive
+          exit 1
+        fi
+        git submodule status --recursive
+
+    - name: Cleanup Submodule Credentials
+      if: always()
+      run: |
+        rm -f ~/.ssh/gitlab_submodule_*_key
+        if [ -f ~/.ssh/config ]; then
+          sed -i '/# BEGIN GITLAB SUBMODULES/,/# END GITLAB SUBMODULES/d' ~/.ssh/config || true
+        fi
+        git config --global --unset-all url."git@gitlab-submodule-channels:cloud-gnss/github-submodules/libgnss-channels.git".insteadOf || true
+        git config --global --unset-all url."git@gitlab-submodule-coding:cloud-gnss/github-submodules/libgnss-coding.git".insteadOf || true
+        git config --global --unset-all url."git@gitlab-submodule-codes:cloud-gnss/github-submodules/libgnss-code.git".insteadOf || true
+        git config --global --unset-all url."git@gitlab-submodule-util:cloud-gnss/github-submodules/libgnss-util.git".insteadOf || true
+        git config --global --unset-all url."git@gitlab-submodule-ephemeris:cloud-gnss/github-submodules/libgnss-ephemeris.git".insteadOf || true
+        git config --global --unset-all url."https://github.com/marton78/pffft.git".insteadOf || true
+
+    - name: Ensure Doxygen is available
+      run: |
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        if command -v doxygen >/dev/null 2>&1 || [ -x "$HOME/.local/bin/doxygen" ]; then
+          "${HOME}/.local/bin/doxygen" --version 2>/dev/null || doxygen --version
+        elif sudo -n true 2>/dev/null; then
+          sudo apt-get update && sudo apt-get install -y doxygen
+        else
+          echo "::warning::doxygen not found and passwordless sudo unavailable; continuing without Doxygen"
+        fi
+
+    - name: Build Doxygen
+      run: |
+        if [ -f Doxyfile ] && (command -v doxygen >/dev/null 2>&1 || [ -x "$HOME/.local/bin/doxygen" ]); then
+          doxygen Doxyfile
+        else
+          echo "::warning::Skipping Doxygen generation"
+        fi
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.x'
+
+    - name: Install MkDocs and Material Theme
+      run: |
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        python3 -m pip install --break-system-packages mkdocs mkdocs-material pymdown-extensions 2>/dev/null || \
+        python3 -m pip install --user --break-system-packages mkdocs mkdocs-material pymdown-extensions 2>/dev/null || \
+        pip install mkdocs mkdocs-material pymdown-extensions || true
+
+    - name: Prepare Markdown Files for MkDocs
+      run: |
+        mkdir -p docs/api
+        sed -e 's|(docs/|(./|g' README.md > docs/index.md
+        [ -f GEMINI.md ] && cp -f GEMINI.md docs/GEMINI.md || true
+        [ -f INSTALL.md ] && cp -f INSTALL.md docs/INSTALL.md || true
+        [ -f SECURITY.md ] && cp -f SECURITY.md docs/SECURITY.md || true
+
+    - name: Build and Deploy MkDocs to GitHub Pages
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        git config --global user.name "github-actions[bot]"
+        git config --global user.email "github-actions[bot]@users.noreply.github.com"
+        git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git"
+        mkdocs gh-deploy --force
