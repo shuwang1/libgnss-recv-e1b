@@ -42,8 +42,6 @@ static void usage(const char *prog)
 
 int main(int argc, char **argv)
 {
-    logger_set_quiet(true);   /* silence libgnss-codes DEBUG spam */
-
     e1b_receiver_config_t cfg;
     memset(&cfg, 0, sizeof(cfg));
     cfg.fmt = E1B_IQ_2XF32;
@@ -81,6 +79,13 @@ int main(int argc, char **argv)
 
     if (!cfg.path || !have_fmt) { usage(argv[0]); return 2; }
     if (cfg.fmt == E1B_IQ_UNKNOWN) { fprintf(stderr, "unknown -t format\n"); return 2; }
+
+    /* logger_set_quiet() gates every level (logger.c), so a global quiet here
+     * made the documented -v LOCK/LOST/TRCK output inert. Filter libgnss-codes'
+     * DEBUG spam by level instead of silencing the whole logger. */
+    if (cfg.verbose) logger_set_level(GNSS_LOG_LEVEL_INFO);
+    else           logger_set_quiet(true);
+
     if (cfg.n_prns == 0)
         for (int p = 1; p <= 36; p++) cfg.prns[cfg.n_prns++] = p;
 
