@@ -63,6 +63,7 @@ file(GLOB UNITY_SRCS "${UNITY_DIR}/source/unity.c")
 add_library(unity STATIC ${UNITY_SRCS})
 target_include_directories(unity PUBLIC ${UNITY_DIR}/include)
 set_target_properties(unity PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(unity PUBLIC UNITY_INCLUDE_DOUBLE)
 
 # ---- Core library ----
 add_library(libgnss-recv-e1b-core STATIC
@@ -72,6 +73,7 @@ add_library(libgnss-recv-e1b-core STATIC
     source/recording.c
     source/channel.c
     source/pseudorange.c
+    source/pvt_engine.c
     source/output.c
     source/phy/acquisition.c
     source/phy/tracking.c
@@ -83,6 +85,10 @@ add_library(libgnss-recv-e1b-core STATIC
     lib/libgnss-util/source/logger.c
     lib/libgnss-util/source/coordinates.c
     lib/libgnss-util/source/matrix.c
+    lib/libgnss-util/source/range.c
+    lib/libgnss-util/source/file_util.c
+    lib/libgnss-util/source/downloaders/almanac_downloader.c
+    lib/libgnss-util/source/galileo_almanac.c
     lib/libgnss-util/source/pvt_solver.c
     # libgnss-util: carrier/code mixers + P/E/L/N correlator (fixed-point DDS + LUTs)
     lib/libgnss-util/source/mixers.c

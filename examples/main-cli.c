@@ -11,6 +11,8 @@
 
 #include "receiver.h"
 #include "logger.h"   /* libgnss-util logging */
+#include "galileo_almanac.h"
+#include "pvt_engine.h"
 
 static double parse_hz(const char *s)
 {
@@ -36,6 +38,9 @@ static void usage(const char *prog)
         "  --invert        recording spectrum is inverted (high-side LO)\n"
         "  -x              exit once every requested PRN has a valid ephemeris\n"
         "  --json <path>   write JSON summary (- = stdout)\n"
+        "  --download-almanac download latest GSC Galileo XML almanac\n"
+        "  --almanac <path> load local Galileo XML almanac\n"
+        "  --alt <meters>  enforce altitude constraint in meters (default 100.0)\n"
         "  -v              verbose per-SV LOCK/LOST/TRCK logging to stderr\n",
         prog);
 }
@@ -47,6 +52,8 @@ int main(int argc, char **argv)
     cfg.fmt = E1B_IQ_2XF32;
     cfg.fs = 4.092e6;
     cfg.fi = 0.0;
+    cfg.enable_alt = true;
+    cfg.target_alt = 100.0;
     const char *json_path = NULL;
     bool have_fmt = false;
 
@@ -65,6 +72,12 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "-x")) cfg.exit_on_eph = true;
         else if (!strcmp(a, "-v")) cfg.verbose = true;
         else if (!strcmp(a, "--json") && i + 1 < argc) json_path = argv[++i];
+        else if (!strcmp(a, "--download-almanac")) cfg.download_almanac = true;
+        else if (!strcmp(a, "--almanac") && i + 1 < argc) cfg.almanac_path = argv[++i];
+        else if (!strcmp(a, "--alt") && i + 1 < argc) {
+            cfg.enable_alt = true;
+            cfg.target_alt = atof(argv[++i]);
+        }
         else if (!strcmp(a, "--sats") && i + 1 < argc) {
             cfg.n_prns = 0;
             char *tok = strtok(argv[++i], ",");
@@ -75,6 +88,19 @@ int main(int argc, char **argv)
             }
         }
         else { fprintf(stderr, "unknown/incomplete arg: %s\n", a); usage(argv[0]); return 2; }
+    }
+
+    if (cfg.download_almanac && !cfg.path) {
+        galileo_almanac_t alm;
+        int rc = galileo_almanac_download_and_load(NULL, &alm);
+        if (rc == 0) {
+            fprintf(stdout, "Successfully downloaded Galileo almanac: %d satellites from '%s'\n",
+                    alm.num_sats, alm.file_path);
+            return 0;
+        } else {
+            fprintf(stderr, "Failed to download Galileo almanac (status %d)\n", rc);
+            return 1;
+        }
     }
 
     if (!cfg.path || !have_fmt) { usage(argv[0]); return 2; }

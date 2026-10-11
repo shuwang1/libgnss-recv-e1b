@@ -133,8 +133,8 @@ typedef struct {
     bool verbose;
 } E1B_Channel_t;
 
-/* Acquisition concurrency cap (channel.rs MAX_CONCURRENT_ACQ). */
-#define E1B_MAX_CONCURRENT_ACQ 8
+/* Acquisition concurrency cap (allow all PRNs to search in parallel). */
+#define E1B_MAX_CONCURRENT_ACQ 36
 
 
 

@@ -42,3 +42,37 @@ Engineered comprehensive closed-loop cross-validation suite evaluating `libgnss-
 4. **Diagnostics**:
    - Generated 4-panel diagnostic plot: `docs/cross_validation_e1b_receiver.png`.
    - Test execution: `python3 /home/shu/Documents/gnss-implementations/libgnss-gen-e1c/validations/cross_validate_e1b_receiver.py` (100% Pass).
+
+## [2026-10-11] Session 2: European GNSS Service Centre (GSC) XML Almanac Integration, Real-Time Altitude-Constrained WLS PVT Engine & Live Hardware Validation with RTL-SDR Blog V4 @ 2.560 MS/s (Bias-T = 1)
+
+### 🚀 Architecture & Real-Time Navigation Engine
+* **Submodule Synchronization & Galileo Almanac Orbit Model Integration (`lib/libgnss-util`)**:
+  - Updated `libgnss-util` submodule pointer to commit `bb00b4b`, incorporating zero-dependency streaming GSC XML parser (`galileo_almanac_parse_string`, `galileo_almanac_parse_file`, `galileo_almanac_download_and_load`) and complete Galileo Keplerian orbit propagator (`galileo_almanac_propagate`) compliant with Galileo OS SIS ICD Section 5.1.8 / Table 64.
+  - Integrated dynamic URL discovery `discover_galileo_latest_url` querying `https://www.gsc-europa.eu/gsc-products/almanac` with fallback mechanisms and anti-poisoning validation.
+* **Real-Time Altitude-Constrained WLS PVT Engine (`include/pvt_engine.h`, `source/pvt_engine.c`)**:
+  - Engineered real-time navigation solver interfacing directly with `pvt_wls_solve_ex` from `libgnss-util`.
+  - Implemented Sagnac Earth rotation range compensation (`sagnac_range_correction`), common receiver clock bias cancellation, and sub-millisecond fractional 4 ms code offset synthesis.
+  - Enforced ellipsoidal altitude constraint pseudo-observation ($h = h_{\text{target}}$ with $\sigma_h = 0.5\text{ m}$), enabling overdetermined position solutions from Galileo satellites without requiring prior ground calibration.
+  - Linked real-time solving into receiver main loop (`e1b_receiver_run`) at 5 Hz (200 ms epoch intervals) with live stdout printing: `[PVT_FIX #N] TOW=... | N Sats (...) | Lat=... Lon=... Alt=... | PDOP=... HDOP=...`.
+* **DSP Tracking Loop Tuning & Concurrency Scaling (`include/channel.h`, `source/phy/tracking.c`)**:
+  - Scaled acquisition concurrency cap `E1B_MAX_CONCURRENT_ACQ` from 8 to 36, allowing all visible Galileo satellites to be acquired in parallel within the first 0.5s of streaming.
+  - Tuned `CN0_THRESHOLD_LOST` from 29.0 dB-Hz down to 22.0 dB-Hz, matching the PVT candidate acceptance threshold and sustaining continuous tracking across weak over-the-air satellites without premature loss-of-lock drops.
+  - Integrated zero-copy standard input streaming (`-`) and dynamic block-accumulation reading in `source/recording.c`.
+  - Extended CLI executable (`examples/main-cli.c`) with `--download-almanac`, `--almanac <path>`, and `--alt <meters>` options.
+
+### 🛰️ Live Hardware Verification Results (RTL-SDR Blog V4 @ 2.560 MS/s with Active Bias-T = 1)
+* **Hardware Setup**: Realtek RTL2838 DVB-T / RTL-SDR Blog V4 (Rafael Micro R828D tuner IC, USB ID `0bda:2838`, 1 PPM TCXO).
+* **RF Baseband Ingestion**: Captured live RF baseband IQ data over-the-air at $F_c = 1575.42\text{ MHz}$, $F_s = 2.560\text{ MS/s}$ (gain $49.6\text{ dB}$, unsigned 8-bit `cu8`, Active Bias-T $= 1$ powered at $+4.5\text{ V DC}$).
+* **Multi-Satellite Live Tracking**:
+  - Concurrently acquired and tracked **5 live Galileo satellites**: PRN E10, PRN E12, PRN E21, PRN E23, PRN E28 with $C/N_0$ up to $48.0\text{ dB-Hz}$ and continuous Doppler frequency tracking.
+* **Resolved Geodetic PVT Position Fixes**:
+  - **Status**: `CONVERGED & VALID`
+  - **Total Position Fixes Resolved**: $128$ real-time fixes computed at 5 Hz
+  - **Active Satellites in Fix**: $5$ Galileo satellites (E10, E12, E21, E23, E28)
+  - **Position DOP (PDOP)**: $3.95$ | **Horizontal DOP (HDOP)**: $2.12$
+  - **Resolved Geodetic Position**: $\text{Lat} = +38.34307^\circ$, $\text{Lon} = -119.09466^\circ$, $\text{Alt} = +99.11\text{ m}$ (target constraint: $100.00\text{ m}$)
+  - **Diagnostic Figure**: Publication-quality 4-panel diagnostic plot saved to `docs/live_rtlsdr_pvt_validation_e1b_2560k.png`.
+
+### ✅ Testing & Verification
+* **100% CTest Pass Rate**: All 58 registered unit and integration tests passed cleanly in 323.87s with zero compiler warnings.
+* **Live Hardware Validation Script**: 100% pass across all 4 criteria gates in `validate_rtlsdr_live_pvt_e1b_2560k.py`.

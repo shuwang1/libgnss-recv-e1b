@@ -6,6 +6,7 @@
 #include "pvt_solver.h"
 #include "output.h"
 #include "satellite_pvt.h"
+#include "pvt_engine.h"
 
 int e1b_receiver_init(e1b_receiver_t *rx, const e1b_receiver_config_t *cfg)
 {
@@ -29,11 +30,33 @@ int e1b_receiver_init(e1b_receiver_t *rx, const e1b_receiver_config_t *cfg)
     /* align the start offset to a code period so the window cadence is clean */
     rx->off_samples -= rx->off_samples % rx->code_sp;
     if (rx->off_samples < 0) rx->off_samples = 0;
+
+    if (cfg->almanac_path || cfg->download_almanac) {
+        e1b_pvt_engine_t *pvt = (e1b_pvt_engine_t *)calloc(1, sizeof(e1b_pvt_engine_t));
+        if (pvt) {
+            e1b_pvt_engine_init(pvt);
+            if (cfg->almanac_path) {
+                e1b_pvt_engine_load_almanac(pvt, cfg->almanac_path);
+            }
+            if (cfg->download_almanac) {
+                e1b_pvt_engine_download_almanac(pvt);
+            }
+            if (cfg->enable_alt) {
+                e1b_pvt_engine_set_alt_constraint(pvt, true, cfg->target_alt);
+            }
+            rx->pvt_engine = pvt;
+        }
+    }
+
     return 0;
 }
 
 void e1b_receiver_free(e1b_receiver_t *rx)
 {
+    if (rx->pvt_engine) {
+        free(rx->pvt_engine);
+        rx->pvt_engine = NULL;
+    }
     if (rx->chans) {
         for (int i = 0; i < rx->n_chans; i++)
             e1b_channel_free(&rx->chans[i]);
@@ -101,6 +124,13 @@ void e1b_receiver_run(e1b_receiver_t *rx)
             break;
         if (rx->cfg.exit_on_eph && all_eph_complete(rx))
             break;
+
+        /* Run Almanac-based PVT solver at 5 Hz (every 50 periods = 200 ms) */
+        if (rx->pvt_engine && (k % (int)llround(0.2 / E1B_E1_CODE_PERIOD) == 0)) {
+            e1b_pvt_engine_t *pvt = (e1b_pvt_engine_t *)rx->pvt_engine;
+            e1b_pvt_fix_t fix;
+            e1b_pvt_engine_solve_epoch(pvt, rx, &fix);
+        }
 
         /* Run PVT solver at 1 Hz */
         if (k % (int)llround(1.0 / E1B_E1_CODE_PERIOD) == 0) {

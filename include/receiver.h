@@ -26,6 +26,10 @@ typedef struct {
     double max_sec;       /* process at most this many seconds (0 = all) */
     bool exit_on_eph;     /* stop once every PRN has a valid ephemeris   */
     bool verbose;
+    const char *almanac_path;  /* path to local Galileo XML almanac */
+    bool download_almanac;     /* auto download latest GSC Galileo almanac */
+    bool enable_alt;           /* enforce altitude constraint */
+    double target_alt;         /* target altitude in meters */
 } e1b_receiver_config_t;
 
 typedef struct {
@@ -37,6 +41,7 @@ typedef struct {
     Complex_f_t *window;   /* 2*code_sp                              */
     long off_samples;
     double data_sec;      /* stream seconds processed              */
+    void *pvt_engine;     /* pointer to e1b_pvt_engine_t           */
 } e1b_receiver_t;
 
 /* Set up channels + open the recording. Returns 0 on success, -1 on error. */

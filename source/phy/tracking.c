@@ -28,7 +28,7 @@
 #define B_FLL_NARROW   2.0
 #define B_PLL          10.0
 #define B_DLL          0.5
-#define CN0_THRESHOLD_LOST   29.0
+#define CN0_THRESHOLD_LOST   22.0
 
 static inline double cd_norm(Complex_t c) { return cabs(c); }
 static inline double cd_norm_sqr(Complex_t c) { return creal(c) * creal(c) + cimag(c) * cimag(c); }

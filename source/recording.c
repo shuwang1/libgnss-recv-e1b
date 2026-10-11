@@ -53,31 +53,37 @@ int e1b_recording_open(e1b_recording_t *rec, const char *path,
                       e1b_iq_format_t fmt, double fs)
 {
     memset(rec, 0, sizeof(*rec));
-    rec->fp = fopen(path, "rb");
-    if (!rec->fp)
-        return -1;
+    if (!strcmp(path, "-")) {
+        rec->fp = stdin;
+        rec->pos_samples = 0;
+        rec->total_sec = 0.0;
+    } else {
+        rec->fp = fopen(path, "rb");
+        if (!rec->fp)
+            return -1;
+        rec->pos_samples = -1;
+
+        if (fseek(rec->fp, 0, SEEK_END) != 0) { fclose(rec->fp); rec->fp = NULL; return -1; }
+        long file_size = ftell(rec->fp);
+        rewind(rec->fp);
+
+        switch (fmt) {
+        case E1B_IQ_1BIT: rec->total_sec = (double)(file_size * 8) / fs; break;
+        case E1B_IQ_2BIT: rec->total_sec = (double)(file_size * 4) / fs; break;
+        case E1B_IQ_4BIT: rec->total_sec = (double)(file_size * 2) / fs; break;
+        default:
+            rec->total_sec = (double)file_size / fs / (double)sample_size_bytes(fmt);
+            break;
+        }
+    }
     rec->fmt = fmt;
     rec->fs = fs;
-    rec->pos_samples = -1;
-
-    if (fseek(rec->fp, 0, SEEK_END) != 0) { fclose(rec->fp); rec->fp = NULL; return -1; }
-    long file_size = ftell(rec->fp);
-    rewind(rec->fp);
-
-    switch (fmt) {
-    case E1B_IQ_1BIT: rec->total_sec = (double)(file_size * 8) / fs; break;
-    case E1B_IQ_2BIT: rec->total_sec = (double)(file_size * 4) / fs; break;
-    case E1B_IQ_4BIT: rec->total_sec = (double)(file_size * 2) / fs; break;
-    default:
-        rec->total_sec = (double)file_size / fs / (double)sample_size_bytes(fmt);
-        break;
-    }
     return 0;
 }
 
 void e1b_recording_close(e1b_recording_t *rec)
 {
-    if (rec->fp) { fclose(rec->fp); rec->fp = NULL; }
+    if (rec->fp && rec->fp != stdin) { fclose(rec->fp); rec->fp = NULL; }
     if (rec->read_buf) { free(rec->read_buf); rec->read_buf = NULL; rec->read_buf_cap = 0; }
 }
 
@@ -191,13 +197,22 @@ int e1b_recording_read(e1b_recording_t *rec, long off_samples,
     if (ss == 0) return -1;
 
     if (off_samples != rec->pos_samples) {
-        if (fseek(rec->fp, off_samples * (long)ss, SEEK_SET) != 0) return -1;
-        rec->pos_samples = off_samples;
+        if (rec->fp != stdin) {
+            if (fseek(rec->fp, off_samples * (long)ss, SEEK_SET) != 0) return -1;
+            rec->pos_samples = off_samples;
+        }
     }
     size_t nbytes = ss * num_samples;
     uint8_t *bytes = get_read_buf(rec, nbytes);
     if (!bytes) return -1;
-    if (fread(bytes, 1, nbytes, rec->fp) != nbytes) return -1;
+    size_t total_read = 0;
+    while (total_read < nbytes) {
+        size_t r = fread(bytes + total_read, 1, nbytes - total_read, rec->fp);
+        if (r == 0) {
+            if (feof(rec->fp) || ferror(rec->fp)) return -1;
+        }
+        total_read += r;
+    }
     rec->pos_samples += (long)num_samples;
 
     double sum_i = 0.0, sum_q = 0.0;
