@@ -42,6 +42,17 @@ set(PFFFT_DIR lib/pffft)
 set(UNITY_DIR lib/libgnss-util)
 
 # ---- Submodule libraries ----
+# libgnss-codes, libgnss-coding and libgnss-ephemeris each define global custom
+# targets named `deploy` and `package_xcframework` under if(BUILD_DEPLOY), which
+# defaults ON in all three, so a build that add_subdirectory's more than one of
+# them cannot configure at all (duplicate target names). Packaging belongs to
+# each library's own top-level build, not to a consumer's.
+#
+# option() never overwrites an existing cache entry, so a tree configured before
+# this line carries BUILD_DEPLOY=ON forward and still fails; clear it once with
+# `cmake -B build -U BUILD_DEPLOY`. -DBUILD_DEPLOY=ON still opts back in.
+option(BUILD_DEPLOY "Build the vendored deps' deploy/XCFramework targets" OFF)
+
 add_subdirectory(lib/pffft)
 add_subdirectory(lib/libgnss-codes)
 add_subdirectory(lib/libgnss-coding)
