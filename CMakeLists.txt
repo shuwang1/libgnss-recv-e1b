@@ -309,3 +309,15 @@ set_tests_properties(test_acq_false_lock PROPERTIES TIMEOUT 600)
 # --- Integration Test (galileo-sdr-sim → receiver, requires pre-generated ishort) ---
 add_executable(test_sdr_sim_recv tests/validation/test_sdr_sim_recv.c)
 target_link_libraries(test_sdr_sim_recv PRIVATE libgnss-recv-e1b-core)
+
+# --- Test labels ---
+# Every test registered in THIS directory belongs to this repo. The vendored deps
+# register theirs from their own subdirectories, so they are absent from this
+# property and `ctest -L e1b` is the gate over our own suite alone. The set is
+# derived rather than listed, so a conditionally-registered test cannot be missed
+# and the documented count cannot drift the way the old "13 tests" did:
+#     ctest -N -L e1b | tail -1
+get_property(_e1b_own_tests DIRECTORY PROPERTY TESTS)
+if(_e1b_own_tests)
+    set_tests_properties(${_e1b_own_tests} PROPERTIES LABELS e1b)
+endif()

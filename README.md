@@ -4,8 +4,11 @@
 
 A Galileo **E1-B** software receiver in C, it turns raw SDR IQ samples into per-satellite
 **measurements and decoded ephemerides**: acquisition → tracking → I/NAV decode.
-Positioning (the least-squares fix) is intentionally out of scope — the receiver
-emits the measurements + ephemeris an external solver (e.g. RTKLIB) consumes.
+It also carries a single-point position engine — a GSC XML almanac propagator with a
+weighted least-squares fix, Sagnac compensation and an altitude constraint
+(`source/pvt_engine.c`, NMEA out) — and an inline WLS over decoded broadcast
+ephemerides. Measurements and ephemerides stay consumable by an external solver
+(e.g. RTKLIB).
 
 ```
 IQ samples ──▶ Acquisition ──▶ Tracking ──▶ I/NAV decode ──▶ measurements
@@ -23,10 +26,15 @@ Galileo E1-B only:
   1–5 → ephemeris + GST transmit-time anchor.
 - **Output** — per-SV `(trk_phase, code_off, doppler, cn0, carrier_cyc)` measurements,
   decoded ephemeris and a GST `t_tx`, as JSON or a human table.
+- **Position** — weighted least-squares single-point fix from two sources: the GSC XML
+  almanac via `source/pvt_engine.c` (Sagnac Earth-rotation compensation, ellipsoidal
+  altitude constraint), and inline in `source/e1b_statemachine.c` from decoded broadcast
+  ephemerides (NMEA to stdout, gated on `e1b_ephemeris_is_valid`). The almanac path does
+  not consume I/NAV, so it works at sample rates where decode does not.
 
 Not ported (present in the Rust original): GPS/QZSS L1 C/A, SBAS, OSNMA, the
-position solver, the egui UI, plotting, RINEX I/O, live rtl-sdr, and the
-PocketSDR RAW16 image-reject input path.
+egui UI, plotting, RINEX I/O, live rtl-sdr, and the PocketSDR RAW16 image-reject
+input path.
 
 ## Dependencies
 
@@ -53,11 +61,25 @@ cmake -B build
 cmake --build build
 ```
 
-Run the hermetic test suite (no recording file needed):
+Two test gates, both run from `build/`:
 
 ```sh
-cd build && ctest --output-on-failure
+cd build && ctest -L e1b --output-on-failure   # this repo's own suite
+cd build && ctest --output-on-failure          # everything registered
 ```
+
+Count them rather than trusting prose — `ctest -N -L e1b | tail -1` printed
+`Total Tests: 23` and `ctest -N | tail -1` printed `Total Tests: 59` when this
+section was written. The wider run also executes the vendored dependencies'
+suites, because `libgnss-coding` and `libgnss-ephemeris` register their own tests
+when pulled in by `add_subdirectory`. The `e1b` label is applied to every test
+registered in this repo's top-level `CMakeLists.txt`, derived from that
+directory's `TESTS` property instead of a hand-kept list, so the label set and the
+documented count cannot drift apart.
+
+Note that `ctest -N` right-aligns single-digit indices (`  Test  #1:` with two
+spaces), so counting lines with a `Test #` pattern silently drops tests 1–9 —
+read the `Total Tests:` line.
 
 ## Usage
 
@@ -70,10 +92,18 @@ build/main-cli -f <recording> -t <fmt> --fs <hz> [--fi <hz>] [options]
 | `-t` | `2xf32`, `2xi16`, `2xi16-be`, `2xi8`, `rtlsdr-file`, `i8`, `4bit`, `2bit`, `1bit` |
 | `--fs` / `--fi` | sample rate / intermediate frequency (K/M/G suffix ok) |
 | `--sats a,b,c` | restrict to these Galileo PRNs (default 1–36) |
+| `--skip-sec` / `--num-sec` | start this far into the file / process at most this many seconds |
 | `--invert` | recording spectrum is inverted (high-side LO) |
 | `-x` | stop once every requested PRN has a valid ephemeris |
 | `--json <path>` | write the machine-readable summary (`-` = stdout) |
+| `--almanac <path>` / `--download-almanac` | GSC Galileo XML almanac for the position engine — local file, or fetch and cache. The engine is constructed only when one of these is given. |
+| `--alt <m>` | altitude constraint for that fix; enabled by default at 100.0 m |
 | `-v` | per-SV LOCK/LOST/TRCK logging to stderr |
+
+Independently of `-v`, init warns on stderr when `--fs` is not a rate at which I/NAV
+decode has been measured to work, and names the rates that are. Acquisition, tracking
+and the almanac position path are unaffected at those rates; the classification lives in
+`e1b_fs_decode_status()` in `source/e1b_statemachine.c` and is gated by `test_receiver`.
 
 Example (a Galileo-carrying L1 capture):
 
@@ -107,7 +137,7 @@ examples/            CLI app + hermetic test programs
   e2etest.c          full chain: synth → ephemeris decode
   readtest.c         recording read consistency (needs a file argument)
 tests/
-  unit/              Unity unit tests (9 files, 72 tests)
+  unit/              Unity unit tests (12 files)
   validation/        integration tests (generator → receiver)
 lib/                 vendored dependencies (git submodules)
 ```
@@ -123,27 +153,47 @@ lib/                 vendored dependencies (git submodules)
 | `synthtest` | synthesize one E1-B SV, verify acquire + track + half-rate snap |
 | `e2etest` | synthesize an E1-B SV carrying a real I/NAV ephemeris, verify the full chain decodes a valid ephemeris |
 
-### Unit tests (`tests/unit/`, Unity framework)
+### Unit tests (`tests/unit/`, Unity framework — 12 files)
 
-| test | tests | covers |
-|---|---|---|
-| `test_bits` | 7 | `e1b_getbitu`, `e1b_getbits`, `e1b_getbitu2`, `e1b_getbits2`, `e1b_setbitu`, `e1b_xor_bits` |
-| `test_signal` | 2 | BOC(1,1) code bipolarity, DC balance, autocorrelation peak |
-| `test_dsp` | 13 | complex arithmetic, norm, correlate, max_with_idx, doppler_shift |
-| `test_fft` | 6 | next_pow2, impulse/random round-trip, Parseval, aligned alloc |
-| `test_ephemeris` | 9 | init, page popcount, is_valid acceptance/rejection paths |
-| `test_inav` | 12 | CRC-24Q, conv encoder, interleaver, Viterbi (clean + error correction), encode/decode round-trip |
-| `test_recording` | 6 | format parsing, name round-trip, 2xi16/2xf32 file read, missing-file error |
-| `test_channel` | 12 | init/free lifecycle, PRN validation, code_sp rounding, state machine (idle→acq→idle backoff), signal params, nav init |
-| `test_logger` | 11 | init, level filtering, sim time, file mirroring, semantic macros, gnss_log callback/level/userdata |
-| `test_receiver` | 6 | init/free lifecycle, missing file, multi-PRN, config propagation, code_sp consistency, tiny-file run |
+| test | covers |
+|---|---|
+| `test_bits` | `e1b_getbitu`, `e1b_getbits`, `e1b_getbitu2`, `e1b_getbits2`, `e1b_setbitu`, `e1b_xor_bits` |
+| `test_signal` | BOC(1,1) code bipolarity, DC balance, autocorrelation peak |
+| `test_dsp` | complex arithmetic, norm, correlate, max_with_idx, doppler_shift |
+| `test_ephemeris` | init, page popcount, is_valid acceptance/rejection paths |
+| `test_inav` | CRC-24Q, conv encoder, interleaver, Viterbi (clean + error correction), encode/decode round-trip |
+| `test_output` | measurement/ephemeris reporting |
+| `test_pvt_solver` | weighted least-squares fix, ISB state, DOP metrics |
+| `test_pvt_engine` | GSC-almanac propagation and the altitude-constrained fix against known truth |
+| `test_recording` | format parsing, name round-trip, 2xi16/2xf32 file read, missing-file error |
+| `test_channel` | init/free lifecycle, PRN validation, code_sp rounding, state machine (idle→acq→idle backoff), signal params, nav init |
+| `test_logger` | init, level filtering, sim time, file mirroring, semantic macros, gnss_log callback/level/userdata |
+| `test_receiver` | init/free lifecycle, missing file, multi-PRN, config propagation, code_sp consistency, tiny-file run, and the sample-rate decode conformance gate |
 
-### Integration tests (`tests/validation/`)
+Per-binary case counts are printed by each binary's own Unity summary
+(`N Tests 0 Failures`) and are deliberately not duplicated here: a hand-copied count
+column is what let this section document a `test_fft` that has never existed in
+`tests/unit/`, and quote 6 cases for `test_receiver` when it now has 9.
+
+The rate gate in `test_receiver` classifies every measured `--fs` and asserts the init
+warning is emitted at 2.560 MS/s and absent at 4.092 MS/s, capturing stderr with
+`dup`/`dup2` so the emission itself is under test rather than only the status field.
+
+### Validation / integration (`tests/validation/` — 9 files)
 
 | test | description |
 |---|---|
 | `test_gen_recv` | **libgnss-gen-e1b → receiver**: generator's I/NAV encoder + PHY synthesizer → receiver's full decode chain. Built automatically when `../libgnss-gen-e1b` is present. |
-| `test_sdr_sim_recv` | **galileo-sdr-sim → receiver**: reads a pre-generated `ishort` file and runs the receiver's full pipeline. Requires a signal file argument. |
+| `test_acq_false_lock` | a noise-only stream must admit none of the 36 channels; the same stream carrying one real carrier must admit exactly that one |
+| `test_half_rate_guard` | a forced one-step (125 Hz) false lock must be restored by the guard, not by the loop filters |
+| `test_acq_residual_ghost` | the admission bar must sit above what a dead replica's residual hump measures |
+| `test_acq_code_phase_sweep`, `test_acq_capture_phase_sweep` | acquisition across a phase ladder; see each file's header for what it asserts |
 
-`examples/gen` writes a synthetic multi-SV E1-B `2xf32` recording for exercising
-the CLI end to end.
+`test_sdr_sim_recv` (**galileo-sdr-sim → receiver**, pre-generated `ishort` input) is
+compiled but **not registered with ctest**, because it needs a signal-file argument.
+
+`examples/gen` writes a synthetic multi-SV E1-B `2xf32` recording for exercising the CLI
+end to end. `gen --check-eph`, registered as `gen_fixture_ephemeris`, validates that the
+ephemeris fixture it broadcasts survives I/NAV encode→decode and still passes
+`e1b_ephemeris_is_valid` — a fixture that sets a field the encoder never transmits
+otherwise produces recordings that decode every page and still yield no valid ephemeris.
