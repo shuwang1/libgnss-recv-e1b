@@ -3,6 +3,8 @@
 #include "constants.h"
 #include "viterbi.h"   /* libgnss-coding: inav_viterbi_hamming_decode */
 
+#include <stdio.h>    /* E1B_NAV_DUMP diagnostic */
+#include <stdlib.h>   /* getenv */
 #include <string.h>
 #include <math.h>
 
@@ -305,6 +307,29 @@ static int push_symbol(e1b_inav_t *nav, uint8_t sym, e1b_inav_word_t *out)
         nav->hits_truncated = true;  /* spacing stats over this are a lower bound */
     uint8_t frame114[114];
     decode_page_part(nav->buf, pol, alt, parity0, frame114);
+
+    /* Opt-in diagnostic (payload-vs-ambiguity investigation), enabled with
+     * E1B_NAV_DUMP and bounded so it cannot flood. Its job is to separate "the
+     * 240 payload symbols are wrong" from "the payload was decoded under the
+     * wrong (pol,alt) ambiguity" -- the health counters cannot tell those apart
+     * from outside the decoder. Read-only: it prints state the decoder already
+     * computed and assigns no decoder variable. Inert unless the variable is
+     * set, and inertness is checked against a zero-instrumentation build. */
+    {
+        static int nav_dump_budget = -1;
+        if (nav_dump_budget < 0)
+            nav_dump_budget = getenv("E1B_NAV_DUMP") ? 600 : 0;
+        if (nav_dump_budget > 0) {
+            nav_dump_budget--;
+            fprintf(stderr, "[NAVDUMP] prn=%d hit=%u idx=%lu pol=%u alt=%u par0=%u frame=",
+                    nav->prn, nav->n_hits, (unsigned long)nav->n_seen,
+                    (unsigned)pol, (unsigned)alt, (unsigned)parity0);
+            for (int b = 0; b < 114; b++)
+                fputc('0' + (frame114[b] & 1), stderr);
+            fputc('\n', stderr);
+        }
+    }
+
     /* drain the consumed 250-symbol part */
     int rem = nav->nbuf - E1B_INAV_PAGE_PART_SYMBOLS;
     memmove(nav->buf, nav->buf + E1B_INAV_PAGE_PART_SYMBOLS, (size_t)rem);
