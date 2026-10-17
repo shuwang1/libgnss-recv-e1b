@@ -174,6 +174,12 @@ foreach(app_src ${APP_SRCS})
     endif()
 endforeach()
 
+# The generator's own fixture must survive I/NAV encode->decode. Without this a
+# fixture field the encoder never transmits (sqrtA, once) makes every recording
+# gen writes broadcast a zero semi-major axis, and no run of the receiver can
+# produce a valid ephemeris -- while every test stays green.
+add_test(NAME gen_fixture_ephemeris COMMAND gen --check-eph)
+
 # --- Unit Tests ---
 # --- Applications ---
 file(GLOB UNIT_TEST_SRCS "tests/unit/*.c")
