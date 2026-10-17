@@ -200,6 +200,10 @@ void test_nav_health_counters_on_a_valid_page(void) {
     TEST_ASSERT_EQUAL_INT(1, got);                    /* word type 1 completed */
     TEST_ASSERT_EQUAL_UINT(500, nav.symbols_fed);     /* co-located emitter ran */
     TEST_ASSERT_EQUAL_UINT(2, nav.preamble_hits);     /* one per page-part */
+    TEST_ASSERT_EQUAL_UINT(2, nav.n_hits);
+    TEST_ASSERT_EQUAL_UINT(250, nav.hit_idx[0]);      /* window fills at symbol 250 */
+    TEST_ASSERT_EQUAL_UINT(500, nav.hit_idx[1]);      /* next part exactly 250 later */
+    TEST_ASSERT_FALSE(nav.hits_truncated);
     TEST_ASSERT_EQUAL_UINT(1, nav.parts_even);
     TEST_ASSERT_EQUAL_UINT(0, nav.parts_odd_orphan);
     TEST_ASSERT_EQUAL_UINT(1, nav.crc_attempts);
@@ -234,8 +238,33 @@ void test_nav_health_counters_explain_a_corrupted_page(void) {
     TEST_ASSERT_TRUE(nav.crc_fail > 0 || nav.parts_odd_orphan > 0);
 }
 
+/* Control arm for the spacing statistic. A stream with no I/NAV in it still
+ * produces preamble matches, because a 10-symbol pattern has a ~4 x 2^-10
+ * false-alarm rate per tested window position. Those hits must NOT sit
+ * E1B_INAV_PAGE_PART_SYMBOLS apart, or d250 could not convict anything. A
+ * deterministic LCG, so the counts are reproducible rather than sampled. */
+void test_nav_health_hit_spacing_separates_noise_from_framing(void) {
+    e1b_inav_t nav;
+    e1b_inav_init(&nav, 12);
+    uint32_t s = 12345u;
+    for (int i = 0; i < 20000; i++) {
+        s = s * 1103515245u + 12345u;
+        e1b_inav_feed(&nav, ((s >> 16) & 1u) ? 1.0 : -1.0, 1.0 + i * 4e-3, 0.0);
+    }
+    TEST_ASSERT_EQUAL_UINT(20000, nav.symbols_fed);   /* it really was fed */
+    TEST_ASSERT_TRUE(nav.n_hits > 0);                 /* false alarms do occur */
+    TEST_ASSERT_EQUAL_UINT(0, nav.words_ok);
+    TEST_ASSERT_EQUAL_UINT(0, nav.crc_ok);
+    unsigned long d250 = 0;
+    for (unsigned k = 1; k < nav.n_hits; k++)
+        if ((unsigned long)nav.hit_idx[k] - nav.hit_idx[k - 1]
+                == E1B_INAV_PAGE_PART_SYMBOLS) d250++;
+    TEST_ASSERT_EQUAL_UINT(0, d250);                  /* noise never mimics the cadence */
+}
+
 int main(void) {
     UNITY_BEGIN();
+    RUN_TEST(test_nav_health_hit_spacing_separates_noise_from_framing);
     RUN_TEST(test_crc24q_zeros);
     RUN_TEST(test_crc24q_deterministic);
     RUN_TEST(test_crc24q_single_bit_sensitivity);

@@ -31,15 +31,31 @@ void e1b_receiver_report_human(const e1b_receiver_t *rx, FILE *out)
      * 250-symbol window never aligned; pream>0 with crc==0 means page-parts did
      * not pair (orphan); crc>0 with crc_no==crc means bit errors past Viterbi. */
     fprintf(out, "\n----- nav decode health (cumulative over the run) -----\n");
-    fprintf(out, "%-4s %-9s %-6s %-6s %-7s %-6s %-6s %-6s %-6s\n",
-            "SV", "syms_fed", "pream", "even", "orphan", "crc", "crc_ok", "crc_no", "words");
+    fprintf(out, "%-4s %-9s %-6s %-6s %-7s %-6s %-6s %-6s %-6s %-5s %-6s %-6s %-5s\n",
+            "SV", "syms_fed", "pream", "even", "orphan", "crc", "crc_ok", "crc_no", "words",
+            "d250", "dmin", "dmax", "trnc");
     for (int i = 0; i < rx->n_chans; i++) {
         const E1B_Channel_t *c = &rx->chans[i];
         if (c->nav.symbols_fed == 0) continue;
-        fprintf(out, "E%02d  %-9lu %-6lu %-6lu %-7lu %-6lu %-6lu %-6lu %-6lu\n",
+        /* Spacing between consecutive preamble hits. Real page-parts are exactly
+         * E1B_INAV_PAGE_PART_SYMBOLS apart, while a 10-symbol match has a
+         * ~4 x 2^-10 false-alarm rate per tested window position, so d250 near
+         * pream-1 means real framing and d250 near 0 means the hits are noise.
+         * trnc=yes marks a run whose hits overflowed the array, making d250 a
+         * lower bound rather than a total. */
+        unsigned long d250 = 0, dmin = 0, dmax = 0;
+        for (unsigned k = 1; k < c->nav.n_hits; k++) {
+            unsigned long d = (unsigned long)c->nav.hit_idx[k]
+                            - (unsigned long)c->nav.hit_idx[k - 1];
+            if (d == E1B_INAV_PAGE_PART_SYMBOLS) d250++;
+            if (k == 1 || d < dmin) dmin = d;
+            if (k == 1 || d > dmax) dmax = d;
+        }
+        fprintf(out, "E%02d  %-9lu %-6lu %-6lu %-7lu %-6lu %-6lu %-6lu %-6lu %-5lu %-6lu %-6lu %-5s\n",
                 c->prn, c->nav.symbols_fed, c->nav.preamble_hits, c->nav.parts_even,
                 c->nav.parts_odd_orphan, c->nav.crc_attempts, c->nav.crc_ok,
-                c->nav.crc_fail, c->nav.words_ok);
+                c->nav.crc_fail, c->nav.words_ok, d250, dmin, dmax,
+                c->nav.hits_truncated ? "yes" : "no");
     }
 }
 

@@ -21,6 +21,7 @@
 
 #define E1B_INAV_PREAMBLE_LEN 10
 #define E1B_INAV_PAGE_PART_SYMBOLS 250   /* preamble(10) + 240 FEC symbols       */
+#define E1B_INAV_MAX_HITS 256            /* preamble-hit indices retained per channel */
 
 typedef struct {
     uint8_t word_type;
@@ -62,6 +63,16 @@ typedef struct {
     unsigned long crc_attempts;     /* 228-bit pages formed and CRC-checked   */
     unsigned long crc_ok;           /* CRC matched                            */
     unsigned long crc_fail;         /* CRC mismatched                         */
+
+    /* Symbol index (n_seen) at each preamble hit, in order. A 10-symbol match
+     * has a ~4 x 2^-10 false-alarm rate per tested window position, so a hit
+     * count alone cannot separate real framing from noise: real page-parts are
+     * exactly E1B_INAV_PAGE_PART_SYMBOLS apart, false alarms are not. Bounded,
+     * with truncation recorded -- a spacing statistic over a truncated array is
+     * a lower bound, not a total. */
+    uint32_t hit_idx[E1B_INAV_MAX_HITS];
+    unsigned n_hits;
+    bool hits_truncated;
 
     int prn;
 } e1b_inav_t;

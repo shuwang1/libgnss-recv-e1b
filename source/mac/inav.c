@@ -299,6 +299,10 @@ static int push_symbol(e1b_inav_t *nav, uint8_t sym, e1b_inav_word_t *out)
         return 0;
     }
     nav->preamble_hits++;   /* a 250-symbol page-part candidate was found */
+    if (nav->n_hits < E1B_INAV_MAX_HITS)
+        nav->hit_idx[nav->n_hits++] = (uint32_t)nav->n_seen;
+    else
+        nav->hits_truncated = true;  /* spacing stats over this are a lower bound */
     uint8_t frame114[114];
     decode_page_part(nav->buf, pol, alt, parity0, frame114);
     /* drain the consumed 250-symbol part */
