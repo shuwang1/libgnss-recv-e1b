@@ -12,18 +12,25 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Werror=incompatible-pointer-types")
 
 # Build options
 option(FLOAT_CARR_PHASE "Use high-precision floating-point carrier phase instead of fixed-point" OFF)
-option(ENABLE_COVERAGE "Enable C++ code coverage reporting" OFF)
+option(ENABLE_COVERAGE "Enable C code coverage reporting" OFF)
 option(BUILD_TESTS "Build unit tests" ON)
 
 if(ENABLE_COVERAGE)
-    message(STATUS "Coverage reporting enabled")
+    # This is a C-only project (project(... C)), so CMAKE_CXX_COMPILER_ID is empty
+    # here. The old guard tested it, never matched, and ENABLE_COVERAGE=ON silently
+    # added no instrumentation while still printing "Coverage reporting enabled".
+    if(NOT CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        message(FATAL_ERROR "ENABLE_COVERAGE=ON needs GCC or Clang; C compiler id is '${CMAKE_C_COMPILER_ID}'")
+    endif()
+    add_compile_options(--coverage -O0 -g)
+    add_link_options(--coverage)
+    message(STATUS "Coverage instrumentation enabled for ${CMAKE_C_COMPILER_ID}: --coverage -O0 -g")
 
-    # Add flags to GCC/Clang compilers
-    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-        add_compile_options(--coverage -O0 -g)
-        add_link_options(--coverage)
-    else()
-        message(WARNING "Coverage is only supported on GCC/Clang")
+    # Fail the configure rather than ship an uninstrumented "coverage" build, which
+    # is exactly how this went unnoticed.
+    get_directory_property(_cov_compile_options COMPILE_OPTIONS)
+    if(NOT _cov_compile_options MATCHES "--coverage")
+        message(FATAL_ERROR "ENABLE_COVERAGE=ON but --coverage is absent from COMPILE_OPTIONS: ${_cov_compile_options}")
     endif()
 endif()
 
