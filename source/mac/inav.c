@@ -254,15 +254,23 @@ static int assemble(e1b_inav_t *nav, const uint8_t *frame114, e1b_inav_word_t *o
     if (frame114[0] == 0) {                 /* even page part: hold it */
         memcpy(nav->pending, frame114, 114);
         nav->have_pending = true;
+        nav->parts_even++;
         return 0;
     }
-    if (!nav->have_pending) return 0;        /* odd without even */
+    if (!nav->have_pending) {                /* odd without even */
+        nav->parts_odd_orphan++;
+        return 0;
+    }
     uint8_t page[228];
     memcpy(&page[0], nav->pending, 114);
     memcpy(&page[114], frame114, 114);
     nav->have_pending = false;
-    if (crc24_calcq_bits(page, 196) != bits_to_u32(&page[196], 24))
+    nav->crc_attempts++;
+    if (crc24_calcq_bits(page, 196) != bits_to_u32(&page[196], 24)) {
+        nav->crc_fail++;
         return 0;
+    }
+    nav->crc_ok++;
     memcpy(&out->bits[0], &page[2], 112);    /* Data k */
     memcpy(&out->bits[112], &page[116], 16); /* Data j */
     out->word_type = (uint8_t)bits_to_u32(&out->bits[0], 6);
@@ -279,6 +287,7 @@ static int push_symbol(e1b_inav_t *nav, uint8_t sym, e1b_inav_word_t *out)
     }
     nav->buf[nav->nbuf++] = sym & 1;
     nav->n_seen++;
+    nav->symbols_fed++;
     if (nav->nbuf < E1B_INAV_PAGE_PART_SYMBOLS)
         return 0;
 
@@ -289,6 +298,7 @@ static int push_symbol(e1b_inav_t *nav, uint8_t sym, e1b_inav_word_t *out)
         nav->nbuf--;
         return 0;
     }
+    nav->preamble_hits++;   /* a 250-symbol page-part candidate was found */
     uint8_t frame114[114];
     decode_page_part(nav->buf, pol, alt, parity0, frame114);
     /* drain the consumed 250-symbol part */

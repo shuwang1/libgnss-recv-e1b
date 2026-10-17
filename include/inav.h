@@ -43,6 +43,26 @@ typedef struct {
     double anchor_trk_phase; /* trk_phase (s) at the anchored TOW edge        */
 
     unsigned long words_ok;  /* CRC-valid words decoded                       */
+
+    /* Nav-health counters. Cumulative over the whole run and deliberately NOT
+     * cleared by e1b_inav_reset(): a channel may re-lock many times (a weak SV
+     * cycling the LOST threshold does), and the question is whether any page-part
+     * ever framed, not whether the last lock did. They separate the three ways a
+     * decode can end with words_ok == 0:
+     *   symbols_fed >> preamble_hits   the 250-symbol window never aligns
+     *   preamble_hits >> crc_attempts  page-parts fail to pair (odd orphaned)
+     *   crc_attempts >> crc_ok         Viterbi output fails CRC-24Q
+     * crc_ok must equal words_ok; a divergence means these counters are wrong.
+     * symbols_fed is the co-located emitter: if it is also 0, the decoder was
+     * never fed and a zero elsewhere proves nothing. */
+    unsigned long symbols_fed;      /* symbols pushed (one per 4 ms prompt)   */
+    unsigned long preamble_hits;    /* match_preamble() returned 1            */
+    unsigned long parts_even;       /* page-part held as the even half        */
+    unsigned long parts_odd_orphan; /* odd page-part arrived with none held   */
+    unsigned long crc_attempts;     /* 228-bit pages formed and CRC-checked   */
+    unsigned long crc_ok;           /* CRC matched                            */
+    unsigned long crc_fail;         /* CRC mismatched                         */
+
     int prn;
 } e1b_inav_t;
 

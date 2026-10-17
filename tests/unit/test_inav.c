@@ -169,6 +169,71 @@ void test_encode_decode_word_roundtrip(void) {
     TEST_ASSERT_TRUE(fabs(dst.af[0] - src.af[0]) < 1e-9);
 }
 
+/* ---- B(ii): nav decode health counters ----
+ * A valid page is 500 symbols: two 250-symbol page-parts, so one word. The
+ * counters must account for every symbol and every stage, because their whole
+ * purpose is to say *where* a decode died. If the perfect case does not score at
+ * the good end, they have no dynamic range and cannot convict anything. */
+static void nav_health_fixture(e1b_inav_t *nav, uint8_t page500[500]) {
+    ephem_t e;
+    e1b_ephemeris_init(&e, 12);
+    e.iode = 42; e.sqrtA = sqrt(29600000.0); e.A = 29600000.0;
+    e.ecc = 1.5e-4; e.inc0 = 0.96; e.M0 = 0.5; e.OMG0 = 0.3; e.aop = -1.0;
+    e.OMGd = -5e-9; e.deltan = 2.6e-9; e.af[0] = 1e-4;
+    e.toe.sec = 36000; e.toc.sec = 36000; e.toe.week = 1234; e.tow = 36030;
+
+    e1b_inav_word_t w;
+    e1b_inav_encode_word(&e, 1, &w);
+    e1b_inav_encode_page(&w, page500);
+    e1b_inav_init(nav, 12);
+}
+
+void test_nav_health_counters_on_a_valid_page(void) {
+    e1b_inav_t nav;
+    uint8_t page[500];
+    nav_health_fixture(&nav, page);
+
+    int got = 0;
+    for (int i = 0; i < 500; i++)
+        got = e1b_inav_feed(&nav, page[i] ? 1.0 : -1.0, 1.0 + i * 4e-3, 0.0);
+
+    TEST_ASSERT_EQUAL_INT(1, got);                    /* word type 1 completed */
+    TEST_ASSERT_EQUAL_UINT(500, nav.symbols_fed);     /* co-located emitter ran */
+    TEST_ASSERT_EQUAL_UINT(2, nav.preamble_hits);     /* one per page-part */
+    TEST_ASSERT_EQUAL_UINT(1, nav.parts_even);
+    TEST_ASSERT_EQUAL_UINT(0, nav.parts_odd_orphan);
+    TEST_ASSERT_EQUAL_UINT(1, nav.crc_attempts);
+    TEST_ASSERT_EQUAL_UINT(1, nav.crc_ok);
+    TEST_ASSERT_EQUAL_UINT(0, nav.crc_fail);
+    TEST_ASSERT_EQUAL_UINT(nav.words_ok, nav.crc_ok); /* documented invariant */
+}
+
+/* Both preambles left intact, the FEC payloads wrecked: the counters must show
+ * that pages were framed and then rejected, rather than reporting zeros that
+ * could equally mean "never fed". Every 3rd payload symbol is flipped (~33%):
+ * at every 16th (~15 flips per 240-symbol part, 6.25%) the K=7 r=1/2 Viterbi
+ * still corrected the whole page and this arm asserted 0 words against a real 1. */
+void test_nav_health_counters_explain_a_corrupted_page(void) {
+    e1b_inav_t nav;
+    uint8_t page[500];
+    nav_health_fixture(&nav, page);
+
+    for (int part = 0; part < 2; part++)
+        for (int k = 12; k < 250; k += 3)
+            page[part * 250 + k] ^= 1;
+
+    for (int i = 0; i < 500; i++)
+        e1b_inav_feed(&nav, page[i] ? 1.0 : -1.0, 1.0 + i * 4e-3, 0.0);
+
+    TEST_ASSERT_EQUAL_UINT(500, nav.symbols_fed);
+    TEST_ASSERT_EQUAL_UINT(0, nav.words_ok);
+    TEST_ASSERT_EQUAL_UINT(0, nav.crc_ok);
+    TEST_ASSERT_EQUAL_UINT(nav.words_ok, nav.crc_ok);
+    TEST_ASSERT_TRUE(nav.preamble_hits > 0);
+    /* the counters must name the stage that failed, not just record nothing */
+    TEST_ASSERT_TRUE(nav.crc_fail > 0 || nav.parts_odd_orphan > 0);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_crc24q_zeros);
@@ -183,5 +248,7 @@ int main(void) {
     RUN_TEST(test_encode_word_type_field);
     RUN_TEST(test_encode_page_preamble);
     RUN_TEST(test_encode_decode_word_roundtrip);
+    RUN_TEST(test_nav_health_counters_on_a_valid_page);
+    RUN_TEST(test_nav_health_counters_explain_a_corrupted_page);
     return UNITY_END();
 }
