@@ -3,6 +3,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>   /* dup/dup2/close: capturing stderr around init */
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -157,6 +158,90 @@ void test_receiver_run_tiny_file(void) {
     remove(path);
 }
 
+/* ---- B(i): sample-rate I/NAV decode conformance ----
+ * The warning goes to stderr, so capture it: asserting only the status field
+ * would leave the emission itself untested, which is how -v went inert. */
+static const char *init_with_captured_stderr(double fs, e1b_fs_decode_status_t *status) {
+    static char buf[2048];
+    const char *path = make_temp_ishort(100000);
+    const char *cap = "/tmp/test_recv_warn.txt";
+    e1b_receiver_config_t cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.path = path;
+    cfg.fmt = E1B_IQ_2XI16;
+    cfg.fs = fs;
+    cfg.prns[0] = 1;
+    cfg.n_prns = 1;
+
+    FILE *sink = fopen(cap, "w");
+    TEST_ASSERT_NOT_NULL(sink);
+    fflush(stderr);
+    int saved = dup(fileno(stderr));
+    dup2(fileno(sink), fileno(stderr));
+
+    e1b_receiver_t rx;
+    int rc = e1b_receiver_init(&rx, &cfg);
+
+    fflush(stderr);
+    dup2(saved, fileno(stderr));
+    close(saved);
+    fclose(sink);
+
+    TEST_ASSERT_EQUAL_INT(0, rc);
+    *status = rx.fs_decode_status;
+    e1b_receiver_free(&rx);
+    remove(path);
+
+    sink = fopen(cap, "r");
+    size_t n = sink ? fread(buf, 1, sizeof buf - 1, sink) : 0;
+    buf[n] = '\0';
+    if (sink) fclose(sink);
+    remove(cap);
+    return buf;
+}
+
+void test_receiver_fs_decode_status_matches_measurements(void) {
+    e1b_fs_decode_status_t st;
+    init_with_captured_stderr(4092000.0, &st);
+    TEST_ASSERT_EQUAL_INT(E1B_FS_DECODE_VALIDATED, st);
+    init_with_captured_stderr(4091999.999, &st);   /* what "--fs 4.092M" parses to */
+    TEST_ASSERT_EQUAL_INT(E1B_FS_DECODE_VALIDATED, st);
+    init_with_captured_stderr(5115000.0, &st);
+    TEST_ASSERT_EQUAL_INT(E1B_FS_DECODE_VALIDATED, st);
+    init_with_captured_stderr(6138000.0, &st);
+    TEST_ASSERT_EQUAL_INT(E1B_FS_DECODE_VALIDATED, st);
+    init_with_captured_stderr(2046000.0, &st);
+    TEST_ASSERT_EQUAL_INT(E1B_FS_DECODE_PARTIAL, st);
+    init_with_captured_stderr(2560000.0, &st);
+    TEST_ASSERT_EQUAL_INT(E1B_FS_DECODE_FAILED, st);
+    init_with_captured_stderr(3069000.0, &st);
+    TEST_ASSERT_EQUAL_INT(E1B_FS_DECODE_FAILED, st);
+    init_with_captured_stderr(3200000.0, &st);
+    TEST_ASSERT_EQUAL_INT(E1B_FS_DECODE_FAILED, st);
+    init_with_captured_stderr(8184000.0, &st);
+    TEST_ASSERT_EQUAL_INT(E1B_FS_DECODE_UNMEASURED, st);
+}
+
+void test_receiver_warns_when_decode_not_validated(void) {
+    e1b_fs_decode_status_t st;
+    const char *out = init_with_captured_stderr(2560000.0, &st);
+    TEST_ASSERT_NOT_NULL(strstr(out, "WARNING"));
+    TEST_ASSERT_NOT_NULL(strstr(out, "2560000"));
+    TEST_ASSERT_NOT_NULL(strstr(out, "NOT to decode I/NAV"));
+    TEST_ASSERT_NOT_NULL(strstr(out, "almanac PVT path is unaffected"));
+}
+
+void test_receiver_silent_when_decode_validated(void) {
+    e1b_fs_decode_status_t st;
+    const char *out = init_with_captured_stderr(4092000.0, &st);
+    /* Not strlen==0: the vendored code logger writes its own DEBUG lines here and
+     * this binary does not quiet it. The claim under test is the absence of the
+     * rate warning, so assert exactly that. */
+    TEST_ASSERT_EQUAL_INT(E1B_FS_DECODE_VALIDATED, st);
+    TEST_ASSERT_NULL(strstr(out, "WARNING"));
+    TEST_ASSERT_NULL(strstr(out, "I/NAV"));
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_receiver_init_valid);
@@ -165,5 +250,8 @@ int main(void) {
     RUN_TEST(test_receiver_config_copied);
     RUN_TEST(test_receiver_code_sp);
     RUN_TEST(test_receiver_run_tiny_file);
+    RUN_TEST(test_receiver_fs_decode_status_matches_measurements);
+    RUN_TEST(test_receiver_warns_when_decode_not_validated);
+    RUN_TEST(test_receiver_silent_when_decode_validated);
     return UNITY_END();
 }

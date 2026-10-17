@@ -8,6 +8,48 @@
 #include "satellite_pvt.h"
 #include "pvt_engine.h"
 
+/* === sample-rate conformance for the I/NAV decode layer ===
+ * Measured end to end on synthetic captures at 50-60 dB-Hz, so these are not
+ * sensitivity limits: at 2.560 MS/s the receiver acquires and tracks 5 live
+ * satellites for 150 s and decodes 0 pages, while the same generator at
+ * 4.092 MS/s decodes 5/5 pages and 29-34 CRC-valid words per SV.
+ *   VALIDATED  4.092 / 5.115 / 6.138 MS/s   5/5 pages on every SV
+ *   PARTIAL    2.046 MS/s                   5/5 on one SV, 2/5 and 0/5 on the others
+ *   FAILED     2.560 / 3.069 / 3.200 MS/s   no page decoded
+ * Anything else is UNMEASURED, which is deliberately not reported as safe.
+ * The cause is not localized: two candidate mechanisms were tested and refuted
+ * (integer samples-per-BOC-sub-chip -- 5.115 MS/s is 2.5 and decodes cleanly;
+ * and C/N0 -- the 55 dB-Hz synthetic fails identically to live 37-42 dB-Hz).
+ * Acquisition and tracking are validated at every rate above, and the almanac
+ * PVT path does not consume I/NAV at all, so this warns rather than refuses. */
+static const double fs_decode_validated[] = { 4092000.0, 5115000.0, 6138000.0 };
+static const double fs_decode_partial[]   = { 2046000.0 };
+static const double fs_decode_failed[]    = { 2560000.0, 3069000.0, 3200000.0 };
+
+/* 10 Hz tolerance: the CLI parses "4.092M" to 4091999.999... in double, and the
+ * nearest two entries in these tables are 477 kHz apart, so this cannot
+ * mis-classify a listed rate or swallow an unlisted one. */
+static bool fs_in_table(double fs, const double *tab, size_t n)
+{
+    for (size_t i = 0; i < n; i++)
+        if (fabs(fs - tab[i]) <= 10.0) return true;
+    return false;
+}
+
+static e1b_fs_decode_status_t e1b_fs_decode_status(double fs)
+{
+    if (fs_in_table(fs, fs_decode_validated,
+                    sizeof fs_decode_validated / sizeof fs_decode_validated[0]))
+        return E1B_FS_DECODE_VALIDATED;
+    if (fs_in_table(fs, fs_decode_partial,
+                    sizeof fs_decode_partial / sizeof fs_decode_partial[0]))
+        return E1B_FS_DECODE_PARTIAL;
+    if (fs_in_table(fs, fs_decode_failed,
+                    sizeof fs_decode_failed / sizeof fs_decode_failed[0]))
+        return E1B_FS_DECODE_FAILED;
+    return E1B_FS_DECODE_UNMEASURED;
+}
+
 int e1b_receiver_init(e1b_receiver_t *rx, const e1b_receiver_config_t *cfg)
 {
     memset(rx, 0, sizeof(*rx));
@@ -16,6 +58,24 @@ int e1b_receiver_init(e1b_receiver_t *rx, const e1b_receiver_config_t *cfg)
         return -1;
 
     rx->code_sp = (int)llround(cfg->fs * E1B_E1_CODE_PERIOD);
+
+    /* Warn rather than refuse: acquisition and tracking are validated at every
+     * rate in these tables, and the almanac PVT path does not consume I/NAV, so a
+     * 2.560 MS/s RTL-SDR capture is still useful. Straight to stderr because
+     * main-cli silences the logger unless -v is given. */
+    rx->fs_decode_status = e1b_fs_decode_status(cfg->fs);
+    if (rx->fs_decode_status != E1B_FS_DECODE_VALIDATED) {
+        const char *why =
+            rx->fs_decode_status == E1B_FS_DECODE_FAILED  ? "is measured NOT to decode I/NAV" :
+            rx->fs_decode_status == E1B_FS_DECODE_PARTIAL ? "decodes I/NAV only partially (measured)" :
+                                                            "has no I/NAV decode measurement";
+        fprintf(stderr,
+                "WARNING: fs=%.0f Hz %s. Acquisition and tracking still work and the "
+                "almanac PVT path is unaffected, but decoded ephemerides should be "
+                "expected to be absent. Decode-validated rates: 4.092, 5.115, 6.138 MS/s.\n",
+                cfg->fs, why);
+    }
+
     rx->n_chans = cfg->n_prns;
     rx->chans = (E1B_Channel_t *)calloc((size_t)rx->n_chans, sizeof(E1B_Channel_t));
     if (!rx->chans) return -1;

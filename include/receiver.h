@@ -32,6 +32,18 @@ typedef struct {
     double target_alt;         /* target altitude in meters */
 } e1b_receiver_config_t;
 
+/* I/NAV decode conformance at a requested sample rate, measured end to end on a
+ * synthetic capture (5/5 pages and 29-34 CRC-valid words per SV). Acquisition
+ * and tracking are validated at every rate in these tables; only the
+ * navigation-message layer differs, and the almanac PVT path does not depend on
+ * it at all -- which is why this warns instead of refusing to run. */
+typedef enum {
+    E1B_FS_DECODE_VALIDATED = 0,  /* measured: full 5/5 decode       */
+    E1B_FS_DECODE_PARTIAL,        /* measured: some SVs, some pages  */
+    E1B_FS_DECODE_FAILED,         /* measured: no page decoded       */
+    E1B_FS_DECODE_UNMEASURED      /* no measurement either way       */
+} e1b_fs_decode_status_t;
+
 typedef struct {
     e1b_receiver_config_t cfg;
     e1b_recording_t rec;
@@ -42,6 +54,7 @@ typedef struct {
     long off_samples;
     double data_sec;      /* stream seconds processed              */
     void *pvt_engine;     /* pointer to e1b_pvt_engine_t           */
+    e1b_fs_decode_status_t fs_decode_status;  /* set by init from cfg.fs */
 } e1b_receiver_t;
 
 /* Set up channels + open the recording. Returns 0 on success, -1 on error. */
