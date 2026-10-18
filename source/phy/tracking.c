@@ -26,7 +26,9 @@
 #define CN0_MEAN_ALPHA 0.2
 #define B_FLL_WIDE     10.0
 #define B_FLL_NARROW   2.0
-#define B_PLL          10.0
+#define B_PLL_WIDE     10.0
+#define B_PLL_NARROW   5.0
+#define T_PLL_SETTLE   1.5   /* wide-PLL settling window (s) after FLL hand-off */
 #define B_DLL          0.5
 #define CN0_THRESHOLD_LOST   22.0
 
@@ -204,11 +206,20 @@ static void run_pll( E1B_Tracking_t *trk, Complex_t p, double code_sec )
     /* Two-quadrant BPSK-insensitive Costas discriminator in radians [-pi/2, +pi/2] */
     float err_phase_rad = pll_costas_2q_estimate_phase_error(pf);
 
+    /* Adaptive PLL bandwidth: wide during pull-in/settling (first T_PLL_SETTLE
+     * seconds of tracking), narrow once phase-locked.  Halving B_PLL from 10
+     * to 5 Hz reduces the phase-error variance by 3 dB, which is the margin
+     * needed for I/NAV decode at low sample rates (2.046 MS/s) where the
+     * correlator's phase resolution is coarser.  The wide window covers the
+     * FLL hand-off transient (FLL runs for T_FPULLIN=1 s, PLL takes over with
+     * residual frequency error that needs a wider loop to absorb). */
+    double b_pll = trk_elapsed(trk, code_sec) < T_PLL_SETTLE ? B_PLL_WIDE : B_PLL_NARROW;
+
     /* Standard 2nd-order bilinear z-transform NCO with the Costas wrap
      * range (+/-pi/2) for the phase-error delta. */
     PLL_Config_t pll_cfg = {
         .T = code_sec,
-        .pll_bw = (float)B_PLL
+        .pll_bw = (float)b_pll
     };
     float phase_err[2] = { (float)trk->err_phase, err_phase_rad };
     float nco_rad_s = pll_nco_wrapped(&pll_cfg, phase_err, M_PI_F / 2.0f);
@@ -405,10 +416,12 @@ void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
 
     ch->meas.cn0 = trk->cn0;
 
-    if (ch->verbose && trk->num_periods % 250 == 0)
-        LOG_I("E%02d: TRCK ts=%.2f cn0=%.1f dopp=%.1f code_off_us=%.3f trim_ns=%.2f words=%lu",
+    if (ch->verbose && trk->num_periods % 250 == 0) {
+        double b_pll = trk_elapsed(trk, code_sec) < T_PLL_SETTLE ? B_PLL_WIDE : B_PLL_NARROW;
+        LOG_I("E%02d: TRCK ts=%.2f cn0=%.1f dopp=%.1f code_off_us=%.3f trim_ns=%.2f pll_bw=%.0f words=%lu",
               ch->prn, ch->ts_sec, trk->cn0, trk->doppler_hz,
-              trk->code_off_sec * 1e6, trk->code_rate_trim * 1e9, ch->nav.words_ok);
+              trk->code_off_sec * 1e6, trk->code_rate_trim * 1e9, b_pll, ch->nav.words_ok);
+    }
 
     if (trk->cn0 < CN0_THRESHOLD_LOST)
         e1b_channel_idle_start(ch);

@@ -30,6 +30,7 @@ typedef struct {
 
 typedef struct {
     uint8_t buf[600];        /* symbol search buffer (0/1)                    */
+    float   soft[600];       /* soft symbol buffer (prompt real part, LLR)   */
     int nbuf;
     uint64_t n_seen;         /* total symbols ever pushed (for (-1)^n parity) */
     uint8_t pending[114];    /* held even page-part frame                     */

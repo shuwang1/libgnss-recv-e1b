@@ -19,10 +19,11 @@ IQ samples ──▶ Acquisition ──▶ Tracking ──▶ I/NAV decode ─�
 
 Galileo E1-B only:
 - **Acquisition** — FFT code-phase × Doppler search (BOC(1,1) replica), CN0 estimate.
-- **Tracking** — carrier FLL + Costas PLL, code DLL with a PI rate-trim integrator,
+- **Tracking** — carrier FLL + Costas PLL with **adaptive bandwidth** (wide during
+  pull-in, narrow once phase-locked), code DLL with a PI rate-trim integrator,
   carrier-aided code loop, and the Galileo **half-symbol-rate false-lock monitor**.
 - **I/NAV decode** — page-part sync (resolving the Costas 180° and half-rate (−1)ⁿ
-  ambiguities) → 30×8 de-interleave → K=7 rate-1/2 Viterbi → CRC-24Q → word types
+  ambiguities) → 30×8 de-interleave → **soft-decision** K=7 rate-1/2 Viterbi → CRC-24Q → word types
   1–5 → ephemeris + GST transmit-time anchor.
 - **Output** — per-SV `(trk_phase, code_off, doppler, cn0, carrier_cyc)` measurements,
   decoded ephemeris and a GST `t_tx`, as JSON or a human table.

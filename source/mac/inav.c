@@ -236,16 +236,27 @@ static int match_preamble(const uint8_t *syms, uint8_t parity0, uint8_t *pol_o, 
     return 0;
 }
 
-/* Strip preamble, undo ambiguity, de-interleave + Viterbi -> 114-bit frame. */
-static void decode_page_part(const uint8_t *part, uint8_t pol, uint8_t alt,
+/* Strip preamble, undo ambiguity, de-interleave + soft Viterbi -> 114-bit frame.
+ * The soft buffer carries the raw prompt real parts.  Sign convention: the hard
+ * buffer stores (prompt >= 0) ? 1 : 0, so positive prompt → sym=1 → bit 1.
+ * For the soft Viterbi LLR (positive = bit 0 likely), the LLR must be negated:
+ * LLR = -prompt_re.  Ambiguity correction is a sign flip (XOR in hard domain
+ * becomes negation in LLR domain). */
+static void decode_page_part(const uint8_t *part, const float *soft_part,
+                             uint8_t pol, uint8_t alt,
                              uint8_t parity0, uint8_t *frame114)
 {
-    uint8_t encoded[240], deint[240], bits120[120];
-    for (int j = 0; j < 240; j++)
-        encoded[j] = part[E1B_INAV_PREAMBLE_LEN + j] ^ pol
-                   ^ (alt & ((parity0 + (uint8_t)j) & 1));
-    e1b_inav_deinterleave(encoded, deint);
-    inav_viterbi_hamming_decode(deint, 120, bits120);
+    float soft_llr[240], deint[240];
+    for (int j = 0; j < 240; j++) {
+        float s = -soft_part[E1B_INAV_PREAMBLE_LEN + j];
+        /* Hard-domain XOR with correction bit → LLR sign flip */
+        uint8_t corr = pol ^ (alt & ((parity0 + (uint8_t)j) & 1));
+        if (corr) s = -s;
+        soft_llr[j] = s;
+    }
+    inav_deinterleave_float(soft_llr, deint);
+    uint8_t bits120[120];
+    viterbi_soft_llr_decode(deint, 120, bits120, 35, NULL);
     memcpy(frame114, bits120, 114);
 }
 
@@ -280,14 +291,18 @@ static int assemble(e1b_inav_t *nav, const uint8_t *frame114, e1b_inav_word_t *o
 }
 
 /* push one symbol; returns 1 (and fills *out) on a CRC-valid word */
-static int push_symbol(e1b_inav_t *nav, uint8_t sym, e1b_inav_word_t *out)
+static int push_symbol(e1b_inav_t *nav, uint8_t sym, float soft_val,
+                       e1b_inav_word_t *out)
 {
     if (nav->nbuf >= (int)sizeof(nav->buf)) {
         /* safety: should not happen (buf drains at each part) */
         memmove(nav->buf, nav->buf + 1, (size_t)(nav->nbuf - 1));
+        memmove(nav->soft, nav->soft + 1, (size_t)(nav->nbuf - 1) * sizeof(float));
         nav->nbuf--;
     }
-    nav->buf[nav->nbuf++] = sym & 1;
+    nav->buf[nav->nbuf] = sym & 1;
+    nav->soft[nav->nbuf] = soft_val;
+    nav->nbuf++;
     nav->n_seen++;
     nav->symbols_fed++;
     if (nav->nbuf < E1B_INAV_PAGE_PART_SYMBOLS)
@@ -297,6 +312,7 @@ static int push_symbol(e1b_inav_t *nav, uint8_t sym, e1b_inav_word_t *out)
     uint8_t pol, alt;
     if (!match_preamble(nav->buf, parity0, &pol, &alt)) {
         memmove(nav->buf, nav->buf + 1, (size_t)(nav->nbuf - 1));
+        memmove(nav->soft, nav->soft + 1, (size_t)(nav->nbuf - 1) * sizeof(float));
         nav->nbuf--;
         return 0;
     }
@@ -306,7 +322,7 @@ static int push_symbol(e1b_inav_t *nav, uint8_t sym, e1b_inav_word_t *out)
     else
         nav->hits_truncated = true;  /* spacing stats over this are a lower bound */
     uint8_t frame114[114];
-    decode_page_part(nav->buf, pol, alt, parity0, frame114);
+    decode_page_part(nav->buf, nav->soft, pol, alt, parity0, frame114);
 
     /* Opt-in diagnostic (payload-vs-ambiguity investigation), enabled with
      * E1B_NAV_DUMP and bounded so it cannot flood. Its job is to separate "the
@@ -333,6 +349,7 @@ static int push_symbol(e1b_inav_t *nav, uint8_t sym, e1b_inav_word_t *out)
     /* drain the consumed 250-symbol part */
     int rem = nav->nbuf - E1B_INAV_PAGE_PART_SYMBOLS;
     memmove(nav->buf, nav->buf + E1B_INAV_PAGE_PART_SYMBOLS, (size_t)rem);
+    memmove(nav->soft, nav->soft + E1B_INAV_PAGE_PART_SYMBOLS, (size_t)rem * sizeof(float));
     nav->nbuf = rem;
     return assemble(nav, frame114, out);
 }
@@ -341,7 +358,7 @@ int e1b_inav_feed(e1b_inav_t *nav, double prompt_re, double ts_sec, double trk_p
 {
     uint8_t sym = (prompt_re >= 0.0) ? 1 : 0;
     e1b_inav_word_t word;
-    if (!push_symbol(nav, sym, &word))
+    if (!push_symbol(nav, sym, (float)prompt_re, &word))
         return 0;
 
     nav->words_ok++;
