@@ -418,9 +418,12 @@ void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
 
     if (ch->verbose && trk->num_periods % 250 == 0) {
         double b_pll = trk_elapsed(trk, code_sec) < T_PLL_SETTLE ? B_PLL_WIDE : B_PLL_NARROW;
-        LOG_I("E%02d: TRCK ts=%.2f cn0=%.1f dopp=%.1f code_off_us=%.3f trim_ns=%.2f pll_bw=%.0f words=%lu",
+        double prompt_pwr = cd_norm_sqr(p);
+        double noise_pwr = cd_norm_sqr(nz);
+        LOG_I("E%02d: TRCK ts=%.2f cn0=%.1f dopp=%.1f code_off_us=%.3f trim_ns=%.2f pll_bw=%.0f words=%lu prompt_pwr=%.6e noise_pwr=%.6e",
               ch->prn, ch->ts_sec, trk->cn0, trk->doppler_hz,
-              trk->code_off_sec * 1e6, trk->code_rate_trim * 1e9, b_pll, ch->nav.words_ok);
+              trk->code_off_sec * 1e6, trk->code_rate_trim * 1e9, b_pll, ch->nav.words_ok,
+              prompt_pwr, noise_pwr);
     }
 
     if (trk->cn0 < CN0_THRESHOLD_LOST)
