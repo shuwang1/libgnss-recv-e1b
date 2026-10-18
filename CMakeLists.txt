@@ -179,6 +179,11 @@ foreach(app_src ${APP_SRCS})
         add_test(NAME ${app_name} COMMAND ${app_name})
         target_link_libraries(${app_name} PRIVATE unity)
     endif()
+    # e2etest runs a 36 s synthetic end-to-end; the default 30 s ctest timeout
+    # is not enough.
+    if(${app_name} STREQUAL "e2etest")
+        set_tests_properties(e2etest PROPERTIES TIMEOUT 90)
+    endif()
 endforeach()
 
 # The generator's own fixture must survive I/NAV encode->decode. Without this a
@@ -234,6 +239,9 @@ if(EXISTS ${GEN_DIR}/source/phy/e1b_signal_waveforms.c)
         ${CMAKE_CURRENT_SOURCE_DIR}/lib/libgnss-util/include)
     target_link_libraries(test_gen_recv PRIVATE libgnss-recv-e1b-core gnss-gen-e1b-phy)
     add_test(NAME test_gen_recv COMMAND test_gen_recv)
+    # test_gen_recv runs a 38 s generator-to-receiver integration; the default
+    # 30 s ctest timeout is not enough.
+    set_tests_properties(test_gen_recv PROPERTIES TIMEOUT 120)
 
     # Acquisition must find a satellite at every code phase within the period.
     # RED until the code-phase blind zone is fixed -- see the file header for the
