@@ -25,7 +25,7 @@ No Makefile — use CMake directly.
 - `include/` — public headers (one `.h` per module)
 - `source/` — implementations (one `.c` per header)
 - `examples/` — CLI app (`main-cli.c`) + hermetic test programs
-- `tests/unit/` — Unity unit tests (7 files, auto-discovered by CMake glob)
+- `tests/unit/` — Unity unit tests (12 files, auto-discovered by CMake glob)
 - `tests/validation/` — integration tests (generator → receiver)
 - `lib/` — vendored deps: libgnss-codes, libgnss-coding, pffft, log, unity
 
@@ -46,7 +46,7 @@ No Makefile — use CMake directly.
 ## Testing
 
 ```sh
-cd build && ctest --output-on-failure     # 13 tests: 4 hermetic + 9 unit
+cd build && ctest --output-on-failure     # 23 tests: 12 unit + 6 integration + 5 acquisition sweeps
 ```
 
 New unit tests: drop a `test_*.c` file in `tests/unit/` — CMake globs it automatically.
