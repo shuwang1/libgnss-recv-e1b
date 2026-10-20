@@ -13,36 +13,39 @@
 #include "logger.h"   /* libgnss-util logging */
 #include "galileo_almanac.h"
 #include "pvt_engine.h"
+#include "gnss_cli_recv.h"
 
-static double parse_hz(const char *s)
+/* Receiver-specific flags not in the universal table */
+static bool s_invert_spectrum = false;
+static bool s_exit_on_eph = false;
+
+static int e1b_custom_handler(int flag, const char *long_name,
+                              const char *value, void *user_data)
 {
-    char *end = NULL;
-    double v = strtod(s, &end);
-    if (end && (*end == 'k' || *end == 'K')) v *= 1e3;
-    else if (end && (*end == 'm' || *end == 'M')) v *= 1e6;
-    else if (end && (*end == 'g' || *end == 'G')) v *= 1e9;
-    return v;
+    (void)value; (void)user_data;
+    if (flag == 'x') {
+        s_exit_on_eph = true;
+        return 0;
+    }
+    if (long_name && strcmp(long_name, "invert") == 0) {
+        s_invert_spectrum = true;
+        return 0;
+    }
+    return 1; /* reject unknown flags */
 }
 
 static void usage(const char *prog)
 {
+    gnss_cli_recv_print_usage(prog);
     fprintf(stderr,
-        "usage: %s -f <file> -t <fmt> [options]\n"
-        "  -f <file>       IQ recording path\n"
-        "  -t <fmt>        2xf32|2xi16|2xi16-be|2xi8|rtlsdr-file|i8|4bit|2bit|1bit\n"
-        "  --fs <hz>       sample rate (K/M/G suffix ok; default 4.092M)\n"
-        "  --fi <hz>       intermediate frequency (default 0)\n"
-        "  --sats a,b,c    restrict to these Galileo PRNs (default 1..36)\n"
-        "  --skip-sec <s>  start this far into the file\n"
-        "  --num-sec <s>   process at most this many seconds\n"
-        "  --invert        recording spectrum is inverted (high-side LO)\n"
-        "  -x              exit once every requested PRN has a valid ephemeris\n"
-        "  --json <path>   write JSON summary (- = stdout)\n"
-        "  --download-almanac download latest GSC Galileo XML almanac\n"
-        "  --almanac <path> load local Galileo XML almanac\n"
-        "  --alt <meters>  enforce altitude constraint in meters (default 100.0)\n"
-        "  -v              verbose per-SV LOCK/LOST/TRCK logging to stderr\n",
-        prog);
+        "\nrecv-e1b-specific options:\n"
+        "  --invert        Recording spectrum is inverted (high-side LO)\n"
+        "  -x              Exit once every requested PRN has a valid ephemeris\n"
+        "\n"
+        "Notes:\n"
+        "  -F/--format accepts: 2xf32|2xi16|2xi16-be|2xi8|rtlsdr-file|i8|4bit|2bit|1bit\n"
+        "  -P/--prns restricts to specific Galileo PRNs (default 1..36)\n"
+        "  -o/--json writes JSON summary (- = stdout)\n");
 }
 
 int main(int argc, char **argv)
@@ -57,54 +60,67 @@ int main(int argc, char **argv)
     const char *json_path = NULL;
     bool have_fmt = false;
 
-    for (int i = 1; i < argc; i++) {
-        const char *a = argv[i];
-        if (!strcmp(a, "-f") && i + 1 < argc) cfg.path = argv[++i];
-        else if (!strcmp(a, "-t") && i + 1 < argc) {
-            cfg.fmt = e1b_iq_format_from_str(argv[++i]);
-            have_fmt = true;
-        }
-        else if (!strcmp(a, "--fs") && i + 1 < argc) cfg.fs = parse_hz(argv[++i]);
-        else if (!strcmp(a, "--fi") && i + 1 < argc) cfg.fi = parse_hz(argv[++i]);
-        else if (!strcmp(a, "--skip-sec") && i + 1 < argc) cfg.skip_sec = atof(argv[++i]);
-        else if (!strcmp(a, "--num-sec") && i + 1 < argc) cfg.max_sec = atof(argv[++i]);
-        else if (!strcmp(a, "--invert")) cfg.invert_spectrum = true;
-        else if (!strcmp(a, "-x")) cfg.exit_on_eph = true;
-        else if (!strcmp(a, "-v")) cfg.verbose = true;
-        else if (!strcmp(a, "--json") && i + 1 < argc) json_path = argv[++i];
-        else if (!strcmp(a, "--download-almanac")) cfg.download_almanac = true;
-        else if (!strcmp(a, "--almanac") && i + 1 < argc) cfg.almanac_path = argv[++i];
-        else if (!strcmp(a, "--alt") && i + 1 < argc) {
-            cfg.enable_alt = true;
-            cfg.target_alt = atof(argv[++i]);
-        }
-        else if (!strcmp(a, "--sats") && i + 1 < argc) {
-            cfg.n_prns = 0;
-            char *tok = strtok(argv[++i], ",");
-            while (tok && cfg.n_prns < 64) {
-                int prn = atoi(tok);
-                if (prn >= 1 && prn <= 50) cfg.prns[cfg.n_prns++] = prn;
-                tok = strtok(NULL, ",");
-            }
-        }
-        else { fprintf(stderr, "unknown/incomplete arg: %s\n", a); usage(argv[0]); return 2; }
+    /* Parse command-line arguments using shared receiver CLI parser */
+    gnss_cli_recv_args_t args;
+    s_invert_spectrum = false;
+    s_exit_on_eph = false;
+
+    int rc = gnss_cli_recv_parse(argc, argv, &args, e1b_custom_handler, NULL);
+    if (rc == 1) { usage(argv[0]); return 0; }  /* -h/--help */
+    if (rc < 0)  { usage(argv[0]); return 2; }  /* error */
+
+    /* Map parsed arguments to receiver config */
+    if (args.file_set)
+        cfg.path = args.file;
+    if (args.format_set) {
+        cfg.fmt = e1b_iq_format_from_str(args.format);
+        have_fmt = true;
     }
+    if (args.fs_set)
+        cfg.fs = args.fs;
+    if (args.fi_set)
+        cfg.fi = args.fi;
+    if (args.skip_sec_set)
+        cfg.skip_sec = args.skip_sec;
+    if (args.num_sec_set)
+        cfg.max_sec = args.num_sec;
+    if (args.verbose)
+        cfg.verbose = true;
+    if (args.json_set)
+        json_path = args.json;
+    if (args.download_almanac)
+        cfg.download_almanac = true;
+    if (args.almanac_set)
+        cfg.almanac_path = args.almanac;
+    if (args.alt_set) {
+        cfg.enable_alt = true;
+        cfg.target_alt = args.alt;
+    }
+    if (args.prns_set) {
+        cfg.n_prns = args.num_prns;
+        for (int i = 0; i < args.num_prns; i++)
+            cfg.prns[i] = args.prns[i];
+    }
+
+    /* Apply receiver-specific flags from custom handler */
+    cfg.invert_spectrum = s_invert_spectrum;
+    cfg.exit_on_eph = s_exit_on_eph;
 
     if (cfg.download_almanac && !cfg.path) {
         galileo_almanac_t alm;
-        int rc = galileo_almanac_download_and_load(NULL, &alm);
-        if (rc == 0) {
+        int alm_rc = galileo_almanac_download_and_load(NULL, &alm);
+        if (alm_rc == 0) {
             fprintf(stdout, "Successfully downloaded Galileo almanac: %d satellites from '%s'\n",
                     alm.num_sats, alm.file_path);
             return 0;
         } else {
-            fprintf(stderr, "Failed to download Galileo almanac (status %d)\n", rc);
+            fprintf(stderr, "Failed to download Galileo almanac (status %d)\n", alm_rc);
             return 1;
         }
     }
 
     if (!cfg.path || !have_fmt) { usage(argv[0]); return 2; }
-    if (cfg.fmt == E1B_IQ_UNKNOWN) { fprintf(stderr, "unknown -t format\n"); return 2; }
+    if (cfg.fmt == E1B_IQ_UNKNOWN) { fprintf(stderr, "unknown -F format\n"); return 2; }
 
     /* logger_set_quiet() gates every level (logger.c), so a global quiet here
      * made the documented -v LOCK/LOST/TRCK output inert. Filter libgnss-codes'
