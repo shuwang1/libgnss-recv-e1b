@@ -1,4 +1,7 @@
 cmake_minimum_required(VERSION 3.10)
+if(POLICY CMP0079)
+    cmake_policy(SET CMP0079 NEW)
+endif()
 project(libgnss-recv-e1b C)
 
 # Set standard C flags
@@ -59,6 +62,12 @@ set(UNITY_DIR lib/libgnss-util)
 # this line carries BUILD_DEPLOY=ON forward and still fails; clear it once with
 # `cmake -B build -U BUILD_DEPLOY`. -DBUILD_DEPLOY=ON still opts back in.
 option(BUILD_DEPLOY "Build the vendored deps' deploy/XCFramework targets" OFF)
+
+# Submodules guard their tests with BUILD_TESTING (not our BUILD_TESTS).
+# Force it OFF so their test targets (test_ldpc, test_logger, …) do not
+# collide with identically-named targets in sibling submodules or our own
+# tests/unit/*.c glob.
+set(BUILD_TESTING OFF CACHE BOOL "Disable submodule tests" FORCE)
 
 add_subdirectory(lib/pffft)
 add_subdirectory(lib/libgnss-codes)
