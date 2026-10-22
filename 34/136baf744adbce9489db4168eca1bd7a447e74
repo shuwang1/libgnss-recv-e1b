@@ -1,0 +1,18 @@
+FORMAT_ALIAS_FIX_2026-10-21.md
+  h_7460ec9263103f 1-58
+source/recording.c
+  h_7460ec9263103f 11,13,16,18
+tests/unit/test_recording.c
+  h_7460ec9263103f 15,17,20,22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "34136baf744adbce9489db4168eca1bd7a447e74",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
