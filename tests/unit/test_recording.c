@@ -12,10 +12,14 @@ void tearDown(void) {}
 
 void test_format_from_str(void) {
     TEST_ASSERT_EQUAL_INT(E1B_IQ_2XF32,    e1b_iq_format_from_str("2xf32"));
+    TEST_ASSERT_EQUAL_INT(E1B_IQ_2XF32,    e1b_iq_format_from_str("cf32"));
     TEST_ASSERT_EQUAL_INT(E1B_IQ_2XI16,    e1b_iq_format_from_str("2xi16"));
+    TEST_ASSERT_EQUAL_INT(E1B_IQ_2XI16,    e1b_iq_format_from_str("ci16"));
     TEST_ASSERT_EQUAL_INT(E1B_IQ_2XI16_BE, e1b_iq_format_from_str("2xi16-be"));
     TEST_ASSERT_EQUAL_INT(E1B_IQ_2XI8,     e1b_iq_format_from_str("2xi8"));
+    TEST_ASSERT_EQUAL_INT(E1B_IQ_2XI8,     e1b_iq_format_from_str("ci8"));
     TEST_ASSERT_EQUAL_INT(E1B_IQ_RTLSDR,   e1b_iq_format_from_str("rtlsdr-file"));
+    TEST_ASSERT_EQUAL_INT(E1B_IQ_RTLSDR,   e1b_iq_format_from_str("cu8"));
     TEST_ASSERT_EQUAL_INT(E1B_IQ_I8,       e1b_iq_format_from_str("i8"));
     TEST_ASSERT_EQUAL_INT(E1B_IQ_4BIT,     e1b_iq_format_from_str("4bit"));
     TEST_ASSERT_EQUAL_INT(E1B_IQ_2BIT,     e1b_iq_format_from_str("2bit"));

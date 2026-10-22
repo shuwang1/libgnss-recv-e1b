@@ -8,10 +8,14 @@ e1b_iq_format_t e1b_iq_format_from_str(const char *s)
 {
     if (!s) return E1B_IQ_UNKNOWN;
     if (!strcmp(s, "2xf32"))       return E1B_IQ_2XF32;
+    if (!strcmp(s, "cf32"))        return E1B_IQ_2XF32;
     if (!strcmp(s, "2xi16"))       return E1B_IQ_2XI16;
+    if (!strcmp(s, "ci16"))        return E1B_IQ_2XI16;
     if (!strcmp(s, "2xi16-be"))    return E1B_IQ_2XI16_BE;
     if (!strcmp(s, "2xi8"))        return E1B_IQ_2XI8;
+    if (!strcmp(s, "ci8"))         return E1B_IQ_2XI8;
     if (!strcmp(s, "rtlsdr-file")) return E1B_IQ_RTLSDR;
+    if (!strcmp(s, "cu8"))         return E1B_IQ_RTLSDR;
     if (!strcmp(s, "i8"))          return E1B_IQ_I8;
     if (!strcmp(s, "4bit"))        return E1B_IQ_4BIT;
     if (!strcmp(s, "2bit"))        return E1B_IQ_2BIT;
