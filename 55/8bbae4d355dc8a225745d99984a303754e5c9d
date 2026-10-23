@@ -1,0 +1,14 @@
+e1b_performance_regression_resolution_2026-10-23.md
+  h_7460ec9263103f 1-82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "558bbae4d355dc8a225745d99984a303754e5c9d",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
