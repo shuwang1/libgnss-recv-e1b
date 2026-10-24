@@ -1,0 +1,14 @@
+tests/validation/test_acq_residual_ghost.c
+  h_7460ec9263103f 210-219,223-225,232-233,235-241
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1dff7a627f1654035ca9af29dd51baa48fadab49",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
