@@ -22,6 +22,8 @@ Galileo E1-B only:
 - **Tracking** — carrier FLL + Costas PLL with **adaptive bandwidth** (wide during
   pull-in, narrow once phase-locked), code DLL with a PI rate-trim integrator,
   carrier-aided code loop, and the Galileo **half-symbol-rate false-lock monitor**.
+  PLL and DLL are switchable between DEFAULT (current K&H + custom PI rate-trim),
+  Kaplan-Hegarty (standard), and Tustin (bilinear z-transform) formulations.
 - **I/NAV decode** — page-part sync (resolving the Costas 180° and half-rate (−1)ⁿ
   ambiguities) → 30×8 de-interleave → **soft-decision** K=7 rate-1/2 Viterbi → CRC-24Q → word types
   1–5 → ephemeris + GST transmit-time anchor.
