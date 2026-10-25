@@ -21,7 +21,7 @@ static double dll_tau(double disc_gain) { return 0.25 / (B_DLL * disc_gain); }
 /* === lifecycle === */
 
 int e1b_channel_init(E1B_Channel_t *ch, int prn, double fs, double fi,
-                    bool invert_spectrum, bool verbose)
+                    bool invert_spectrum, bool verbose, int loop_filter)
 {
     memset(ch, 0, sizeof(*ch));
     if (e1b_signal_e1b_init(&ch->sig, prn) != 0)
@@ -40,6 +40,16 @@ int e1b_channel_init(E1B_Channel_t *ch, int prn, double fs, double fi,
     ch->code_sp = (int)llround(fs * ch->code_sec);
     ch->tau_dll = dll_tau(DLL_DISC_GAIN_BOC);
     ch->state = E1B_ST_IDLE;
+
+    /* Initialize loop filter type selection */
+    ch->trk.loop_filter = (e1b_loop_filter_t)loop_filter;
+    
+    /* Initialize Tustin loop filter state if selected.
+     * Bandwidths match tracking.c: B_PLL_NARROW=5.0, B_DLL=0.5 */
+    if (ch->trk.loop_filter == E1B_LOOP_FILTER_TUSTIN) {
+        loop2_filter_init(&ch->trk.pll_tustin, 5.0, 1.0 / sqrt(2.0), 1.0);
+        loop2_filter_init(&ch->trk.dll_tustin, 0.5, 1.0 / sqrt(2.0), 1.0);
+    }
 
     /* Initialize libgnss-util acquisition compute workspace & config */
     ch->acq.cpt = acquisition_compute_create(ch->code_sp, E1B_DOPPLER_SPREAD_BINS);

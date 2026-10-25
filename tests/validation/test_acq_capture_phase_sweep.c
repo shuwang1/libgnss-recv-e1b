@@ -62,7 +62,7 @@ static int run_shift(const int16_t *iq, long total_samples, int code_sp,
     }
 
     E1B_Channel_t ch;
-    if (e1b_channel_init(&ch, TEST_PRN, FS, 0.0, false, false) != 0) {
+    if (e1b_channel_init(&ch, TEST_PRN, FS, 0.0, false, false, 0) != 0) {
         free(buf); free(win);
         return -1;
     }

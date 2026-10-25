@@ -98,7 +98,14 @@ void e1b_tracking_init( E1B_Tracking_t *trk )
     trk->corr.spacing_chip[3] = (float)NEUTRAL_CORR;
     trk->corr.carr_phase_cycle = 0.0;
     trk->corr.code_phase_chip = 0.0;
-
+    
+    /* Initialize loop filter type (default: CURRENT = K&H PLL + custom DLL) */
+    trk->loop_filter = E1B_LOOP_FILTER_DEFAULT;
+    
+    /* Initialize Tustin loop filter state if selected (will be set from channel config) */
+    if (trk->loop_filter == E1B_LOOP_FILTER_TUSTIN) {
+        /* Tustin init will be done when channel config is available */
+    }
 }
 
 static void advance_code_and_carrier_phase(
@@ -215,18 +222,31 @@ static void run_pll( E1B_Tracking_t *trk, Complex_t p, double code_sec )
      * residual frequency error that needs a wider loop to absorb). */
     double b_pll = trk_elapsed(trk, code_sec) < T_PLL_SETTLE ? B_PLL_WIDE : B_PLL_NARROW;
 
-    /* Standard 2nd-order bilinear z-transform NCO with the Costas wrap
-     * range (+/-pi/2) for the phase-error delta. */
-    PLL_Config_t pll_cfg = {
-        .T = code_sec,
-        .pll_bw = (float)b_pll
-    };
-    float phase_err[2] = { (float)trk->err_phase, err_phase_rad };
-    float nco_rad_s = pll_nco_wrapped(&pll_cfg, phase_err, M_PI_F / 2.0f);
-
-    /* Convert rad/s -> Hz for Doppler frequency tracking */
-    trk->doppler_hz += (double)nco_rad_s / (2.0 * M_PI);
-    trk->err_phase = (double)err_phase_rad;
+    if (trk->loop_filter == E1B_LOOP_FILTER_TUSTIN) {
+        // Tustin bilinear z-transform PLL
+        double pll_nco = loop2_filter_update(&trk->pll_tustin, (double)err_phase_rad, code_sec);
+        trk->doppler_hz += pll_nco / (2.0 * M_PI);
+    } else if (trk->loop_filter == E1B_LOOP_FILTER_KH) {
+        // Standard K&H PLL (pll_nco_wrapped with Costas wrap)
+        PLL_Config_t pll_cfg = {
+            .T = code_sec,
+            .pll_bw = (float)b_pll
+        };
+        float phase_err[2] = { (float)trk->err_phase, err_phase_rad };
+        float nco_rad_s = pll_nco_wrapped(&pll_cfg, phase_err, M_PI_F / 2.0f);
+        trk->doppler_hz += (double)nco_rad_s / (2.0 * M_PI);
+        trk->err_phase = (double)err_phase_rad;
+    } else {
+        // DEFAULT: Current implementation (K&H PLL with Costas wrap)
+        PLL_Config_t pll_cfg = {
+            .T = code_sec,
+            .pll_bw = (float)b_pll
+        };
+        float phase_err[2] = { (float)trk->err_phase, err_phase_rad };
+        float nco_rad_s = pll_nco_wrapped(&pll_cfg, phase_err, M_PI_F / 2.0f);
+        trk->doppler_hz += (double)nco_rad_s / (2.0 * M_PI);
+        trk->err_phase = (double)err_phase_rad;
+    }
 }
 
 static void run_dll (
@@ -249,20 +269,38 @@ static void run_dll (
     double t_u = code_sec * n;
 
     trk->disc_saturated_streak = (fabs(disc) > 0.5) ? trk->disc_saturated_streak + 1 : 0;
-    bool pull_in = trk->disc_saturated_streak >= 3;
-    double gain = pull_in ? 0.5 * tau_dll / t_u : B_DLL / 0.25;
+    
+    if (trk->loop_filter == E1B_LOOP_FILTER_TUSTIN) {
+        // Tustin bilinear z-transform DLL
+        double code_nco = loop2_filter_update(&trk->dll_tustin, err_code, t_u);
+        trk->code_off_sec -= code_nco * t_u;
+    } else if (trk->loop_filter == E1B_LOOP_FILTER_KH) {
+        // Standard K&H DLL (dll_2nd_order_nco)
+        DLL_Config_t dll_cfg = {
+            .T = (float)t_u,
+            .bw = (float)B_DLL
+        };
+        float code_err_arr[2] = { 0.0f, (float)err_code };  // K&H needs [prev, curr]
+        float code_adj = dll_2nd_order_nco(&dll_cfg, code_err_arr);
+        trk->code_off_sec -= (double)code_adj * t_u;
+    } else {
+        // DEFAULT: Current implementation (custom PI rate-trim DLL)
+        bool pull_in = trk->disc_saturated_streak >= 3;
+        double gain = pull_in ? 0.5 * tau_dll / t_u : B_DLL / 0.25;
 
-    double dclamp = disc < -0.3 ? -0.3 : (disc > 0.3 ? 0.3 : disc);
-    double err_learn = dclamp / 2.0 * code_sec / code_len;
-    if (trk_elapsed( trk, code_sec ) > T_FPULLIN)
-    {
-        trk->code_rate_trim -= 0.02 * B_DLL / tau_dll * err_learn * t_u;
-        trk->code_rate_trim *= 0.99;
-        if (trk->code_rate_trim > 20e-9) trk->code_rate_trim = 20e-9;
-        if (trk->code_rate_trim < -20e-9) trk->code_rate_trim = -20e-9;
+        double dclamp = disc < -0.3 ? -0.3 : (disc > 0.3 ? 0.3 : disc);
+        double err_learn = dclamp / 2.0 * code_sec / code_len;
+        if (trk_elapsed( trk, code_sec ) > T_FPULLIN)
+        {
+            trk->code_rate_trim -= 0.02 * B_DLL / tau_dll * err_learn * t_u;
+            trk->code_rate_trim *= 0.99;
+            if (trk->code_rate_trim > 20e-9) trk->code_rate_trim = 20e-9;
+            if (trk->code_rate_trim < -20e-9) trk->code_rate_trim = -20e-9;
+        }
+        trk->code_off_sec += trk->code_rate_trim * t_u;
+        trk->code_off_sec -= gain * err_code * t_u;
     }
-    trk->code_off_sec += trk->code_rate_trim * t_u;
-    trk->code_off_sec -= gain * err_code * t_u;
+    
     trk->sum_corr_e = 0.0;
     trk->sum_corr_l = 0.0;
 }

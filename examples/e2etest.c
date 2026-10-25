@@ -79,7 +79,7 @@ int main(void)
     }
 
     E1B_Channel_t ch;
-    e1b_channel_init(&ch, prn, fs, fi, false, true);
+    e1b_channel_init(&ch, prn, fs, fi, false, true, 0);
     e1b_channel_admit_acquisition(&ch);
 
     for (long k = 1; k < total_periods; k++) {

@@ -78,7 +78,7 @@ int main(void)
     }
 
     E1B_Channel_t ch;
-    if (e1b_channel_init(&ch, prn, fs, fi, false, true) != 0) { printf("chan init FAIL\n"); return 1; }
+    if (e1b_channel_init(&ch, prn, fs, fi, false, true, 0) != 0) { printf("chan init FAIL\n"); return 1; }
     e1b_channel_admit_acquisition(&ch);
 
     double lock_ts = 0.0, final_dopp = 0.0, verdict_dopp = -1.0;

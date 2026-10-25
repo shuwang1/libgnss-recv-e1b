@@ -11,7 +11,7 @@ void tearDown(void) {}
 
 void test_channel_init_valid(void) {
     E1B_Channel_t ch;
-    TEST_ASSERT_EQUAL_INT(0, e1b_channel_init(&ch, 12, 4.092e6, 0.0, false, false));
+    TEST_ASSERT_EQUAL_INT(0, e1b_channel_init(&ch, 12, 4.092e6, 0.0, false, false, 0));
     TEST_ASSERT_EQUAL_INT(12, ch.prn);
     TEST_ASSERT_TRUE(ch.fs == 4.092e6);
     TEST_ASSERT_TRUE(ch.fi == 0.0);
@@ -22,21 +22,21 @@ void test_channel_init_valid(void) {
 
 void test_channel_init_invalid_prn(void) {
     E1B_Channel_t ch;
-    TEST_ASSERT_EQUAL_INT(-1, e1b_channel_init(&ch, 0, 4.092e6, 0.0, false, false));
-    TEST_ASSERT_EQUAL_INT(-1, e1b_channel_init(&ch, 51, 4.092e6, 0.0, false, false));
+    TEST_ASSERT_EQUAL_INT(-1, e1b_channel_init(&ch, 0, 4.092e6, 0.0, false, false, 0));
+    TEST_ASSERT_EQUAL_INT(-1, e1b_channel_init(&ch, 51, 4.092e6, 0.0, false, false, 0));
 }
 
 void test_channel_code_sp_rounding(void) {
     /* fs = 4.092e6 is 4091999.999... in double; code_sp must be 16368, not 16367 */
     E1B_Channel_t ch;
-    e1b_channel_init(&ch, 1, 4.092e6, 0.0, false, false);
+    e1b_channel_init(&ch, 1, 4.092e6, 0.0, false, false, 0);
     TEST_ASSERT_EQUAL_INT(16368, ch.code_sp);
     e1b_channel_free(&ch);
 }
 
 void test_channel_code_sp_2484(void) {
     E1B_Channel_t ch;
-    e1b_channel_init(&ch, 1, 2.484e6, 0.0, false, false);
+    e1b_channel_init(&ch, 1, 2.484e6, 0.0, false, false, 0);
     TEST_ASSERT_EQUAL_INT(9936, ch.code_sp);
     e1b_channel_free(&ch);
 }
@@ -45,7 +45,7 @@ void test_channel_code_sp_2484(void) {
 
 void test_channel_initial_state_idle(void) {
     E1B_Channel_t ch;
-    e1b_channel_init(&ch, 5, 4.092e6, 0.0, false, false);
+    e1b_channel_init(&ch, 5, 4.092e6, 0.0, false, false, 0);
     TEST_ASSERT_EQUAL_INT(E1B_ST_IDLE, ch.state);
     TEST_ASSERT_FALSE(e1b_channel_is_tracking(&ch));
     TEST_ASSERT_FALSE(e1b_channel_is_acquiring(&ch));
@@ -54,14 +54,14 @@ void test_channel_initial_state_idle(void) {
 
 void test_channel_initial_wants_acq(void) {
     E1B_Channel_t ch;
-    e1b_channel_init(&ch, 5, 4.092e6, 0.0, false, false);
+    e1b_channel_init(&ch, 5, 4.092e6, 0.0, false, false, 0);
     TEST_ASSERT_TRUE(e1b_channel_wants_acq(&ch));
     e1b_channel_free(&ch);
 }
 
 void test_channel_ephemeris_incomplete(void) {
     E1B_Channel_t ch;
-    e1b_channel_init(&ch, 5, 4.092e6, 0.0, false, false);
+    e1b_channel_init(&ch, 5, 4.092e6, 0.0, false, false, 0);
     TEST_ASSERT_FALSE(e1b_channel_ephemeris_complete(&ch));
     e1b_channel_free(&ch);
 }
@@ -70,7 +70,7 @@ void test_channel_ephemeris_incomplete(void) {
 
 void test_channel_admit_acquisition(void) {
     E1B_Channel_t ch;
-    e1b_channel_init(&ch, 5, 4.092e6, 0.0, false, false);
+    e1b_channel_init(&ch, 5, 4.092e6, 0.0, false, false, 0);
     TEST_ASSERT_TRUE(e1b_channel_wants_acq(&ch));
 
     e1b_channel_admit_acquisition(&ch);
@@ -83,7 +83,7 @@ void test_channel_admit_acquisition(void) {
 
 void test_channel_wants_acq_only_when_idle(void) {
     E1B_Channel_t ch;
-    e1b_channel_init(&ch, 5, 4.092e6, 0.0, false, false);
+    e1b_channel_init(&ch, 5, 4.092e6, 0.0, false, false, 0);
     e1b_channel_admit_acquisition(&ch);
     /* now in ACQ state — wants_acq should be false even if set */
     ch.wants_acq = true;
@@ -95,7 +95,7 @@ void test_channel_wants_acq_only_when_idle(void) {
 
 void test_channel_idle_backoff(void) {
     E1B_Channel_t ch;
-    e1b_channel_init(&ch, 5, 4.092e6, 0.0, false, false);
+    e1b_channel_init(&ch, 5, 4.092e6, 0.0, false, false, 0);
     e1b_channel_admit_acquisition(&ch);
 
     /* process enough ACQ periods for T_ACQ (0.01 s) to elapse:
@@ -124,7 +124,7 @@ void test_channel_idle_backoff(void) {
 
 void test_channel_signal_params(void) {
     E1B_Channel_t ch;
-    e1b_channel_init(&ch, 9, 4.092e6, 0.0, false, false);
+    e1b_channel_init(&ch, 9, 4.092e6, 0.0, false, false, 0);
     TEST_ASSERT_TRUE(ch.fc == E1B_L1_HZ);
     TEST_ASSERT_TRUE(ch.code_sec == E1B_E1_CODE_PERIOD);
     TEST_ASSERT_EQUAL_INT(E1B_E1_CODE_LEN, ch.code_len);
@@ -135,7 +135,7 @@ void test_channel_signal_params(void) {
 
 void test_channel_nav_init(void) {
     E1B_Channel_t ch;
-    e1b_channel_init(&ch, 24, 4.092e6, 0.0, false, false);
+    e1b_channel_init(&ch, 24, 4.092e6, 0.0, false, false, 0);
     TEST_ASSERT_EQUAL_INT(24, ch.nav.prn);
     TEST_ASSERT_EQUAL_UINT(0, ch.nav.words_ok);
     TEST_ASSERT_FALSE(ch.nav.has_anchor);

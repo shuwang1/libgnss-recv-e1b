@@ -81,7 +81,7 @@ int e1b_receiver_init(e1b_receiver_t *rx, const e1b_receiver_config_t *cfg)
     if (!rx->chans) return -1;
     for (int i = 0; i < rx->n_chans; i++) {
         if (e1b_channel_init(&rx->chans[i], cfg->prns[i], cfg->fs, cfg->fi,
-                            cfg->invert_spectrum, cfg->verbose) != 0)
+                            cfg->invert_spectrum, cfg->verbose, cfg->loop_filter) != 0)
             return -1;
     }
     rx->window = (Complex_f_t *)malloc((size_t)2 * rx->code_sp * sizeof(Complex_f_t));

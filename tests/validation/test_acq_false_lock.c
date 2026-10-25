@@ -108,7 +108,7 @@ static admission_t run_prn(int prn, long periods, int code_sp, int with_signal,
     if (!w) { fprintf(stderr, "alloc FAIL\n"); exit(2); }
 
     E1B_Channel_t ch;
-    if (e1b_channel_init(&ch, prn, TEST_FS, TEST_FI, false, false) != 0) {
+    if (e1b_channel_init(&ch, prn, TEST_FS, TEST_FI, false, false, 0) != 0) {
         fprintf(stderr, "channel init FAIL (prn %d)\n", prn);
         free(w);
         exit(2);

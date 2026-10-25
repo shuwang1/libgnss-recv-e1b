@@ -30,6 +30,7 @@ typedef struct {
     bool download_almanac;     /* auto download latest GSC Galileo almanac */
     bool enable_alt;           /* enforce altitude constraint */
     double target_alt;         /* target altitude in meters */
+    int loop_filter;           /* 0 = current (K&H PLL + custom DLL), 1 = standard K&H, 2 = Tustin bilinear */
 } e1b_receiver_config_t;
 
 /* I/NAV decode conformance at a requested sample rate, measured end to end on a

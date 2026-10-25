@@ -18,8 +18,16 @@
 #include "signal.h"
 #include "inav.h"
 #include "correlators.h"
+#include "tracking_loop_nco.h"
 
 typedef enum { E1B_ST_IDLE = 0, E1B_ST_ACQ, E1B_ST_TRACK } e1b_state_t;
+
+/** @brief Loop filter type selection for E1B tracking loops. */
+typedef enum {
+    E1B_LOOP_FILTER_DEFAULT = 0, /**< Current implementation (K&H PLL + custom PI rate-trim DLL) */
+    E1B_LOOP_FILTER_KH = 1,      /**< Standard K&H for both PLL and DLL */
+    E1B_LOOP_FILTER_TUSTIN = 2   /**< Tustin bilinear z-transform for both PLL and DLL */
+} e1b_loop_filter_t;
 
 typedef double complex Complex_t;   /* double-precision complex */
 
@@ -91,6 +99,11 @@ typedef struct {
     double num_tx_codes;
     bool half_rate_checked;
 
+    /* Tustin loop filter state (active when loop_filter == E1B_LOOP_FILTER_TUSTIN) */
+    Loop2_State_t pll_tustin;   /**< Tustin PLL filter state */
+    Loop2_State_t dll_tustin;   /**< Tustin DLL filter state */
+    e1b_loop_filter_t loop_filter; /**< Loop filter type selection (default: CURRENT) */
+
 } E1B_Tracking_t;
 
 
@@ -142,7 +155,7 @@ typedef struct {
 
 /* Initialize a channel for `prn` at the given front-end params. Returns 0/-1. */
 int e1b_channel_init(E1B_Channel_t *ch, int prn, double fs, double fi,
-                    bool invert_spectrum, bool verbose);
+                    bool invert_spectrum, bool verbose, int loop_filter);
 void e1b_channel_free(E1B_Channel_t *ch);
 
 /* Process one 2-code-period window (2*code_sp samples) at stream time ts_sec. */

@@ -62,7 +62,7 @@ int main(void)
     }
 
     E1B_Channel_t ch;
-    if (e1b_channel_init(&ch, prn, fs, fi, false, true) != 0) { printf("chan init FAIL\n"); return 1; }
+    if (e1b_channel_init(&ch, prn, fs, fi, false, true, 0) != 0) { printf("chan init FAIL\n"); return 1; }
     /* born idle wanting to search — admit it immediately */
     e1b_channel_admit_acquisition(&ch);
 

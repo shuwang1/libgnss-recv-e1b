@@ -129,7 +129,7 @@ static int acquires_at(const Complex_f_t *base, long total_samples, int code_sp,
     memcpy(buf + tail, base, (size_t)shift * sizeof *buf);
 
     E1B_Channel_t ch;
-    if (e1b_channel_init(&ch, TEST_PRN, TEST_FS, 0.0, false, false) != 0) {
+    if (e1b_channel_init(&ch, TEST_PRN, TEST_FS, 0.0, false, false, 0) != 0) {
         free(buf);
         return -1;
     }
