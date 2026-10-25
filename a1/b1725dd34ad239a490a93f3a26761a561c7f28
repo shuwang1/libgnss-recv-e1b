@@ -1,0 +1,38 @@
+examples/e2etest.c
+  h_7460ec9263103f 82
+examples/synthtest.c
+  h_7460ec9263103f 65
+include/channel.h
+  h_7460ec9263103f 21,25-31,102-106,158
+include/receiver.h
+  h_7460ec9263103f 33
+source/channel.c
+  h_7460ec9263103f 24,44-53
+source/e1b_statemachine.c
+  h_7460ec9263103f 84
+source/phy/tracking.c
+  h_7460ec9263103f 101-108,225-249,272-301,303
+tests/unit/test_channel.c
+  h_7460ec9263103f 14,25-26,32,39,48,57,64,73,86,98,127,138
+tests/validation/test_acq_capture_phase_sweep.c
+  h_7460ec9263103f 65
+tests/validation/test_acq_code_phase_sweep.c
+  h_7460ec9263103f 132
+tests/validation/test_acq_false_lock.c
+  h_7460ec9263103f 111
+tests/validation/test_gen_recv.c
+  h_7460ec9263103f 139
+tests/validation/test_half_rate_guard.c
+  h_7460ec9263103f 81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a1b1725dd34ad239a490a93f3a26761a561c7f28",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
