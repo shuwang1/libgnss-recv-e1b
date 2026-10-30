@@ -256,7 +256,7 @@ static void decode_page_part(const uint8_t *part, const float *soft_part,
     }
     inav_deinterleave_float(soft_llr, deint);
     uint8_t bits120[120];
-    viterbi_soft_llr_decode(deint, 120, bits120, 35, NULL);
+    viterbi_soft_llr_decode_full(deint, 120, bits120, 35, NULL);
     memcpy(frame114, bits120, 114);
 }
 

@@ -92,6 +92,13 @@ int main(void)
     printf("  cn0=%.1f  words_ok=%lu  eph_pages=%d/5  mask=0x%02x  valid=%d  anchored=%d\n",
            ch.trk.cn0, ch.nav.words_ok, e1b_ephemeris_pages(e),
            e->eph_mask, e1b_ephemeris_is_valid(e), ch.nav.has_anchor);
+    printf("  preamble_hits=%lu  crc_attempts=%lu  crc_ok=%lu  crc_fail=%lu  parts_even=%lu  parts_odd_orphan=%lu\n",
+           (unsigned long)ch.nav.preamble_hits,
+           (unsigned long)ch.nav.crc_attempts,
+           (unsigned long)ch.nav.crc_ok,
+           (unsigned long)ch.nav.crc_fail,
+           (unsigned long)ch.nav.parts_even,
+           (unsigned long)ch.nav.parts_odd_orphan);
 
     int ok = 1;
     if (!e1b_ephemeris_is_valid(e)) { printf("  FAIL: no valid ephemeris\n"); ok = 0; }

@@ -145,6 +145,13 @@ static int run_receiver(const char *bin_path) {
                pages,
                valid,
                ch->nav.has_anchor);
+        printf("           preamble_hits=%lu  crc_attempts=%lu  crc_ok=%lu  crc_fail=%lu  parts_even=%lu  parts_odd_orphan=%lu\n",
+               (unsigned long)ch->nav.preamble_hits,
+               (unsigned long)ch->nav.crc_attempts,
+               (unsigned long)ch->nav.crc_ok,
+               (unsigned long)ch->nav.crc_fail,
+               (unsigned long)ch->nav.parts_even,
+               (unsigned long)ch->nav.parts_odd_orphan);
     }
 
     printf("\n  Summary: %d tracked satellites, %d decoded I/NAV words, %d complete ephemerides recovered.\n",
