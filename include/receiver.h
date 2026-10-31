@@ -46,6 +46,17 @@ typedef enum {
 } e1b_fs_decode_status_t;
 
 typedef struct {
+    double tow_s;
+    double lat_deg;
+    double lon_deg;
+    double alt_m;
+    double ecef[3];
+    double pdop;
+} e1b_json_fix_t;
+
+#define E1B_MAX_JSON_FIXES 512
+
+typedef struct {
     e1b_receiver_config_t cfg;
     e1b_recording_t rec;
     E1B_Channel_t *chans;
@@ -56,6 +67,8 @@ typedef struct {
     double data_sec;      /* stream seconds processed              */
     void *pvt_engine;     /* pointer to e1b_pvt_engine_t           */
     e1b_fs_decode_status_t fs_decode_status;  /* set by init from cfg.fs */
+    e1b_json_fix_t fixes[E1B_MAX_JSON_FIXES];
+    int n_fixes;
 } e1b_receiver_t;
 
 /* Set up channels + open the recording. Returns 0 on success, -1 on error. */

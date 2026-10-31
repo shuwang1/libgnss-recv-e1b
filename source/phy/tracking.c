@@ -175,7 +175,7 @@ static void tracking_compute_correlation (
     c->carr_cycle_per_sample = ( fi + trk->doppler_hz ) / fs;
     c->carr_phase_cycle = trk->phi;
     c->code_chip_per_sample = chips_per_sample;
-    c->code_phase_chip = ( trk->last_code_off_samples - code_idx ) * chips_per_sample;
+    c->code_phase_chip = -( trk->last_code_off_samples - code_idx ) * chips_per_sample;
 
     correlate_peln(c, window + lo, (size_t)n);
 
@@ -254,17 +254,28 @@ static void run_dll (
         double code_sec,
         int code_len,
         float tau_dll,
+        Complex_t p,
         Complex_t e,
         Complex_t l )
 {
     int n = (int)(T_DLL / code_sec);
     if (n < 1) n = 1;
-    trk->sum_corr_e += cd_norm(e);
-    trk->sum_corr_l += cd_norm(l);
+
+    /* Coherent dot-product discriminator: (E - L) * conj(P) cancels the
+     * +/-1 E1-B data bit in every 4 ms period while eliminating non-coherent
+     * squaring loss and MAI side-lobe bias. */
+    Complex_float_t e_cf = cf_of_cd(e), p_cf = cf_of_cd(p), l_cf = cf_of_cd(l);
+    Complex_float_t el = e_cf - l_cf;
+    double dot_el = (double)crealf(el * conjf(p_cf));
+    double p_pow  = (double)crealf(p_cf * conjf(p_cf));
+
+    trk->sum_corr_e += dot_el;
+    trk->sum_corr_l += p_pow;
     if (trk->num_periods % n != 0) return;
 
-    double ee = trk->sum_corr_e, ll = trk->sum_corr_l;
-    double disc = (ee - ll) / (ee + ll);
+    double sum_el  = trk->sum_corr_e;
+    double sum_pow = trk->sum_corr_l;
+    double disc = sum_el / (sum_pow + 1e-12);
     double err_code = disc / 2.0 * code_sec / code_len;
     double t_u = code_sec * n;
 
@@ -292,10 +303,7 @@ static void run_dll (
         double err_learn = dclamp / 2.0 * code_sec / code_len;
         if (trk_elapsed( trk, code_sec ) > T_FPULLIN)
         {
-            trk->code_rate_trim -= 0.02 * B_DLL / tau_dll * err_learn * t_u;
-            trk->code_rate_trim *= 0.99;
-            if (trk->code_rate_trim > 20e-9) trk->code_rate_trim = 20e-9;
-            if (trk->code_rate_trim < -20e-9) trk->code_rate_trim = -20e-9;
+            trk->code_rate_trim -= 0.25 * B_DLL / tau_dll * err_learn * t_u;
         }
         trk->code_off_sec += trk->code_rate_trim * t_u;
         trk->code_off_sec -= gain * err_code * t_u;
@@ -437,7 +445,7 @@ void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
         run_pll( trk, p, code_sec);
     }
 
-    run_dll( trk, code_sec, ch->code_len, ch->tau_dll, e, l );
+    run_dll( trk, code_sec, ch->code_len, ch->tau_dll, p, e, l );
     update_cn0( trk, &ch->mean_cn0, code_sec, p, nz );
 
     if (trk_elapsed( trk, code_sec ) >= T_NPULLIN)
