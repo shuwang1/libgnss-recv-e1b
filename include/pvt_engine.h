@@ -19,6 +19,7 @@
 #include "receiver.h"
 #include "galileo_almanac.h"
 #include "pvt_solver.h"
+#include "hatch_filter.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -50,6 +51,7 @@ typedef struct {
     e1b_pvt_fix_t last_fix;
     unsigned long fix_count;
     double approx_rx_tow;
+    gnss_hatch_bank_t hatch_bank; /**< Dual-gate carrier-smoothed code (Hatch filter) bank */
 } e1b_pvt_engine_t;
 
 /**

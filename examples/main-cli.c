@@ -18,13 +18,19 @@
 /* Receiver-specific flags not in the universal table */
 static bool s_invert_spectrum = false;
 static bool s_exit_on_eph = false;
+static const char *s_legacy_format = NULL;
 
 static int e1b_custom_handler(int flag, const char *long_name,
                               const char *value, void *user_data)
 {
-    (void)value; (void)user_data;
+    (void)user_data;
     if (flag == 'x') {
         s_exit_on_eph = true;
+        return 0;
+    }
+    if (flag == 't') {
+        if (!value) return 1;
+        s_legacy_format = value;
         return 0;
     }
     if (long_name && strcmp(long_name, "invert") == 0) {
@@ -64,21 +70,9 @@ int main(int argc, char **argv)
     gnss_cli_recv_args_t args;
     s_invert_spectrum = false;
     s_exit_on_eph = false;
+    s_legacy_format = NULL;
 
-    char *norm_argv[256];
-    int norm_argc = 0;
-    norm_argv[norm_argc++] = argv[0];
-    for (int i = 1; i < argc && norm_argc < 254; i++) {
-        if (strcmp(argv[i], "-t") == 0 && i + 1 < argc) {
-            norm_argv[norm_argc++] = (char *)"-F";
-            norm_argv[norm_argc++] = argv[++i];
-        } else {
-            norm_argv[norm_argc++] = argv[i];
-        }
-    }
-    norm_argv[norm_argc] = NULL;
-
-    int rc = gnss_cli_recv_parse(norm_argc, norm_argv, &args, e1b_custom_handler, NULL);
+    int rc = gnss_cli_recv_parse(argc, argv, &args, e1b_custom_handler, NULL);
     if (rc == 1) { usage(argv[0]); return 0; }  /* -h/--help */
     if (rc < 0)  { usage(argv[0]); return 2; }  /* error */
 
@@ -87,6 +81,9 @@ int main(int argc, char **argv)
         cfg.path = args.file;
     if (args.format_set) {
         cfg.fmt = e1b_iq_format_from_str(args.format);
+        have_fmt = true;
+    } else if (s_legacy_format) {
+        cfg.fmt = e1b_iq_format_from_str(s_legacy_format);
         have_fmt = true;
     }
     if (args.fs_set)

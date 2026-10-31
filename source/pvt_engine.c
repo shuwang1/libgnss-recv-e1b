@@ -42,6 +42,7 @@ int e1b_pvt_engine_init(e1b_pvt_engine_t *engine)
     memset(engine, 0, sizeof(*engine));
 
     galileo_almanac_init(&engine->alm);
+    gnss_hatch_bank_init(&engine->hatch_bank, 25, 2.5);
     engine->alm_loaded = false;
     engine->enable_alt_constraint = true;
     engine->target_alt_m = 100.0;
@@ -220,6 +221,7 @@ int e1b_pvt_engine_solve_epoch(
 
     /* 3. Build observation vector */
     pvt_obs_t obs[MAX_SATS];
+    memset(obs, 0, sizeof(obs));
     int num_obs = 0;
     int sats_used[MAX_SATS];
 
@@ -248,6 +250,7 @@ int e1b_pvt_engine_solve_epoch(
         double snr_linear = pow(10.0, fmax(20.0, cand->cn0) / 10.0);
         double variance = fmax(1.0, 1e7 / snr_linear);
 
+        const E1B_Channel_t *ch = &rx->chans[cand->ch_idx];
         obs[num_obs].pr = C_LIGHT * tau_meas;
         obs[num_obs].sv_x = sv_pos[0];
         obs[num_obs].sv_y = sv_pos[1];
@@ -255,6 +258,13 @@ int e1b_pvt_engine_solve_epoch(
         obs[num_obs].sv_dt = sv_clk;
         obs[num_obs].var = variance;
         obs[num_obs].is_galileo = false; /* pure Galileo constellation: 4-state [X,Y,Z,dt] */
+        obs[num_obs].prn = (uint32_t)cand->prn;
+        obs[num_obs].carrier_phase_cycles = -ch->meas.carrier_cyc;
+        obs[num_obs].doppler_hz = ch->meas.doppler_hz;
+        obs[num_obs].wavelength_m = C_LIGHT / 1575.42e6;
+        obs[num_obs].obs_time_s = rx_tow;
+        obs[num_obs].has_carrier_phase = false;
+        obs[num_obs].has_doppler = isfinite(ch->meas.doppler_hz);
         sats_used[num_obs] = cand->prn;
         num_obs++;
     }
@@ -264,7 +274,7 @@ int e1b_pvt_engine_solve_epoch(
         return -1;
     }
 
-    /* 4. Configure altitude-constrained WLS solver */
+    /* 4. Configure altitude-constrained WLS solver with carrier-smoothed code (Hatch filter) */
     pvt_config_t pvt_cfg = PVT_CONFIG_DEFAULT;
     pvt_cfg.enable_alt_constraint = engine->enable_alt_constraint;
     pvt_cfg.target_alt_m = engine->target_alt_m;
@@ -272,6 +282,7 @@ int e1b_pvt_engine_solve_epoch(
     pvt_cfg.init_xyz = engine->has_anchor_ecef ? engine->anchor_ecef : NULL;
     pvt_cfg.max_iterations = 15;
     pvt_cfg.conv_tol_m = 1e-4;
+    pvt_cfg.hatch_bank = &engine->hatch_bank;
 
     pvt_solution_t sol;
     int sol_rc = pvt_wls_solve_ex(obs, num_obs, &pvt_cfg, &sol);
