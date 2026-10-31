@@ -65,7 +65,20 @@ int main(int argc, char **argv)
     s_invert_spectrum = false;
     s_exit_on_eph = false;
 
-    int rc = gnss_cli_recv_parse(argc, argv, &args, e1b_custom_handler, NULL);
+    char *norm_argv[256];
+    int norm_argc = 0;
+    norm_argv[norm_argc++] = argv[0];
+    for (int i = 1; i < argc && norm_argc < 254; i++) {
+        if (strcmp(argv[i], "-t") == 0 && i + 1 < argc) {
+            norm_argv[norm_argc++] = (char *)"-F";
+            norm_argv[norm_argc++] = argv[++i];
+        } else {
+            norm_argv[norm_argc++] = argv[i];
+        }
+    }
+    norm_argv[norm_argc] = NULL;
+
+    int rc = gnss_cli_recv_parse(norm_argc, norm_argv, &args, e1b_custom_handler, NULL);
     if (rc == 1) { usage(argv[0]); return 0; }  /* -h/--help */
     if (rc < 0)  { usage(argv[0]); return 2; }  /* error */
 

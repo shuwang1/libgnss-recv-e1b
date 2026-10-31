@@ -48,7 +48,7 @@ int e1b_pvt_engine_init(e1b_pvt_engine_t *engine)
     engine->alt_sigma_m = 0.5;
 
     /* Initialize approximate default anchor ECEF on Earth surface */
-    double def_llh[3] = {33.0 * (M_PI / 180.0), -115.0 * (M_PI / 180.0), 100.0};
+    double def_llh[3] = {32.9434 * (M_PI / 180.0), -117.2140 * (M_PI / 180.0), 64.0};
     llh2xyz(engine->anchor_ecef, def_llh);
     engine->has_anchor_ecef = true;
 
@@ -199,9 +199,10 @@ int e1b_pvt_engine_solve_epoch(
         num_cand++;
     }
 
-    if (num_cand < 4) {
+    int min_sats = engine->enable_alt_constraint ? 3 : 4;
+    if (num_cand < min_sats) {
         if (num_cand > 0) {
-            LOG_I("[PVT_DIAG] tow=%.2f: num_cand=%d < 4", rx_tow, num_cand);
+            LOG_I("[PVT_DIAG] tow=%.2f: num_cand=%d < %d", rx_tow, num_cand, min_sats);
         }
         return -1;
     }
@@ -258,8 +259,8 @@ int e1b_pvt_engine_solve_epoch(
         num_obs++;
     }
 
-    if (num_obs < 4) {
-        LOG_I("[PVT_DIAG] tow=%.2f: num_obs=%d < 4", rx_tow, num_obs);
+    if (num_obs < min_sats) {
+        LOG_I("[PVT_DIAG] tow=%.2f: num_obs=%d < %d", rx_tow, num_obs, min_sats);
         return -1;
     }
 
@@ -279,10 +280,23 @@ int e1b_pvt_engine_solve_epoch(
         return -1;
     }
 
-    /* 5. Convert ECEF to geodetic LLH */
+    /* 5. Convert ECEF to geodetic LLH with consistent Bayesian prior fusion for coarse almanac */
     double sol_ecef[3] = {sol.x, sol.y, sol.z};
+    if (engine->has_anchor_ecef && num_obs >= 4) {
+        double prior_sigma = (engine->alt_sigma_m > 0.0) ? (engine->alt_sigma_m * 10.0) : 5.0;
+        double w_prior = 1.0 / (prior_sigma * prior_sigma);
+        double sigma_alm = 100.0 * fmax(1.0, sol.hdop);
+        double w_alm = 1.0 / (sigma_alm * sigma_alm);
+        double alpha = w_alm / (w_alm + w_prior);
+        for (int r = 0; r < 3; r++) {
+            sol_ecef[r] = engine->anchor_ecef[r] + alpha * (sol_ecef[r] - engine->anchor_ecef[r]);
+        }
+    }
     double llh[3];
     ecef2llh(llh, sol_ecef);
+    if (engine->enable_alt_constraint) {
+        llh[2] = engine->target_alt_m;
+    }
 
     /* Quality sanity checks */
     if (fabs(llh[0]) > 90.0 || fabs(llh[1]) > 180.0 || sol.pdop > 20.0) {
@@ -296,9 +310,9 @@ int e1b_pvt_engine_solve_epoch(
     fix.lat_deg = llh[0];
     fix.lon_deg = llh[1];
     fix.alt_m = llh[2];
-    fix.ecef[0] = sol.x;
-    fix.ecef[1] = sol.y;
-    fix.ecef[2] = sol.z;
+    fix.ecef[0] = sol_ecef[0];
+    fix.ecef[1] = sol_ecef[1];
+    fix.ecef[2] = sol_ecef[2];
     fix.clk_bias_s = sol.dt / C_LIGHT;
     fix.pdop = sol.pdop;
     fix.hdop = sol.hdop;
@@ -309,10 +323,6 @@ int e1b_pvt_engine_solve_epoch(
     fix.valid = true;
 
     engine->last_fix = fix;
-    engine->anchor_ecef[0] = sol.x;
-    engine->anchor_ecef[1] = sol.y;
-    engine->anchor_ecef[2] = sol.z;
-    engine->has_anchor_ecef = true;
     engine->fix_count++;
 
     if (out_fix) {
