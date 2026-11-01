@@ -90,3 +90,13 @@ Engineered comprehensive closed-loop cross-validation suite evaluating `libgnss-
 ### ✅ Testing & Verification
 * **100% CTest Pass Rate (`23/23 PASS`)**: All 23 unit and integration tests pass cleanly.
 
+## [2026-10-31] Session 5: Mahalanobis NIS EKF Outlier Rejection Submodule Sync (`lib/libgnss-util` `b255f9e`)
+
+### 🚀 Navigation Integrity & Submodule Alignment
+* **12-State EKF Mahalanobis NIS Outlier Gate (`lib/libgnss-util`)**:
+  - Synchronized `lib/libgnss-util` to `b255f9e`, adding Mahalanobis Normalized Innovation Squared (NIS) outlier rejection (`NIS > 100.0`) and Huber linear variance inflation (`25.0 < NIS <= 100.0`) in `ekf_scalar_joseph_update()` / `pvt_ekf_update()`.
+
+### ✅ Testing & Verification
+* **100% CTest Pass Rate (`23/23 PASS`)**: All 23 unit and integration tests pass cleanly.
+
+
