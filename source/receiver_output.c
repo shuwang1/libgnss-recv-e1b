@@ -6,6 +6,7 @@
 #include "pvt_solver.h"
 #include "output.h"
 #include "satellite_pvt.h"
+#include "gnss_recv_json.h"
 
 
 void e1b_receiver_report_human(const e1b_receiver_t *rx, FILE *out)
@@ -110,7 +111,7 @@ void e1b_receiver_report_json(const e1b_receiver_t *rx, FILE *out)
         const e1b_json_fix_t *f = &rx->fixes[i];
         fprintf(out, "%s\n    { \"tow_s\": %.3f, \"lat_deg\": %.8f, \"lon_deg\": %.8f, \"alt_m\": %.3f, "
                      "\"ecef\": [%.3f, %.3f, %.3f], \"pdop\": %.2f }",
-                (i > 0) ? "," : "", f->tow_s, f->lat_deg, f->lon_deg, f->alt_m,
+                (i > 0) ? "," : "", f->tow_s, f->lat_deg, gnss_normalize_lon_deg(f->lon_deg), f->alt_m,
                 f->ecef[0], f->ecef[1], f->ecef[2], f->pdop);
     }
     fprintf(out, "\n  ]\n}\n");

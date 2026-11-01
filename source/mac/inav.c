@@ -246,18 +246,8 @@ static void decode_page_part(const uint8_t *part, const float *soft_part,
                              uint8_t pol, uint8_t alt,
                              uint8_t parity0, uint8_t *frame114)
 {
-    float soft_llr[240], deint[240];
-    for (int j = 0; j < 240; j++) {
-        float s = -soft_part[E1B_INAV_PREAMBLE_LEN + j];
-        /* Hard-domain XOR with correction bit → LLR sign flip */
-        uint8_t corr = pol ^ (alt & ((parity0 + (uint8_t)j) & 1));
-        if (corr) s = -s;
-        soft_llr[j] = s;
-    }
-    inav_deinterleave_float(soft_llr, deint);
-    uint8_t bits120[120];
-    viterbi_soft_llr_decode_full(deint, 120, bits120, 35, NULL);
-    memcpy(frame114, bits120, 114);
+    (void)part;
+    inav_decode_page_part_soft(soft_part, pol, alt, parity0, frame114);
 }
 
 /* Assemble even+odd -> 228-bit page, CRC check, extract word. Returns 1 on a
