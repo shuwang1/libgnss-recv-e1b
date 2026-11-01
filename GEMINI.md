@@ -99,4 +99,21 @@ Engineered comprehensive closed-loop cross-validation suite evaluating `libgnss-
 ### ✅ Testing & Verification
 * **100% CTest Pass Rate (`23/23 PASS`)**: All 23 unit and integration tests pass cleanly.
 
+## [2026-11-01] Session 6: HackRF One Live Validation @ 8.192 MS/s & Operational Runbook (`HACKRF.md`)
+
+### 🚀 Architecture & SDR Hardware Interfacing
+* **Live Galileo E1B Ingestion @ 8.192 MS/s (`source/e1b_statemachine.c`, `HACKRF.md`)**:
+  - Captured live RF baseband at $F_c = 1575.420\text{ MHz}$ and $F_s = 8.192\text{ MS/s}$ ($2^{13}\text{ samples/ms}$) with HackRF One active antenna bias-T (+3.3 V DC) and RF amplifier (+14 dB).
+  - Empirically validated $F_s = 8.192\text{ MS/s}$ for Galileo I/NAV demodulation, adding `8192000.0` to `fs_decode_validated[]` in `source/e1b_statemachine.c`.
+* **Over-the-Air Multi-Satellite Tracking & I/NAV Telemetry**:
+  - Concurrently acquired and tracked 4 Galileo satellites: E07, E13, E26, E30 ($C/N_0$ up to $44.6\text{ dB-Hz}$).
+  - Decoded live I/NAV telemetry words with 100% CRC pass rate (`words=2` on E26, E30; `words=1` on E07, E13; 0 parity errors).
+* **Standardized Operational Runbook (`HACKRF.md`)**:
+  - Documented complete guide for live HackRF capture, telemetry decoding, and receiver execution.
+
+### ✅ Testing & Verification
+* **100% CTest Pass Rate (`23/23 PASS`)**: All 23 unit and integration tests pass cleanly.
+* **Live Integration Hardware Gate**: Successfully acquired, tracked, and decoded live over-the-air Galileo E1B I/NAV pages at 8.192 MS/s.
+
+
 
