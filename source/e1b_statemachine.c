@@ -170,6 +170,9 @@ void e1b_receiver_run(e1b_receiver_t *rx)
         return;
     rx->off_samples += n;
 
+    gnss_hatch_bank_t eph_hatch_bank;
+    gnss_hatch_bank_init(&eph_hatch_bank, 25, 2.5);
+
     long k = 1;
     for (;;) {
         /* Read the current code period into the second half of the window. */
@@ -199,6 +202,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
         /* Run 1 Hz ephemeris-based PVT solver */
         if (k % (int)llround(1.0 / E1B_E1_CODE_PERIOD) == 0) {
             pvt_obs_t obs[MAX_SATS];
+            memset(obs, 0, sizeof(obs));
             int num_obs = 0;
             double tow_ref = 0.0;
             for (int i = 0; i < rx->n_chans; i++) {
@@ -222,19 +226,29 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                     gal_satpos_t satpos;
                     if (predict_galileo_satellite_position(t_tx, c->prn, &c->nav.eph, &satpos) != 0) continue;
 
+                    double cn0 = fmin(60.0, fmax(10.0, c->meas.cn0));
                     obs[num_obs].pr = (t_rx - t_tx) * 299792458.0;
                     obs[num_obs].sv_x = satpos.X;
                     obs[num_obs].sv_y = satpos.Y;
                     obs[num_obs].sv_z = satpos.Z;
                     obs[num_obs].sv_dt = satpos.clock_corr;
-                    obs[num_obs].var = 1.0;
+                    obs[num_obs].var = pow(10.0, -(cn0 - 45.0) / 10.0);
                     obs[num_obs].is_galileo = true;
+                    obs[num_obs].prn = (uint32_t)c->prn;
+                    obs[num_obs].carrier_phase_cycles = -c->meas.carrier_cyc;
+                    obs[num_obs].doppler_hz = c->meas.doppler_hz;
+                    obs[num_obs].wavelength_m = 299792458.0 / 1575.42e6;
+                    obs[num_obs].obs_time_s = t_rx;
+                    obs[num_obs].has_carrier_phase = true;
+                    obs[num_obs].has_doppler = isfinite(c->meas.doppler_hz);
                     num_obs++;
                 }
 
                 if (num_obs >= 4) {
+                    pvt_config_t pvt_cfg = PVT_CONFIG_DEFAULT;
+                    pvt_cfg.hatch_bank = &eph_hatch_bank;
                     pvt_solution_t sol;
-                    if (pvt_wls_solve(obs, num_obs, &sol) == 0 && sol.valid) {
+                    if (pvt_wls_solve_ex(obs, num_obs, &pvt_cfg, &sol) == 0 && sol.valid) {
                         e1b_output_nmea(&sol, t_rx, stdout);
                         if (rx->n_fixes < E1B_MAX_JSON_FIXES) {
                             double ecef[3] = {sol.x, sol.y, sol.z};
