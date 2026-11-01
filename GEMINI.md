@@ -76,3 +76,17 @@ Engineered comprehensive closed-loop cross-validation suite evaluating `libgnss-
 ### ✅ Testing & Verification
 * **100% CTest Pass Rate**: All 58 registered unit and integration tests passed cleanly in 323.87s with zero compiler warnings.
 * **Live Hardware Validation Script**: 100% pass across all 4 criteria gates in `validate_rtlsdr_live_pvt_e1b_2560k.py`.
+
+## [2026-10-31] Session 4: Shared `libgnss-coding` & `libgnss-util` Primitives Integration (`inav_decode_page_part_soft` & `gnss_normalize_lon_deg`)
+
+### 🚀 Shared Library Integration (`source/mac/inav.c`, `source/receiver.c`)
+* **Shared Galileo I/NAV 64-State Soft-LLR Page-Part Decoder (`inav_decode_page_part_soft`)**:
+  - Replaced manual de-interleaving and `viterbi_soft_llr_decode_full()` calls in `inav_try_decode_at()` (`source/mac/inav.c:294,306`) with the unified `inav_decode_page_part_soft()` helper from `libgnss-coding/inc/viterbi.h` (zero-allocation stack survivor table + integrated $30 \times 8$ block de-interleaving).
+* **Canonical WGS-84 Longitude Normalization (`gnss_normalize_lon_deg`)**:
+  - Adopted `gnss_normalize_lon_deg()` from `libgnss-util/include/gnss_recv_json.h` in `e1b_receiver_write_json()` (`source/receiver.c:553,581`).
+* **Submodule Synchronization (`lib/libgnss-coding` `ee9010b`, `lib/libgnss-util` `3b45628`)**:
+  - Synchronized submodules with the upstreamed soft-LLR Viterbi, Word-1 BCH(15,11,1) error correction, multi-peak preamble sync, phasor-recurrence NCO, dual/batch correlators, and 10 Hz JSON exporter.
+
+### ✅ Testing & Verification
+* **100% CTest Pass Rate (`23/23 PASS`)**: All 23 unit and integration tests pass cleanly.
+
