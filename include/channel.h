@@ -177,4 +177,7 @@ void e1b_channel_tracking_start(E1B_Channel_t *ch, double doppler_hz, double cn0
 /* GST transmit time (s of week) at the last snapshot, if anchored. */
 bool sv_t_tx(const E1B_Channel_t *c, double *t_tx, uint32_t *week);
 
+/* Coast channel carrier and code NCOs across dropped sample blocks */
+void e1b_channel_coast(E1B_Channel_t *ch, uint64_t dropped_samples);
+
 #endif /* E1B_CHANNEL_H */

@@ -111,6 +111,14 @@ int main(int argc, char **argv)
         for (int i = 0; i < args.num_prns; i++)
             cfg.prns[i] = args.prns[i];
     }
+    if (args.mode_set)
+        cfg.mode = args.mode;
+    if (args.overflow_policy_set)
+        cfg.overflow_policy = args.overflow_policy;
+    if (args.truth_set && args.truth[0] != '\0')
+        cfg.truth = args.truth;
+    if (args.max_pos_error_set && args.max_pos_error > 0.0)
+        cfg.max_pos_error = args.max_pos_error;
 
     /* Apply receiver-specific flags from custom handler */
     cfg.invert_spectrum = s_invert_spectrum;

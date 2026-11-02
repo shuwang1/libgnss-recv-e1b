@@ -475,3 +475,42 @@ void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
     if (trk->cn0 < CN0_THRESHOLD_LOST)
         e1b_channel_idle_start(ch);
 }
+
+void e1b_tracking_coast(E1B_Channel_t *ch, uint64_t dropped_samples)
+{
+    if (!ch || ch->state != E1B_ST_TRACK) return;
+    E1B_Tracking_t *trk = &ch->trk;
+    double tau = (double)dropped_samples / ch->fs;
+    double periods = tau / ch->code_sec;
+    int int_periods = (int)round(periods);
+
+    /* Carrier Doppler advance */
+    double fc_cur = ch->fi + trk->doppler_hz;
+    trk->accum_doppler_cyc += trk->doppler_hz * tau;
+
+    /* Code phase advance with Doppler carrier-aiding */
+    double aid = ch->invert_spectrum ? -1.0 : 1.0;
+    trk->code_off_sec -= aid * trk->doppler_hz / ch->fc * tau;
+
+    /* Wrap code phase to [0, code_sec) */
+    double code_adv = floor(trk->code_off_sec / ch->code_sec);
+    trk->code_off_sec -= code_adv * ch->code_sec;
+
+    /* Advance code and period counters */
+    trk->num_tx_codes += periods;
+    trk->num_periods += int_periods;
+
+    /* Recompute NCO carrier phase and sample code offset */
+    trk->phi = ch->fi * tau + trk->accum_doppler_cyc + fc_cur * trk->code_off_sec;
+    trk->last_code_off_samples = trk->code_off_sec * ch->fs;
+
+    /* Update channel-level tracking statistics & transmit time */
+    ch->trk_periods += (unsigned long)int_periods;
+    ch->meas.trk_phase = trk_elapsed(trk, ch->code_sec);
+    ch->meas.code_off_sec = trk->code_off_sec;
+    ch->meas.carrier_cyc = trk->accum_doppler_cyc;
+
+    /* Advance I/NAV symbol count so symbol timing remains phase-locked */
+    ch->nav.symbols_fed += (unsigned long)int_periods;
+    ch->nav.n_seen += (uint64_t)int_periods;
+}

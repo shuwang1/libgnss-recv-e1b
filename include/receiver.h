@@ -13,6 +13,7 @@
 #include <stdbool.h>
 #include "recording.h"
 #include "channel.h"
+#include "gnss_cli_recv.h"
 
 typedef struct {
     const char *path;
@@ -31,6 +32,10 @@ typedef struct {
     bool enable_alt;           /* enforce altitude constraint */
     double target_alt;         /* target altitude in meters */
     int loop_filter;           /* 0 = current (K&H PLL + custom DLL), 1 = standard K&H, 2 = Tustin bilinear */
+    gnss_recv_mode_t mode;          /* GNSS_RECV_MODE_POST_PROC (default) or GNSS_RECV_MODE_REALTIME */
+    gnss_overflow_policy_t overflow_policy; /* GNSS_OVERFLOW_DROP_OLDEST (default), BLOCK, DROP_NEWEST */
+    const char *truth;         /* Ground truth LLA string lat,lon,alt */
+    double max_pos_error;      /* Accuracy gate threshold in meters (default 100.0) */
 } e1b_receiver_config_t;
 
 /* I/NAV decode conformance at a requested sample rate, measured end to end on a
@@ -69,6 +74,9 @@ typedef struct {
     e1b_fs_decode_status_t fs_decode_status;  /* set by init from cfg.fs */
     e1b_json_fix_t fixes[E1B_MAX_JSON_FIXES];
     int n_fixes;
+    double truth_3d_error;
+    bool truth_pass;
+    bool truth_evaluated;
 } e1b_receiver_t;
 
 /* Set up channels + open the recording. Returns 0 on success, -1 on error. */

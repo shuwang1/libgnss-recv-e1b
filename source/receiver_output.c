@@ -62,7 +62,12 @@ void e1b_receiver_report_human(const e1b_receiver_t *rx, FILE *out)
 
 void e1b_receiver_report_json(const e1b_receiver_t *rx, FILE *out)
 {
-    fprintf(out, "{\n  \"data_sec\": %.3f,\n  \"sats\": [\n", rx->data_sec);
+    fprintf(out, "{\n");
+    if (rx->truth_evaluated) {
+        fprintf(out, "  \"truth_3d_error_m\": %.4f,\n  \"truth_gate_pass\": %s,\n",
+                rx->truth_3d_error, rx->truth_pass ? "true" : "false");
+    }
+    fprintf(out, "  \"data_sec\": %.3f,\n  \"sats\": [\n", rx->data_sec);
     bool first = true;
     for (int i = 0; i < rx->n_chans; i++) {
         const E1B_Channel_t *c = &rx->chans[i];

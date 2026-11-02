@@ -195,3 +195,9 @@ void e1b_channel_process(E1B_Channel_t *ch, const Complex_f_t *window, double ts
     case E1B_ST_IDLE:  idle_process(ch); break;
     }
 }
+
+void e1b_channel_coast(E1B_Channel_t *ch, uint64_t dropped_samples)
+{
+    if (!ch || ch->state != E1B_ST_TRACK) return;
+    e1b_tracking_coast(ch, dropped_samples);
+}

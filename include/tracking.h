@@ -18,4 +18,7 @@ void e1b_tracking_process(
         E1B_Channel_t *ch,
         const Complex_f_t *window );
 
+/* Coast carrier and code NCOs across dropped sample blocks in realtime mode */
+void e1b_tracking_coast( E1B_Channel_t *ch, uint64_t dropped_samples );
+
 #endif /* E1B_TRACKING_H */
