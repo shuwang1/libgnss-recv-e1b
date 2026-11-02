@@ -85,6 +85,9 @@ int main(int argc, char **argv)
     } else if (s_legacy_format) {
         cfg.fmt = e1b_iq_format_from_str(s_legacy_format);
         have_fmt = true;
+    } else if (args.format[0] != '\0') {
+        cfg.fmt = e1b_iq_format_from_str(args.format);
+        if (cfg.fmt != E1B_IQ_UNKNOWN) have_fmt = true;
     }
     if (args.fs_set)
         cfg.fs = args.fs;

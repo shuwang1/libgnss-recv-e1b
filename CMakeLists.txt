@@ -103,6 +103,10 @@ add_library(libgnss-recv-e1b-core STATIC
     lib/libgnss-util/source/matrix.c
     lib/libgnss-util/source/range.c
     lib/libgnss-util/source/file_util.c
+    lib/libgnss-util/source/cJSON.c
+    lib/libgnss-util/source/config_ops/config_reader.c
+    lib/libgnss-util/source/config_ops/config_writer.c
+    lib/libgnss-util/source/config_ops/gnss_sigmf.c
     lib/libgnss-util/source/gnss_cli.c
     lib/libgnss-util/source/downloaders/almanac_downloader.c
     lib/libgnss-util/source/galileo_almanac.c
