@@ -8,3 +8,4 @@
 # Qwen Code agent state: skills belong in the repo, machine-local config does not.
 .qwen/*
 !.qwen/skills/
+build-tsan/
