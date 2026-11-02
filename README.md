@@ -90,6 +90,12 @@ The receiver CLI provides both unified dual-mode operation and legacy options:
 
 ### Unified Dual-Mode Execution
 ```sh
+# Zero-Flag Auto-Discovery (Infers format, fs, duration, and truth from companion .sigmf-meta or .yaml)
+./build/libgnss-recv-e1b-cli -f /tmp/test.bin
+
+# Explicit Configuration Loading
+./build/libgnss-recv-e1b-cli -c /tmp/test.bin.sigmf-meta
+
 # Post-Processing Mode with HackRF IQ capture
 ./build/libgnss-recv-e1b-cli \
   -M post-proc \
@@ -110,6 +116,19 @@ The receiver CLI provides both unified dual-mode operation and legacy options:
   --max-pos-error 100.0 \
   -v
 ```
+
+---
+
+## 🎛️ 4-Tier CLI ↔ SigMF Precedence Engine & Zero-Flag Execution
+
+The receiver integrates the unified 4-tier non-destructive configuration hierarchy:
+
+$$\text{Tier 1: Explicit CLI Flag } (\texttt{*\_set == true}) \succ \text{Tier 2: Explicit Config } (\texttt{-c / --config}) \succ \text{Tier 3: Companion Metadata } (\texttt{<file>.sigmf-meta}, \texttt{<stem>.sigmf-meta}, \texttt{<file>.yaml}) \succ \text{Tier 4: Defaults / HW Profiles}$$
+
+- **Zero-Flag Execution**: When invoked with only `-f <file>.bin`, the receiver automatically discovers `<file>.bin.sigmf-meta` (primary) or `<stem>.sigmf-meta` (fallback), inferring sample format (`ci8`, `cu8`, `ci16`, `cf32`), sample rate, duration, IF, and truth coordinates.
+- **Strict Flag Isolation**: Flag `-m` is strictly reserved for ground truth (`--truth`); flag `-M` is strictly reserved for operating mode (`--mode=[post-proc|realtime]`).
+
+---
 
 ---
 
