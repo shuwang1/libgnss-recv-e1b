@@ -86,6 +86,42 @@ read the `Total Tests:` line.
 
 ## Usage
 
+The receiver CLI provides both unified dual-mode operation and legacy options:
+
+### Unified Dual-Mode Execution
+```sh
+# Post-Processing Mode with HackRF IQ capture
+./build/libgnss-recv-e1b-cli \
+  -M post-proc \
+  -f /tmp/live_hackrf_8192k_e1b.bin \
+  -F ci8 \
+  --fs 8192000 \
+  -m "32.9434,-117.2140,64.0" \
+  --max-pos-error 100.0 \
+  -v
+
+# Real-Time Streaming Mode with HackRF One
+./build/libgnss-recv-e1b-cli \
+  -M realtime \
+  -R hackrf \
+  -U usb:0 \
+  -m "32.9434,-117.2140,64.0" \
+  --overflow drop-oldest \
+  --max-pos-error 100.0 \
+  -v
+```
+
+---
+
+## 📡 SDR Hardware & Real-Time Operation
+- **HackRF One**: Live capture and real-time streaming at $8.192\text{ MS/s}$ (`ci8`) with active antenna bias-T (+3.3 V DC). See the step-by-step guide: **[`HACKRF.md`](HACKRF.md)**.
+- **RTL-SDR**: Format `cu8` at $2.048\text{ MS/s}$.
+- **Lock-Free Drop-Oldest Ring Buffer**: Ring buffer with multi-scale NCO carrier, 4092-chip code, and 4 ms symbol epoch coasting across dropped sample blocks.
+
+---
+
+## Legacy Options Reference
+
 ```sh
 build/main-cli -f <recording> -t <fmt> --fs <hz> [--fi <hz>] [options]
 ```
