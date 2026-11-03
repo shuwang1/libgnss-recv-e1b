@@ -160,6 +160,9 @@ int main(int argc, char **argv)
     fprintf(stderr, "file: %s  %s  fs=%.3fMHz fi=%.3fMHz  %.1f s  %d PRNs\n",
             cfg.path, e1b_iq_format_name(cfg.fmt), cfg.fs / 1e6, cfg.fi / 1e6,
             rx.rec.total_sec, cfg.n_prns);
+    if (json_path && strcmp(json_path, "-") != 0) {
+        printf("Duration: %d ms (%.2f s)\n", (int)(rx.rec.total_sec * 1000.0 + 0.5), rx.rec.total_sec);
+    }
 
     e1b_receiver_run(&rx);
     e1b_receiver_report_human(&rx, stderr);
