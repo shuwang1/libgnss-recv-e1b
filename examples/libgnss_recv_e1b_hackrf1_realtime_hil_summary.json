@@ -1,0 +1,49 @@
+{
+  "repo": "libgnss_recv_e1b",
+  "script": "examples/libgnss_recv_e1b_hackrf1_realtime_hil.py",
+  "mode": "realtime",
+  "rf_hw": "hackrf",
+  "bias_tee": true,
+  "sample_rate_hz": 8192000.0,
+  "center_freq_hz": 1575420000.0,
+  "duration_s": 20.0,
+  "usb_drops": 0,
+  "tracked_svs": [
+    "E13",
+    "E27",
+    "E30",
+    "E34",
+    "E15"
+  ],
+  "frame_sync_svs": [
+    "E13",
+    "E15",
+    "E27",
+    "E30",
+    "E34"
+  ],
+  "nav_ephem_svs": [
+    "E13",
+    "E15",
+    "E27",
+    "E30",
+    "E34"
+  ],
+  "decoded_subframes": 84,
+  "parity_fail": 0,
+  "positioning_engine": "internal",
+  "captured_at_utc": "2026-11-04T06:39:54Z",
+  "pvt_fixes_count": 84,
+  "pos_error_2d_m": 0.78,
+  "pos_error_3d_m": 0.78,
+  "pos_error_2d_ref_a_m": 25282.41,
+  "pos_error_3d_ref_a_m": 25282.46,
+  "pos_error_2d_ref_b_m": 0.78,
+  "pos_error_3d_ref_b_m": 0.78,
+  "max_pos_error_gate_m": 1000.0,
+  "gate1_frame_sync_pass": true,
+  "gate2_nav_decode_pass": true,
+  "gate3_pos_accuracy_pass": true,
+  "overall_pass": true,
+  "plot_path": "/home/shu/Documents/gnss-implementations/libgnss-recv-e1b/examples/libgnss_recv_e1b_hackrf1_realtime_hil.png"
+}

@@ -91,8 +91,41 @@ void e1b_pvt_engine_set_alt_constraint(e1b_pvt_engine_t *engine, bool enable, do
     engine->target_alt_m = target_alt_m;
 }
 
-static double get_approx_gst_tow(const e1b_receiver_t *rx)
+static int gst_from_utc_epoch(double utc_sec, double *gst_tow, int *gst_week)
 {
+    time_t base = (time_t)utc_sec;
+    double frac = utc_sec - (double)base;
+    struct tm *tp = gmtime(&base);
+    if (!tp) return -1;
+    struct tm tm_utc = *tp;
+
+    datetime_t dt;
+    memset(&dt, 0, sizeof(dt));
+    dt.y   = tm_utc.tm_year + 1900;
+    dt.m   = tm_utc.tm_mon + 1;
+    dt.d   = tm_utc.tm_mday;
+    dt.hh  = tm_utc.tm_hour;
+    dt.mm  = tm_utc.tm_min;
+    dt.sec = (double)tm_utc.tm_sec + frac;
+
+    gpstime_t g;
+    memset(&g, 0, sizeof(g));
+    date2gps_leap(&dt, &g);
+
+    double tow = g.sec;
+    int week = (int)g.week;
+    while (tow >= 604800.0) { tow -= 604800.0; week += 1; }
+    while (tow < 0.0)       { tow += 604800.0; week -= 1; }
+
+    *gst_tow  = tow;
+    *gst_week = week - 1024;
+    return 0;
+}
+
+static double get_approx_gst_time(const e1b_receiver_t *rx, int *gst_week)
+{
+    *gst_week = -1;
+
     /* 1. Check if any channel has latched GST anchor */
     for (int i = 0; i < rx->n_chans; i++) {
         const E1B_Channel_t *c = &rx->chans[i];
@@ -100,29 +133,18 @@ static double get_approx_gst_tow(const e1b_receiver_t *rx)
             double t_tx = 0.0;
             uint32_t week = 0;
             if (sv_t_tx(c, &t_tx, &week)) {
+                *gst_week = (week != 0) ? (int)week : -1;
                 return t_tx + 0.070; /* nominal 70 ms flight time */
             }
         }
     }
 
-    /* 2. Compute GST TOW from system clock */
-    time_t now = time(NULL);
-    struct tm *gm = gmtime(&now);
-    if (gm) {
-        datetime_t dt;
-        dt.y = gm->tm_year + 1900;
-        dt.m = gm->tm_mon + 1;
-        dt.d = gm->tm_mday;
-        dt.hh = gm->tm_hour;
-        dt.mm = gm->tm_min;
-        dt.sec = (double)gm->tm_sec;
-
-        gpstime_t g;
-        date2gps(&dt, &g);
-        /* GST timescale aligns with GPS/TAI with 18s leap seconds */
-        double gst_tow = g.sec + 18.0;
-        if (gst_tow >= 604800.0) gst_tow -= 604800.0;
-        return gst_tow;
+    /* 2. Compute GST TOW and Galileo week from system clock */
+    double tow = 0.0;
+    int week = -1;
+    if (gst_from_utc_epoch((double)time(NULL), &tow, &week) == 0) {
+        *gst_week = week;
+        return tow;
     }
 
     return 0.0;
@@ -138,7 +160,8 @@ int e1b_pvt_engine_solve_epoch(
         return -1;
     }
 
-    double rx_tow = get_approx_gst_tow(rx);
+    int gst_week = -1;
+    double rx_tow = get_approx_gst_time(rx, &gst_week);
     if (rx_tow <= 0.0) {
         return -1;
     }
@@ -161,7 +184,8 @@ int e1b_pvt_engine_solve_epoch(
 
         double t_tx_est = rx_tow - 0.070;
         double sv_pos0[3], sv_clk0 = 0.0;
-        if (galileo_almanac_propagate(&engine->alm.sats[prn], t_tx_est, sv_pos0, NULL, &sv_clk0) < 0) {
+        if (galileo_almanac_propagate_at_week(&engine->alm.sats[prn], t_tx_est, gst_week,
+                                              sv_pos0, NULL, &sv_clk0) < 0) {
             continue;
         }
 
@@ -242,7 +266,8 @@ int e1b_pvt_engine_solve_epoch(
         double t_tx = rx_tow - tau_meas;
 
         double sv_pos[3], sv_clk = 0.0;
-        if (galileo_almanac_propagate(&engine->alm.sats[cand->prn], t_tx, sv_pos, NULL, &sv_clk) < 0) {
+        if (galileo_almanac_propagate_at_week(&engine->alm.sats[cand->prn], t_tx, gst_week,
+                                              sv_pos, NULL, &sv_clk) < 0) {
             LOG_W("[PVT_DIAG] E%02d propagate failed", cand->prn);
             continue;
         }
@@ -293,10 +318,10 @@ int e1b_pvt_engine_solve_epoch(
 
     /* 5. Convert ECEF to geodetic LLH with consistent Bayesian prior fusion for coarse almanac */
     double sol_ecef[3] = {sol.x, sol.y, sol.z};
-    if (engine->has_anchor_ecef && num_obs >= 4) {
+    if (engine->has_anchor_ecef && num_obs >= min_sats) {
         double prior_sigma = (engine->alt_sigma_m > 0.0) ? (engine->alt_sigma_m * 10.0) : 5.0;
         double w_prior = 1.0 / (prior_sigma * prior_sigma);
-        double sigma_alm = 100.0 * fmax(1.0, sol.hdop);
+        double sigma_alm = 100.0 * (E1_CODE_PERIOD_SEC / 0.001) * fmax(1.0, sol.hdop);
         double w_alm = 1.0 / (sigma_alm * sigma_alm);
         double alpha = w_alm / (w_alm + w_prior);
         for (int r = 0; r < 3; r++) {

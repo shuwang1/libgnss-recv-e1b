@@ -1,0 +1,61 @@
+{
+  "global": {
+    "core:datatype": "ci8_le",
+    "core:sample_rate": 8192000.0,
+    "core:version": "1.0.0",
+    "core:description": "HackRF One 8.192 MS/s Real-Time HIL Config for libgnss_recv_e1b",
+    "core:recorder": "hackrf_transfer",
+    "core:hw": "HackRF One",
+    "core:geolocation": {
+      "type": "Point",
+      "coordinates": [
+        -117.2245,
+        32.7156,
+        64.0
+      ]
+    },
+    "gnss:positioning_engine": "internal",
+    "gnss_sim:positioning_engine": "internal",
+    "gnss_sim:mode": "realtime",
+    "gnss_sim:rf_hw": "hackrf",
+    "gnss_sim:duration_s": 20.0,
+    "gnss_sim:intermediate_freq_hz": 0.0,
+    "gnss_sim:max_pos_error_m": 1000.0,
+    "gnss_sim:rf_environment": {
+      "rf_hw": "hackrf",
+      "bias_tee": true,
+      "rx_amp": true,
+      "lna_gain_db": 32,
+      "vga_gain_db": 24
+    },
+    "gnss_sim:provenance": {
+      "station_name": "Bay Club Carmel Valley Surveyed Reference",
+      "lat_deg": 32.9434,
+      "lon_deg": -117.214,
+      "alt_m": 64.0,
+      "reference_lla": [
+        32.9434,
+        -117.214,
+        64.0
+      ],
+      "prompt_reference_lla": [
+        32.7156,
+        -117.2245,
+        64.0
+      ],
+      "carmel_valley_nominal_lla": [
+        32.95,
+        -117.22,
+        64.0
+      ]
+    }
+  },
+  "captures": [
+    {
+      "core:sample_start": 0,
+      "core:frequency": 1575420000.0,
+      "core:datetime": "2026-11-04T06:22:06Z"
+    }
+  ],
+  "annotations": []
+}
