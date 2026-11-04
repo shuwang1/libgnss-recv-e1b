@@ -108,7 +108,7 @@ add_library(libgnss-recv-e1b-core STATIC
     lib/libgnss-util/source/config_ops/config_writer.c
     lib/libgnss-util/source/config_ops/gnss_sigmf.c
     lib/libgnss-util/source/gnss_cli.c
-    lib/libgnss-util/source/downloaders/almanac_downloader.c
+    lib/libgnss-util/source/almanac/almanac_downloader.c
     lib/libgnss-util/source/almanac/galileo_almanac.c
     lib/libgnss-util/source/pvt_solver.c
     lib/libgnss-util/source/hatch_filter.c
@@ -154,10 +154,10 @@ add_library(libgnss-recv-e1b-core STATIC
     lib/libgnss-util/source/rtklib/rtkpos.c
     lib/libgnss-util/source/rtklib/lambda.c
     lib/libgnss-util/source/rtklib/rinex.c
-    lib/libgnss-util/source/rtklib/rtcm.c
-    lib/libgnss-util/source/rtklib/rtcm2.c
-    lib/libgnss-util/source/rtklib/rtcm3.c
-    lib/libgnss-util/source/rtklib/rtcm3e.c
+    lib/libgnss-util/source/rtcm/rtcm.c
+    lib/libgnss-util/source/rtcm/rtcm2.c
+    lib/libgnss-util/source/rtcm/rtcm3.c
+    lib/libgnss-util/source/rtcm/rtcm3e.c
     lib/libgnss-util/source/rtklib/ionex.c
     lib/libgnss-util/source/rtklib/qzslex.c
     lib/libgnss-util/source/rtklib/ppp.c
