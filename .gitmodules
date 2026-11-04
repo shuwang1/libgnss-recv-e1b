@@ -13,6 +13,3 @@
 [submodule "lib/libgnss-util"]
 	path = lib/libgnss-util
 	url = git@gitlab.com:cloud-gnss/github-submodules/libgnss-util.git
-[submodule "lib/kissfft"]
-	path = lib/kissfft
-	url = git@github.com:mborgerding/kissfft.git
