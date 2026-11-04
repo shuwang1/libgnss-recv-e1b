@@ -17,6 +17,15 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Werror=incompatible-pointer-types")
 option(FLOAT_CARR_PHASE "Use high-precision floating-point carrier phase instead of fixed-point" OFF)
 option(ENABLE_COVERAGE "Enable C code coverage reporting" OFF)
 option(BUILD_TESTS "Build unit tests" ON)
+option(USE_KISSFFT "Use KissFFT instead of PFFFT as the 1D acquisition FFT backend" OFF)
+if(NOT DEFINED GNSS_FFT_BACKEND)
+    if(USE_KISSFFT)
+        set(GNSS_FFT_BACKEND "KISSFFT")
+    else()
+        set(GNSS_FFT_BACKEND "PFFFT")
+    endif()
+endif()
+string(TOUPPER "${GNSS_FFT_BACKEND}" GNSS_FFT_BACKEND_UPPER)
 
 if(ENABLE_COVERAGE)
     # This is a C-only project (project(... C)), so CMAKE_CXX_COMPILER_ID is empty
@@ -173,6 +182,30 @@ target_include_directories(libgnss-recv-e1b-core PUBLIC
     ${CMAKE_SOURCE_DIR}/lib/libgnss-ephemeris/include
     ${CMAKE_SOURCE_DIR}/lib/libgnss-util/include
 )
+if(GNSS_FFT_BACKEND_UPPER STREQUAL "KISSFFT" OR USE_KISSFFT)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/lib/kissfft/kiss_fft.c")
+        set(KISSFFT_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/lib/kissfft")
+    elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/lib/libgnss-util/lib/kissfft/kiss_fft.c")
+        set(KISSFFT_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/lib/libgnss-util/lib/kissfft")
+    else()
+        include(FetchContent)
+        FetchContent_Declare(
+            kissfft_fetch
+            URL https://github.com/mborgerding/kissfft/archive/f3fd3a58f1b98972d0f06a1db775a984198cb788.tar.gz
+            URL_HASH SHA256=eeca93f5f1200f1f1b41722b1b64b48038aa9e24f10d2b3e0d7e9c334513f058
+        )
+        FetchContent_GetProperties(kissfft_fetch)
+        if(NOT kissfft_fetch_POPULATED)
+            FetchContent_Populate(kissfft_fetch)
+        endif()
+        set(KISSFFT_SOURCE_DIR "${kissfft_fetch_SOURCE_DIR}")
+    endif()
+    target_sources(libgnss-recv-e1b-core PRIVATE "${KISSFFT_SOURCE_DIR}/kiss_fft.c")
+    target_include_directories(libgnss-recv-e1b-core PUBLIC "${KISSFFT_SOURCE_DIR}")
+    target_compile_definitions(libgnss-recv-e1b-core PUBLIC GNSS_UTIL_FFT_KISSFFT=1)
+else()
+    target_compile_definitions(libgnss-recv-e1b-core PUBLIC GNSS_UTIL_FFT_PFFFT=1)
+endif()
 
 # Compiler flags for AVX2 and AVX-512 accelerated correlators
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
