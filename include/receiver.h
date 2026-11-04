@@ -14,6 +14,7 @@
 #include "recording.h"
 #include "channel.h"
 #include "gnss_cli_recv.h"
+#include "gnss_rtklib_bridge.h"
 
 typedef struct {
     const char *path;
@@ -36,6 +37,8 @@ typedef struct {
     gnss_overflow_policy_t overflow_policy; /* GNSS_OVERFLOW_DROP_OLDEST (default), BLOCK, DROP_NEWEST */
     const char *truth;         /* Ground truth LLA string lat,lon,alt */
     double max_pos_error;      /* Accuracy gate threshold in meters (default 100.0) */
+    bool has_rtk_bridge;
+    gnss_rtk_config_t rtk_cfg;
 } e1b_receiver_config_t;
 
 /* I/NAV decode conformance at a requested sample rate, measured end to end on a

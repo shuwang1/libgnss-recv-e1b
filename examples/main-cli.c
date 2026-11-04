@@ -123,6 +123,20 @@ int main(int argc, char **argv)
     if (args.max_pos_error_set && args.max_pos_error > 0.0)
         cfg.max_pos_error = args.max_pos_error;
 
+    cfg.has_rtk_bridge = gnss_rtk_config_init(
+        &cfg.rtk_cfg,
+        GNSS_RTK_SYS_GAL,
+        args.obs_out_fmt_set ? args.obs_out_fmt : "",
+        args.rinex_obs_set   ? args.rinex_obs   : "",
+        args.rinex_nav_set   ? args.rinex_nav   : "",
+        args.rtcm_out_set    ? args.rtcm_out    : "",
+        args.rtcm_msm_set    ? args.rtcm_msm    : 7,
+        args.rtklib_mode_set ? args.rtklib_mode : "",
+        args.rtk_base_set    ? args.rtk_base    : "",
+        args.obs_rate_set    ? args.obs_rate    : 1.0,
+        args.elevation_set   ? args.elevation   : 10.0
+    );
+
     /* Apply receiver-specific flags from custom handler */
     cfg.invert_spectrum = s_invert_spectrum;
     cfg.exit_on_eph = s_exit_on_eph;

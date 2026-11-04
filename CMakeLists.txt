@@ -109,7 +109,7 @@ add_library(libgnss-recv-e1b-core STATIC
     lib/libgnss-util/source/config_ops/gnss_sigmf.c
     lib/libgnss-util/source/gnss_cli.c
     lib/libgnss-util/source/downloaders/almanac_downloader.c
-    lib/libgnss-util/source/galileo_almanac.c
+    lib/libgnss-util/source/almanac/galileo_almanac.c
     lib/libgnss-util/source/pvt_solver.c
     lib/libgnss-util/source/hatch_filter.c
     # libgnss-util: carrier/code mixers + P/E/L/N correlator (fixed-point DDS + LUTs)
@@ -145,7 +145,25 @@ add_library(libgnss-recv-e1b-core STATIC
     lib/libgnss-ephemeris/source/date_time.c
     # libgnss-ephemeris: Goad-Goodman tropospheric model
     lib/libgnss-ephemeris/source/tropospheric_delays/goad_goodman.c
+    lib/libgnss-util/source/gnss_rtklib_bridge.c
+    lib/libgnss-util/source/rtklib/rtkcmn.c
+    lib/libgnss-util/source/rtklib/ephemeris.c
+    lib/libgnss-util/source/rtklib/preceph.c
+    lib/libgnss-util/source/rtklib/sbas.c
+    lib/libgnss-util/source/rtklib/pntpos.c
+    lib/libgnss-util/source/rtklib/rtkpos.c
+    lib/libgnss-util/source/rtklib/lambda.c
+    lib/libgnss-util/source/rtklib/rinex.c
+    lib/libgnss-util/source/rtklib/rtcm.c
+    lib/libgnss-util/source/rtklib/rtcm2.c
+    lib/libgnss-util/source/rtklib/rtcm3.c
+    lib/libgnss-util/source/rtklib/rtcm3e.c
+    lib/libgnss-util/source/rtklib/ionex.c
+    lib/libgnss-util/source/rtklib/qzslex.c
+    lib/libgnss-util/source/rtklib/ppp.c
+    lib/libgnss-util/source/rtklib/ppp_ar.c
 )
+add_definitions(-DENAGPS -DENAGLO -DENAGAL -DENACMP -DENAQZS)
 
 target_include_directories(libgnss-recv-e1b-core PUBLIC
     ${CMAKE_SOURCE_DIR}/include

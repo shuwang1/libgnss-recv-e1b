@@ -297,6 +297,10 @@ void e1b_receiver_run(e1b_receiver_t *rx)
     gnss_hatch_bank_t eph_hatch_bank;
     gnss_hatch_bank_init(&eph_hatch_bank, 25, 2.5);
 
+    gnss_rtk_ctx_t *rtk_ctx = rx->cfg.has_rtk_bridge ? gnss_rtk_create(&rx->cfg.rtk_cfg) : NULL;
+    bool eph_pushed[64];
+    memset(eph_pushed, 0, sizeof(eph_pushed));
+
     long k = 1;
     for (;;) {
         if (realtime_active) {
@@ -397,6 +401,33 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                 }
 
                 if (num_obs >= 4) {
+                    if (rtk_ctx) {
+                        gnss_sdr_obs_t sdr_obs[MAX_SATS];
+                        int n_sdr = 0;
+                        for (int i = 0; i < rx->n_chans && n_sdr < MAX_SATS; i++) {
+                            const E1B_Channel_t *c = &rx->chans[i];
+                            if (!e1b_channel_is_tracking(c) || !e1b_ephemeris_is_valid(&c->nav.eph)) continue;
+                            double t_tx = 0.0; uint32_t week = 0;
+                            if (!sv_t_tx(c, &t_tx, &week)) continue;
+                            if (c->prn >= 1 && c->prn < 64 && !eph_pushed[c->prn]) {
+                                gnss_rtk_push_ephemeris(rtk_ctx, GNSS_RTK_SYS_GAL, c->prn, &c->nav.eph);
+                                eph_pushed[c->prn] = true;
+                            }
+                            memset(&sdr_obs[n_sdr], 0, sizeof(gnss_sdr_obs_t));
+                            sdr_obs[n_sdr].sys = GNSS_RTK_SYS_GAL;
+                            sdr_obs[n_sdr].prn = c->prn;
+                            sdr_obs[n_sdr].obs_code = GNSS_RTK_CODE_L1B;
+                            sdr_obs[n_sdr].tow_sec = t_rx;
+                            sdr_obs[n_sdr].week = (week > 0 && week < 1024) ? (int32_t)(week + 1024) : (int32_t)(week > 0 ? week : 2200);
+                            sdr_obs[n_sdr].P_m = (t_rx - t_tx) * 299792458.0;
+                            sdr_obs[n_sdr].L_cycles = -c->meas.carrier_cyc;
+                            sdr_obs[n_sdr].D_hz = (float)c->meas.doppler_hz;
+                            sdr_obs[n_sdr].cn0_dbhz = (float)c->meas.cn0;
+                            n_sdr++;
+                        }
+                        gnss_rtk_sol_t rtk_sol;
+                        gnss_rtk_process_epoch(rtk_ctx, sdr_obs, n_sdr, &rtk_sol);
+                    }
                     pvt_config_t pvt_cfg = PVT_CONFIG_DEFAULT;
                     pvt_cfg.hatch_bank = &eph_hatch_bank;
                     pvt_solution_t sol;
@@ -436,6 +467,10 @@ void e1b_receiver_run(e1b_receiver_t *rx)
         pthread_cond_destroy(&ring.cv);
         free(ring.sample_pool);
         free(ring.blocks);
+    }
+
+    if (rtk_ctx) {
+        gnss_rtk_destroy(rtk_ctx);
     }
 
     /* Evaluate truth gate if requested */
