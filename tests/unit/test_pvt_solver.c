@@ -1,6 +1,7 @@
 #include "unity.h"
 #include "pvt_solver.h"
 #include <math.h>
+#include <string.h>
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -12,6 +13,7 @@ void test_pvt_solver_simple(void)
      * dt = 0, ISB = 0.
      */
     pvt_obs_t obs[4];
+    memset(obs, 0, sizeof(obs));
     for (int i = 0; i < 4; i++) {
         obs[i].sv_dt = 0;
         obs[i].var = 1.0;
@@ -46,6 +48,7 @@ void test_pvt_solver_simple(void)
 void test_pvt_solver_clock_bias(void)
 {
     pvt_obs_t obs[4];
+    memset(obs, 0, sizeof(obs));
     double R = 20000000.0; /* 20,000 km */
     double c_dt = 300000.0; /* 1 ms clock bias = 300 km */
     
@@ -79,6 +82,7 @@ void test_pvt_solver_clock_bias(void)
 void test_pvt_solver_isb(void)
 {
     pvt_obs_t obs[5];
+    memset(obs, 0, sizeof(obs));
     double R = 20000000.0;
     double c_dt = 300000.0; /* 1 ms clock bias = 300 km */
     double c_isb = 150000.0; /* 0.5 ms ISB for Galileo = 150 km */
