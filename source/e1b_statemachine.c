@@ -447,6 +447,41 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                             f->ecef[2] = sol.z;
                             f->pdop = sol.pdop;
                         }
+                        if (rx->cfg.geo_exporter) {
+                            double ecef[3] = {sol.x, sol.y, sol.z};
+                            double llh[3] = {0.0, 0.0, 0.0};
+                            xyz2llh(llh, ecef);
+                            gnss_track_epoch_t geo_ep;
+                            memset(&geo_ep, 0, sizeof(geo_ep));
+                            geo_ep.time_sys      = GNSS_TIME_SYS_GST;
+                            geo_ep.gps_week      = 1173;
+                            geo_ep.tow_s         = t_rx;
+                            geo_ep.lat_deg       = llh[0] * (180.0 / M_PI);
+                            geo_ep.lon_deg       = llh[1] * (180.0 / M_PI);
+                            geo_ep.alt_ellip_m   = llh[2];
+                            geo_ep.ecef_m[0]     = sol.x;
+                            geo_ep.ecef_m[1]     = sol.y;
+                            geo_ep.ecef_m[2]     = sol.z;
+                            geo_ep.fix_quality   = 5;
+                            geo_ep.num_sats_used = (uint8_t)num_obs;
+                            geo_ep.num_sats_trk  = (uint8_t)num_obs;
+                            geo_ep.pdop          = sol.pdop;
+                            geo_ep.hdop          = sol.hdop;
+                            geo_ep.vdop          = sol.vdop;
+                            geo_ep.clk_bias_s    = sol.dt;
+                            for (int oi = 0; oi < num_obs && oi < GNSS_TRACK_MAX_SATS; oi++) {
+                                geo_ep.sats[oi].sys_char     = 'E';
+                                geo_ep.sats[oi].prn          = (uint8_t)obs[oi].prn;
+                                geo_ep.sats[oi].nmea_sig_id  = 7;
+                                geo_ep.sats[oi].doppler_hz   = (float)obs[oi].doppler_hz;
+                                geo_ep.sats[oi].used_in_pvt  = true;
+                                geo_ep.sats[oi].has_sat_ecef = true;
+                                geo_ep.sats[oi].sat_ecef_m[0] = obs[oi].sv_x;
+                                geo_ep.sats[oi].sat_ecef_m[1] = obs[oi].sv_y;
+                                geo_ep.sats[oi].sat_ecef_m[2] = obs[oi].sv_z;
+                            }
+                            gnss_geo_exporter_push_epoch((gnss_geo_exporter_t *)rx->cfg.geo_exporter, &geo_ep);
+                        }
                     }
                 }
             }

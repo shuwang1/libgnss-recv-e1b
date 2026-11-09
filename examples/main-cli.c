@@ -137,6 +137,11 @@ int main(int argc, char **argv)
         args.elevation_set   ? args.elevation   : 10.0
     );
 
+    gnss_geo_exporter_t geo_exp;
+    gnss_geo_exporter_init(&geo_exp, "GAL", "E1B");
+    gnss_geo_exporter_configure_from_cli(&geo_exp, &args);
+    cfg.geo_exporter = gnss_geo_exporter_has_sinks(&geo_exp) ? &geo_exp : NULL;
+
     /* Apply receiver-specific flags from custom handler */
     cfg.invert_spectrum = s_invert_spectrum;
     cfg.exit_on_eph = s_exit_on_eph;
@@ -179,6 +184,10 @@ int main(int argc, char **argv)
     }
 
     e1b_receiver_run(&rx);
+    if (cfg.geo_exporter) {
+        gnss_geo_exporter_finalize((gnss_geo_exporter_t *)cfg.geo_exporter);
+    }
+    gnss_geo_exporter_free(&geo_exp);
     e1b_receiver_report_human(&rx, stderr);
 
     if (json_path) {

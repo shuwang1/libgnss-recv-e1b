@@ -155,6 +155,7 @@ add_library(libgnss-recv-e1b-core STATIC
     # libgnss-ephemeris: Goad-Goodman tropospheric model
     lib/libgnss-ephemeris/source/tropospheric_delays/goad_goodman.c
     lib/libgnss-util/source/gnss_rtklib_bridge.c
+    lib/libgnss-util/source/gnss_geo_export.c
     lib/libgnss-util/source/rtklib/rtkcmn.c
     lib/libgnss-util/source/rtklib/ephemeris.c
     lib/libgnss-util/source/rtklib/preceph.c

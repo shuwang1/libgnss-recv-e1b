@@ -15,6 +15,7 @@
 #include "channel.h"
 #include "gnss_cli_recv.h"
 #include "gnss_rtklib_bridge.h"
+#include "gnss_geo_export.h"
 
 typedef struct {
     const char *path;
@@ -39,6 +40,7 @@ typedef struct {
     double max_pos_error;      /* Accuracy gate threshold in meters (default 100.0) */
     bool has_rtk_bridge;
     gnss_rtk_config_t rtk_cfg;
+    void *geo_exporter;
 } e1b_receiver_config_t;
 
 /* I/NAV decode conformance at a requested sample rate, measured end to end on a
