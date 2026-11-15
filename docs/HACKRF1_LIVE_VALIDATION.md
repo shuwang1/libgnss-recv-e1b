@@ -48,3 +48,22 @@ python3 examples/libgnss_recv_e1b_hackrf1_realtime_hil.py --sigmf /tmp/libgnss_r
 # 3. Replay captured 8.192 MS/s ci8_le baseband stream and regenerate 4-panel PNG plot
 python3 examples/libgnss_recv_e1b_hackrf1_realtime_hil.py --use-snapshot --max-pos-error 1000.0
 ```
+
+
+---
+
+## 5. Standardized HackRF One Live HIL Script (`libgnss_recv_e1b_hackrf1_live_hil.py`)
+
+The standardized live HIL evaluation script executes sequential hardware streaming, real-time decoding, and 4-panel diagnostic plot generation:
+
+```bash
+# 1. Run standardized live HIL test (8.192 MS/s, Bias-T ON)
+python3 examples/libgnss_recv_e1b_hackrf1_live_hil.py
+
+# 2. Run with custom SigMF metadata configuration
+python3 examples/libgnss_recv_e1b_hackrf1_live_hil.py --sigmf /path/to/scenario.sigmf-meta
+```
+
+- **Output Diagnostic Plot**: `examples/libgnss_recv_e1b_hackrf1_live_hil.png`
+- **Output JSON Telemetry**: `examples/libgnss_recv_e1b_hackrf1_summary.json`
+- **Reliability Metric**: 0 dropped blocks @ 16.384 MB/s (8.192 MS/s signed complex `ci8_le`)
