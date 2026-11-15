@@ -1,0 +1,295 @@
+{
+  "data_sec": 9.940,
+  "sats": [
+    {
+      "prn": 1, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 2, "constellation": "GAL",
+      "tracking": true, "cn0": 39.2, "doppler_hz": 9082.7,
+      "locks": 1, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 2113, "preamble_hits": 6, "parts_even": 4, "parts_odd_orphan": 1, "crc_attempts": 1, "crc_ok": 0, "crc_fail": 1 },
+      "measurement": { "trk_phase": 9.948000000, "code_off_sec": 1.709672490037e-03, "carrier_cyc": 90636.550755, "doppler_hz": 9082.157, "cn0": 39.20, "lock_id": 1 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 3, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 4, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 5, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 6, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 7, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 8, "constellation": "GAL",
+      "tracking": true, "cn0": 38.8, "doppler_hz": 7556.5,
+      "locks": 1, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 2113, "preamble_hits": 6, "parts_even": 4, "parts_odd_orphan": 1, "crc_attempts": 1, "crc_ok": 0, "crc_fail": 1 },
+      "measurement": { "trk_phase": 9.948000000, "code_off_sec": 3.173340308076e-03, "carrier_cyc": 75449.494670, "doppler_hz": 7556.332, "cn0": 38.76, "lock_id": 1 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 9, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 10, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 11, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 12, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 13, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 14, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 15, "constellation": "GAL",
+      "tracking": true, "cn0": 41.7, "doppler_hz": 4061.7,
+      "locks": 1, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 2113, "preamble_hits": 6, "parts_even": 2, "parts_odd_orphan": 3, "crc_attempts": 1, "crc_ok": 0, "crc_fail": 1 },
+      "measurement": { "trk_phase": 9.948000000, "code_off_sec": 2.203830586884e-03, "carrier_cyc": 40690.807612, "doppler_hz": 4061.462, "cn0": 41.75, "lock_id": 1 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 16, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 17, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 18, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 19, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 20, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 21, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 22, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 23, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 24, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 25, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 26, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 27, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 28, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 29, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 30, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 31, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 32, "constellation": "GAL",
+      "tracking": true, "cn0": 46.9, "doppler_hz": 6792.2,
+      "locks": 1, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 2113, "preamble_hits": 6, "parts_even": 4, "parts_odd_orphan": 1, "crc_attempts": 1, "crc_ok": 0, "crc_fail": 1 },
+      "measurement": { "trk_phase": 9.948000000, "code_off_sec": 3.920049073573e-03, "carrier_cyc": 67849.422689, "doppler_hz": 6792.341, "cn0": 46.90, "lock_id": 1 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 33, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 34, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 35, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    },
+    {
+      "prn": 36, "constellation": "GAL",
+      "tracking": false, "cn0": 0.0, "doppler_hz": 0.0,
+      "locks": 0, "words_ok": 0, "eph_pages": 0,
+      "nav_health": { "symbols_fed": 0, "preamble_hits": 0, "parts_even": 0, "parts_odd_orphan": 0, "crc_attempts": 0, "crc_ok": 0, "crc_fail": 0 },
+      "measurement": { "trk_phase": 0.000000000, "code_off_sec": 0.000000000000e+00, "carrier_cyc": 0.000000, "doppler_hz": 0.000, "cn0": 0.00, "lock_id": 0 },
+      "ephemeris": { "valid": false }
+    }
+  ],
+  "fixes": [
+  ]
+}
