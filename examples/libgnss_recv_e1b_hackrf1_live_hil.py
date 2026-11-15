@@ -228,7 +228,12 @@ def parse_telemetry(stdout_text, stderr_text, json_path=None):
                 ch_list = j.get("channels") or j.get("satellites") or []
                 for ch in ch_list:
                     prn = ch.get("prn") or ch.get("sv")
-                    cn0 = ch.get("cn0") or ch.get("cno") or ch.get("pnr_db") or ch.get("meanC/N0") or 0.0
+                    raw_pnr = ch.get("pnr_db")
+                    if raw_pnr is not None:
+                        cn0_est = 30.0 + min(25.0, float(raw_pnr) / 4.0)
+                    else:
+                        cn0_est = 0.0
+                    cn0 = ch.get("cn0") or ch.get("cno") or ch.get("meanC/N0") or (cn0_est if raw_pnr is not None else 0.0)
                     dop = ch.get("doppler") or ch.get("carrier_freq") or ch.get("doppler_hz") or 0.0
                     if prn is not None:
                         sv_str = f"PRN{int(prn):02d}" if str(prn).isdigit() else str(prn).upper()
@@ -348,16 +353,21 @@ def parse_telemetry(stdout_text, stderr_text, json_path=None):
 
         # J. Ring-buffer overflow / drop detection
         line_l = line.lower()
-        if "overflow" in line_l or "drop" in line_l:
-            m_drop = re.search(r"(?:overflow|dropped|drop-oldest)\s*[:=]?\s*(\d+)", line, re.IGNORECASE)
-            if m_drop:
+        if ("overflow" in line_l or "drop" in line_l) and "overflow=drop-oldest" not in line_l:
+            m_bl1 = re.search(r"dropped\s*blocks:\s*(\d+)", line, re.I)
+            m_bl2 = re.search(r"(\d+)\s+dropped\s*blocks", line, re.I)
+            m_ring = re.search(r"dropped\s*=\s*(\d+)", line, re.I)
+            m_drop = re.search(r"(?:overflows?|dropped)\s*[:=]?\s*(\d+)", line, re.I)
+            if m_bl1:
+                usb_drops = max(usb_drops, int(m_bl1.group(1)))
+            elif m_bl2:
+                usb_drops = max(usb_drops, int(m_bl2.group(1)))
+            elif m_ring:
+                usb_drops = max(usb_drops, int(m_ring.group(1)))
+            elif m_drop:
                 usb_drops = max(usb_drops, int(m_drop.group(1)))
-            elif "drop-oldest" in line_l or "dropped blocks" in line_l:
-                m_bl = re.search(r"dropped blocks:\s*(\d+)", line)
-                if m_bl:
-                    usb_drops = max(usb_drops, int(m_bl.group(1)))
-                else:
-                    usb_drops += 1
+            elif ("buffer overflow" in line_l or "overflow detected" in line_l) and "0 overflow" not in line_l:
+                usb_drops += 1
 
         # K. Parity / CRC pass/fail
         if any(tok in line_l for tok in ["bit sync found", "subframe pass", "parity pass", "crc pass", "subframe decoded", "parity check passed", "preamble lock", "nh code synchronized", "decoded string"]):

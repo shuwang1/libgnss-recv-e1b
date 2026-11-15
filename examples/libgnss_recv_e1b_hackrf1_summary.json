@@ -1,0 +1,21 @@
+{
+  "repo": "libgnss_recv_e1b",
+  "script": "examples/libgnss_recv_e1b_hackrf1_live_hil.py",
+  "signal": "Galileo E1B",
+  "sample_rate_hz": 8192000.0,
+  "center_freq_hz": 1575420000.0,
+  "duration_s": 20.0,
+  "return_code": 0,
+  "tracked_svs": [
+    "E13",
+    "E27",
+    "E30",
+    "E15"
+  ],
+  "peak_cn0_db_hz": 44.8,
+  "parity_pass": 0,
+  "parity_fail": 0,
+  "usb_drops": 0,
+  "pvt_fixes": 0,
+  "plot_path": "/home/shu/Documents/gnss-implementations/libgnss-recv-e1b/examples/libgnss_recv_e1b_hackrf1_live_hil.png"
+}
