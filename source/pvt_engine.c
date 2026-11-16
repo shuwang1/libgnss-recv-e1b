@@ -250,8 +250,19 @@ int e1b_pvt_engine_solve_epoch(
         obs[num_obs].sv_y = sv_pos[1];
         obs[num_obs].sv_z = sv_pos[2];
         obs[num_obs].sv_dt = sv_clk;
+        /* F01-BGD local workaround (almanac path): the GSC almanac carries no
+         * BGD and galileo_almanac_propagate_at_week() applies none, so when the
+         * channel has a decoded I/NAV ephemeris, subtract BGD(E1,E5a)=tgd[0]
+         * directly. With the solver TGD path enabled (sv_dt - sv_tgd) the net
+         * satellite clock correction becomes raw_clk - tgd[0], as the Galileo
+         * OS SIS ICD requires for single-frequency E1-B. */
+        if (e1b_ephemeris_is_valid(&ch->nav.eph))
+            obs[num_obs].sv_tgd = (double)ch->nav.eph.tgd[0];
         obs[num_obs].var = variance;
-        obs[num_obs].is_galileo = false; /* pure Galileo constellation: 4-state [X,Y,Z,dt] */
+        /* F03: pure Galileo constellation — flag GAL like the ephemeris path
+         * (e1b_statemachine.c) so the solver uses the 4-state [X,Y,Z,dt]
+         * model instead of a GPS-referenced GAL ISB state. */
+        obs[num_obs].is_galileo = true;
         obs[num_obs].prn = (uint32_t)cand->prn;
         obs[num_obs].carrier_phase_cycles = -ch->meas.carrier_cyc;
         obs[num_obs].doppler_hz = ch->meas.doppler_hz;

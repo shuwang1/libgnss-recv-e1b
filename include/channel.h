@@ -89,6 +89,9 @@ typedef struct {
     double accum_doppler_cyc;
     double phi;
     double err_phase;
+    double err_code_prev_kh;   /* F05: previous KH DLL code error [s] — the
+                                * dll_2nd_order_nco() filter needs [prev, curr]
+                                * history; reset in e1b_tracking_init(). */
     double sum_corr_e, sum_corr_l, sum_corr_p, sum_corr_noise;
     double tx_phase_ref_ts, tx_phase_ref;
     double last_code_off_samples;

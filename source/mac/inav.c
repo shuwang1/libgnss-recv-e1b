@@ -163,6 +163,9 @@ void e1b_inav_encode_word(const ephem_t *e, uint8_t wt, e1b_inav_word_t *out)
         set_word_bits(out->bits, 29, 14, R(e->ai2 / E1B_P2_15));
         set_word_bits(out->bits, 43, 5, (int64_t)(reverse8((uint8_t)(e->iono_storm << 3))));
         set_word_bits(out->bits, 48, 10, R(e->tgd[0] / E1B_P2_32));
+        /* F09: BGD(E1,E5b) — ICD word-5 bits 58-67, matching the shared
+         * decoder layout (inav2ephemeris.c: eph->tgd[1] = S(58,10)*2^-32). */
+        set_word_bits(out->bits, 58, 10, R(e->tgd[1] / E1B_P2_32));
         set_word_bits(out->bits, 74, 12, e->toe.week);
         set_word_bits(out->bits, 86, 20, e->tow);
         break;

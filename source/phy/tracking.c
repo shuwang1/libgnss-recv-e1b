@@ -82,6 +82,7 @@ void e1b_tracking_init( E1B_Tracking_t *trk )
     /* code_rate_trim deliberately survives re-locks (front-end skew constant). */
     trk->disc_saturated_streak = 0;
     trk->err_phase = 0.0;
+    trk->err_code_prev_kh = 0.0;
     trk->sum_corr_p = trk->sum_corr_e = trk->sum_corr_l = trk->sum_corr_noise = 0.0;
     trk->tx_phase_ref_ts = 0.0;
     trk->tx_phase_ref = 0.0;
@@ -291,8 +292,12 @@ static void run_dll (
             .T = (float)t_u,
             .bw = (float)B_DLL
         };
-        float code_err_arr[2] = { 0.0f, (float)err_code };  // K&H needs [prev, curr]
+        /* F05: persist the previous code error across DLL updates — feeding a
+         * constant 0 as the previous sample collapses the 2nd-order K&H filter
+         * to a proportional-only update and breaks its derivative action. */
+        float code_err_arr[2] = { (float)trk->err_code_prev_kh, (float)err_code };
         float code_adj = dll_2nd_order_nco(&dll_cfg, code_err_arr);
+        trk->err_code_prev_kh = err_code;
         trk->code_off_sec -= (double)code_adj * t_u;
     } else {
         // DEFAULT: Current implementation (custom PI rate-trim DLL)

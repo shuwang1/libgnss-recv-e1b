@@ -396,3 +396,6 @@ get_property(_e1b_own_tests DIRECTORY PROPERTY TESTS)
 if(_e1b_own_tests)
     set_tests_properties(${_e1b_own_tests} PROPERTIES LABELS e1b)
 endif()
+# F01-BGD / F05 regression tests are quick unit tests (repo label + unit;fast).
+# Must come after the blanket e1b assignment above, which replaces LABELS.
+set_tests_properties(test_bgd_workaround test_tracking_kh_dll PROPERTIES LABELS "e1b;unit;fast")

@@ -61,6 +61,12 @@ int e1b_receiver_init(e1b_receiver_t *rx, const e1b_receiver_config_t *cfg)
 {
     memset(rx, 0, sizeof(*rx));
     rx->cfg = *cfg;
+    /* F01-BGD local workaround: enable the shared solver TGD path once at
+     * init. Both receiver PVT paths fill obs.sv_tgd so that the net satellite
+     * clock correction is raw_clk - BGD(E1,E5a), as the OS SIS ICD requires
+     * for single-frequency E1-B (the shared propagator subtracts the wrong
+     * BGD slot; the shared fix is deferred to the maintainer). */
+    pvt_solver_set_enable_tgd(true);
     if (e1b_recording_open(&rx->rec, cfg->path, cfg->fmt, cfg->fs) != 0)
         return -1;
 
@@ -361,11 +367,15 @@ void e1b_receiver_run(e1b_receiver_t *rx)
             memset(obs, 0, sizeof(obs));
             int num_obs = 0;
             double tow_ref = 0.0;
+            /* F12: GST week anchored from decoded I/NAV WN (word 5) — never
+             * hardcode a week number. Captured below from sv_t_tx(). */
+            uint32_t gst_week_anchor = 0;
             for (int i = 0; i < rx->n_chans; i++) {
                 const E1B_Channel_t *c = &rx->chans[i];
                 if (!e1b_channel_is_tracking(c) || !e1b_ephemeris_is_valid(&c->nav.eph)) continue;
                 double t_tx = 0.0; uint32_t week = 0;
                 if (!sv_t_tx(c, &t_tx, &week)) continue;
+                if (gst_week_anchor == 0 && week != 0) gst_week_anchor = week;
                 if (num_obs == 0 || t_tx > tow_ref) tow_ref = t_tx;
                 num_obs++;
             }
@@ -388,6 +398,14 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                     obs[num_obs].sv_y = satpos.Y;
                     obs[num_obs].sv_z = satpos.Z;
                     obs[num_obs].sv_dt = satpos.clock_corr;
+                    /* F01-BGD local workaround: the shared Galileo propagator
+                     * subtracts tgd[1]=BGD(E1,E5b) from the satellite clock,
+                     * but the OS SIS ICD requires BGD(E1,E5a)=tgd[0] for
+                     * single-frequency E1-B. The solver TGD path (enabled in
+                     * e1b_receiver_init) computes sv_dt - sv_tgd, so with
+                     * sv_tgd = tgd[0] - tgd[1] the net correction becomes
+                     * raw_clk - tgd[0] (ICD-correct). Shared code untouched. */
+                    obs[num_obs].sv_tgd = (double)c->nav.eph.tgd[0] - (double)c->nav.eph.tgd[1];
                     obs[num_obs].var = pow(10.0, -(cn0 - 45.0) / 10.0);
                     obs[num_obs].is_galileo = true;
                     obs[num_obs].prn = (uint32_t)c->prn;
@@ -454,7 +472,17 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                             gnss_track_epoch_t geo_ep;
                             memset(&geo_ep, 0, sizeof(geo_ep));
                             geo_ep.time_sys      = GNSS_TIME_SYS_GST;
-                            geo_ep.gps_week      = 1173;
+                            /* F12: GST week from the I/NAV anchor; if no
+                             * anchor week is available, derive it from the
+                             * system clock via the shared date helper (0 =
+                             * let the GEO exporter auto-anchor). */
+                            int gst_week = (int)gst_week_anchor;
+                            if (gst_week == 0) {
+                                double utc_tow = 0.0;
+                                if (gnss_gst_from_utc_epoch((double)time(NULL), &utc_tow, &gst_week) != 0)
+                                    gst_week = 0;
+                            }
+                            geo_ep.gps_week      = gst_week;
                             geo_ep.tow_s         = t_rx;
                             geo_ep.lat_deg       = llh[0] * (180.0 / M_PI);
                             geo_ep.lon_deg       = llh[1] * (180.0 / M_PI);
