@@ -100,6 +100,7 @@ add_library(libgnss-recv-e1b-core STATIC
     source/pseudorange.c
     source/pvt_engine.c
     source/output.c
+    source/carrier_noise.c
     source/phy/acquisition.c
     source/phy/tracking.c
     source/phy/signal.c

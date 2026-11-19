@@ -11,6 +11,8 @@
 #include "output.h"
 #include "satellite_pvt.h"
 #include "pvt_engine.h"
+#include "carrier_noise.h"
+#include "signal.h"
 #include "range.h"
 #include "coordinates.h"
 #include "date_time.h"
@@ -415,6 +417,21 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                     obs[num_obs].obs_time_s = t_rx;
                     obs[num_obs].has_carrier_phase = true;
                     obs[num_obs].has_doppler = isfinite(c->meas.doppler_hz);
+                    /* Q11 (BUG-UTIL-004 follow-up): preset per-satellite Hatch
+                     * carrier noise from tracking C/N0. Locked PLL B_n=5 Hz
+                     * (B_PLL_NARROW), T_coh = E1B code period (4 ms). When
+                     * C/N0 is out of range the bank default (3 mm) stays. */
+                    {
+                        double sigma_c = e1b_carrier_std_from_cn0(
+                            c->meas.cn0, 5.0, E1B_E1_CODE_PERIOD,
+                            obs[num_obs].wavelength_m);
+                        if (sigma_c > 0.0) {
+                            gnss_hatch_filter_t *hf = gnss_hatch_bank_get(
+                                &eph_hatch_bank, obs[num_obs].prn,
+                                obs[num_obs].wavelength_m);
+                            if (hf) gnss_hatch_filter_set_carrier_std(hf, sigma_c);
+                        }
+                    }
                     num_obs++;
                 }
 
