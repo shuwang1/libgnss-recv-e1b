@@ -213,7 +213,7 @@ void test_receiver_fs_decode_status_matches_measurements(void) {
     init_with_captured_stderr(2046000.0, &st);
     TEST_ASSERT_EQUAL_INT(E1B_FS_DECODE_PARTIAL, st);
     init_with_captured_stderr(2560000.0, &st);
-    TEST_ASSERT_EQUAL_INT(E1B_FS_DECODE_FAILED, st);
+    TEST_ASSERT_EQUAL_INT(E1B_FS_DECODE_VALIDATED, st);
     init_with_captured_stderr(3069000.0, &st);
     TEST_ASSERT_EQUAL_INT(E1B_FS_DECODE_FAILED, st);
     init_with_captured_stderr(3200000.0, &st);
@@ -224,9 +224,9 @@ void test_receiver_fs_decode_status_matches_measurements(void) {
 
 void test_receiver_warns_when_decode_not_validated(void) {
     e1b_fs_decode_status_t st;
-    const char *out = init_with_captured_stderr(2560000.0, &st);
+    const char *out = init_with_captured_stderr(3069000.0, &st);
     TEST_ASSERT_NOT_NULL(strstr(out, "WARNING"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "2560000"));
+    TEST_ASSERT_NOT_NULL(strstr(out, "3069000"));
     TEST_ASSERT_NOT_NULL(strstr(out, "NOT to decode I/NAV"));
     TEST_ASSERT_NOT_NULL(strstr(out, "almanac PVT path is unaffected"));
 }

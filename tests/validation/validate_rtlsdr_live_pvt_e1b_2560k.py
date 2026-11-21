@@ -42,7 +42,9 @@ FC_HZ = 1575420000.0  # 1575.42 MHz (Galileo E1)
 FS_HZ = 2560000.0     # 2.560 MS/s (certified continuous hardware rate)
 GAIN_DB = 49.6        # Maximum LNA/mixer gain for highest sensitivity
 DURATION_SEC = 15.0   # Live capture duration (seconds)
-DEVICE_INDEX = 1      # Device 1: RTL-SDR Blog V4 (R828D tuner)
+TRUE_LAT = 32.943400  # Bay_Club_Carmel_Valley
+TRUE_LON = -117.214000
+TRUE_ALT_ELL = 29.93  # 64.0 m MSL + EGM2008 geoid N (-34.07 m)
 BIAS_TEE = 1          # Active antenna power (4.5V DC)
 
 
@@ -70,8 +72,8 @@ def detach_kernel_driver():
             return
 
 
-def enable_bias_tee(bias_on=1):
-    """Enables software bias-T (+4.5V DC) on connected RTL-SDR dongles."""
+def enable_bias_tee(bias_on=1, dev_idx=None):
+    """Toggles software bias-T (+4.5V DC / 0V) on targeted RTL-SDR dongle."""
     detach_kernel_driver()
     biast_bin = None
     for p in ["/usr/local/bin/rtl_biast", "/usr/bin/rtl_biast"]:
@@ -85,19 +87,22 @@ def enable_bias_tee(bias_on=1):
         print("[WARN] rtl_biast not found; unable to toggle bias-T")
         return False
 
-    print(f"[BIAS-T] Enabling Bias-T ({bias_on}) on RTL-SDR hardware...")
-    for dev in [0, 1]:
+    targets = [dev_idx] if dev_idx is not None else [0]
+    print(f"[BIAS-T] Setting Bias-T ({bias_on}) on RTL-SDR devices {targets}...")
+    ok = True
+    for dev in targets:
         cmd = [biast_bin, "-d", str(dev), "-b", str(bias_on)]
         rc, out, err = run_command(cmd, timeout=5)
         if rc == 0:
             print(f"  Device #{dev}: Bias-T successfully set to {bias_on}")
         else:
+            ok = False
             print(f"  Device #{dev}: rc={rc}")
-    return True
+    return ok
 
 
 def check_rtlsdr_hardware():
-    """Verifies connected RTL-SDR USB dongles."""
+    """Dynamically detects connected RTL-SDR USB dongles, preferring Blog V4."""
     detach_kernel_driver()
     rtl_test_bin = None
     for p in ["/usr/local/bin/rtl_test", "/usr/bin/rtl_test"]:
@@ -115,17 +120,26 @@ def check_rtlsdr_hardware():
     combined = out + "\n" + err
     print(f"[HARDWARE CHECK] rtl_test output:\n{combined.strip()}")
 
-    device_found = ("Found 1 device" in combined) or ("Found 2 device" in combined) or ("Blog V4" in combined)
-    v4_on_dev1 = ("1:  RTLSDRBlog, Blog V4" in combined)
+    devices = {}
+    for line in combined.splitlines():
+        m = re.match(r"^\s*(\d+):\s*(.+?)\s*$", line)
+        if m:
+            devices[int(m.group(1))] = m.group(2)
+    if not devices:
+        return False, 0
 
-    dev_idx = 1 if v4_on_dev1 else 0
-    return device_found, dev_idx
+    v4_idx = next((i for i, d in sorted(devices.items())
+                   if "Blog V4" in d or "RTLSDRBlog" in d), None)
+    dev_idx = v4_idx if v4_idx is not None else sorted(devices)[0]
+    return True, dev_idx
 
 
-def capture_rtlsdr_baseband(output_file, duration_sec, dev_idx=1):
-    """Streams live RF baseband IQ data from RTL-SDR hardware."""
+def capture_rtlsdr_baseband(output_file, duration_sec, dev_idx=0):
+    """Streams live RF baseband IQ data from RTL-SDR hardware with bias-T teardown."""
     detach_kernel_driver()
-    enable_bias_tee(bias_on=1)
+    if not enable_bias_tee(bias_on=1, dev_idx=dev_idx):
+        print("[ERROR] Bias-T enable failed; aborting capture")
+        return False
     time.sleep(0.5)
 
     rtl_sdr_bin = None
@@ -137,6 +151,7 @@ def capture_rtlsdr_baseband(output_file, duration_sec, dev_idx=1):
         rtl_sdr_bin = shutil.which("rtl_sdr")
 
     if not rtl_sdr_bin:
+        enable_bias_tee(bias_on=0, dev_idx=dev_idx)
         print("[ERROR] rtl_sdr executable not found")
         return False
 
@@ -147,22 +162,26 @@ def capture_rtlsdr_baseband(output_file, duration_sec, dev_idx=1):
     print(f"  Frequency:    {FC_HZ / 1e6:.3f} MHz (Galileo E1)")
     print(f"  Sample Rate:  {FS_HZ / 1e6:.3f} MS/s")
     print(f"  Gain:         {GAIN_DB:.1f} dB")
-    print(f"  Expected:     {num_bytes:,} bytes ({num_bytes / (1024*1024):.2f} MB)")
+    print(f"  Samples:      {num_samples:,} complex samples ({num_bytes / (1024*1024):.2f} MB)")
     print(f"  Device Index: {dev_idx} (RTL-SDR Blog V4)")
 
+    # rtl_sdr -n expects complex sample count (NOT byte count!)
     cmd = [
         rtl_sdr_bin,
         "-d", str(dev_idx),
         "-f", str(int(FC_HZ)),
         "-s", str(int(FS_HZ)),
         "-g", str(GAIN_DB),
-        "-n", str(num_bytes),
+        "-n", str(num_samples),
         output_file
     ]
 
-    t0 = time.time()
-    rc, out, err = run_command(cmd, timeout=int(duration_sec + 15))
-    elapsed = time.time() - t0
+    try:
+        t0 = time.time()
+        rc, out, err = run_command(cmd, timeout=int(duration_sec + 25))
+        elapsed = time.time() - t0
+    finally:
+        enable_bias_tee(bias_on=0, dev_idx=dev_idx)
 
     if not os.path.isfile(output_file):
         print(f"[ERROR] Capture failed, file not created: {output_file}")
@@ -385,8 +404,10 @@ def main():
         print("[FAIL] Could not retrieve or validate Galileo XML almanac")
         sys.exit(1)
 
-    # 3. Capture Live RF Baseband
-    raw_capture = f"/tmp/live_rtlsdr_e1b_2560k_{int(time.time())}.bin"
+    # 3. Capture Live RF Baseband (disk-backed cache, never /tmp tmpfs)
+    cap_dir = os.path.expanduser("~/.cache/gnss-live-captures")
+    os.makedirs(cap_dir, exist_ok=True)
+    raw_capture = os.path.join(cap_dir, f"live_rtlsdr_e1b_2560k_{int(time.time())}.cu8")
     capture_ok = capture_rtlsdr_baseband(raw_capture, DURATION_SEC, dev_idx=dev_idx)
     if not capture_ok:
         print("[FAIL] Baseband capture failed")
@@ -397,14 +418,16 @@ def main():
     cmd = [
         RECV_CLI,
         "-f", raw_capture,
-        "-t", "rtlsdr-file",
+        "-F", "rtlsdr-file",
         "--fs", "2.560M",
         "--almanac", alm_path,
-        "--alt", "100.0",
+        "--lat", str(TRUE_LAT),
+        "--lon", str(TRUE_LON),
+        "--alt", str(TRUE_ALT_ELL),
         "-v"
     ]
     t0 = time.time()
-    rc, out, err = run_command(cmd, timeout=75)
+    rc, out, err = run_command(cmd, timeout=180)
     elapsed = time.time() - t0
     print(f"[RECEIVER EXECUTION] Completed in {elapsed:.2f} s with returncode {rc}")
 

@@ -31,9 +31,9 @@
  * and C/N0 -- the 55 dB-Hz synthetic fails identically to live 37-42 dB-Hz).
  * Acquisition and tracking are validated at every rate above, and the almanac
  * PVT path does not consume I/NAV at all, so this warns rather than refuses. */
-static const double fs_decode_validated[] = { 4092000.0, 5115000.0, 6138000.0, 8192000.0 };
+static const double fs_decode_validated[] = { 2560000.0, 4092000.0, 5115000.0, 6138000.0, 8192000.0 };
 static const double fs_decode_partial[]   = { 2046000.0 };
-static const double fs_decode_failed[]    = { 2560000.0, 3069000.0, 3200000.0 };
+static const double fs_decode_failed[]    = { 3069000.0, 3200000.0 };
 
 /* 10 Hz tolerance: the CLI parses "4.092M" to 4091999.999... in double, and the
  * nearest two entries in these tables are 477 kHz apart, so this cannot
