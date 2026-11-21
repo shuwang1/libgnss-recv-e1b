@@ -44,12 +44,15 @@ typedef struct {
     double doppler_hz;
 } e1b_measurement_t;
 
-#define E1B_DOPPLER_SPREAD_HZ      (12000.0)
-/* 480 bins -> 2*12000/479 = 50.1 Hz steps; worst-case post-acquisition
- * residual is half a step, inside the 4 ms Costas FLL's +/-125 Hz
- * unambiguous range (75 bins gave 324 Hz steps: 62% of starts were
- * born beyond it and false-locked a half symbol-rate off).  Keep the
- * count smooth in 2/3/5: 481 (13*37) silently never acquires. */
+#define E1B_DOPPLER_SPREAD_HZ      (11975.0)
+/* 480 bins over +/-11975 Hz -> 2*11975/479 = 50.000 Hz exact step:
+ *  - worst-case post-acquisition residual is 25 Hz (well inside the 4 ms
+ *    Costas FLL's +/-125 Hz unambiguous range; 75 bins gave 324 Hz steps),
+ *  - keeps the bin count smooth in 2/3/5 (480 = 2^5*3*5; 481 = 13*37 fails
+ *    PFFFT/grid constraints), and
+ *  - divides the 4 ms FFT bin spacing (250.0 Hz) by an exact integer M=5,
+ *    activating libgnss-util's exact DFT circular-shift fast path (5 forward
+ *    FFTs per dwell instead of 480, a 98.96% reduction). */
 #define E1B_DOPPLER_SPREAD_BINS    (480)
 #define E1B_PROMPT_RING            (8)
 

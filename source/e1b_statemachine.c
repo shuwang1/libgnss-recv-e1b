@@ -16,6 +16,10 @@
 #include "range.h"
 #include "coordinates.h"
 #include "date_time.h"
+#include "logger.h"
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 /* === sample-rate conformance for the I/NAV decode layer ===
  * Measured end to end on synthetic captures at 50-60 dB-Hz, so these are not
@@ -350,6 +354,10 @@ void e1b_receiver_run(e1b_receiver_t *rx)
         rx->data_sec = ts;
 
         admit_acquisitions(rx);
+        logger_set_sim_time(ts);
+#ifdef _OPENMP
+        #pragma omp parallel for schedule(dynamic, 1) if(rx->n_chans > 1)
+#endif
         for (int i = 0; i < rx->n_chans; i++)
             e1b_channel_process(&rx->chans[i], rx->window, ts);
 
@@ -471,6 +479,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                         gnss_rtk_process_epoch(rtk_ctx, sdr_obs, n_sdr, &rtk_sol);
                     }
                     pvt_config_t pvt_cfg = PVT_CONFIG_DEFAULT;
+                    pvt_cfg.enable_raim = true;
                     pvt_cfg.hatch_bank = &eph_hatch_bank;
                     pvt_solution_t sol;
                     if (pvt_wls_solve_ex(obs, num_obs, &pvt_cfg, &sol) == 0 && sol.valid) {

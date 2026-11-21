@@ -186,7 +186,7 @@ static void tracking_compute_correlation (
     c->code_chip_per_sample = chips_per_sample;
     c->code_phase_chip = -( trk->last_code_off_samples - code_idx ) * chips_per_sample;
 
-    correlate_peln(c, window + lo, (size_t)n);
+    correlate_peln_auto(c, window + lo, (size_t)n);
 
     *p  = c->correlated[0];
     *e  = c->correlated[1];

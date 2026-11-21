@@ -8,6 +8,9 @@
 #include <string.h>
 #include <math.h>
 #include <stdio.h>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 /* === tuning constants (from channel.rs) === */
 #define T_IDLE         3.0
@@ -169,7 +172,10 @@ static void idle_process(E1B_Channel_t *ch)
 void e1b_channel_process(E1B_Channel_t *ch, const Complex_f_t *window, double ts_sec)
 {
     ch->ts_sec = ts_sec;
-    logger_set_sim_time(ts_sec);
+#ifdef _OPENMP
+    if (!omp_in_parallel())
+#endif
+        logger_set_sim_time(ts_sec);
     switch (ch->state) {
     case E1B_ST_ACQ: {
         e1b_acq_result_t r;

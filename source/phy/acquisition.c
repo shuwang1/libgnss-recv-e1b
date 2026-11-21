@@ -66,12 +66,19 @@
 static int acq_dump_budget = -1;
 static int acq_dump_take(void)
 {
-    if (acq_dump_budget < 0)
-        acq_dump_budget = getenv("E1B_ACQ_DUMP") ? 80 : 0;
-    if (acq_dump_budget == 0)
-        return 0;
-    acq_dump_budget--;
-    return 1;
+    int take = 0;
+#ifdef _OPENMP
+    #pragma omp critical(e1b_acq_diag)
+#endif
+    {
+        if (acq_dump_budget < 0)
+            acq_dump_budget = getenv("E1B_ACQ_DUMP") ? 80 : 0;
+        if (acq_dump_budget > 0) {
+            acq_dump_budget--;
+            take = 1;
+        }
+    }
+    return take;
 }
 
 /* E1B_ACQ_PROFILE=<path>: write the winning row of the surface once, one
@@ -87,33 +94,38 @@ static void acq_profile_row(const float *spectrum, int code_sp, int nfreqbin,
     static const char *path;
     static const char *which;
     static int probed, done;
-    if (!probed) {
-        path = getenv("E1B_ACQ_PROFILE");
-        which = getenv("E1B_ACQ_PROFILE_BIN");   /* "win" (default) or a bin */
-        probed = 1;
-    }
-    if (!path || done || !spectrum)
-        return;
-    /* Profile on the first completed dwell.  If E1B_ACQ_PROFILE_BIN names a
-     * bin, use it: the winning bin of a failing phase is chosen by the surface
-     * itself, so profiling "the winning row" profiles a noise row and says
-     * nothing about whether the signal's own row holds a peak. */
-    if (which && strcmp(which, "win") != 0) {
-        int want = atoi(which);
-        if (want < 0 || want >= nfreqbin) {
-            fprintf(stderr, "[ACQPROFILE] bin %d outside [0,%d)\n", want, nfreqbin);
-            return;
+#ifdef _OPENMP
+    #pragma omp critical(e1b_acq_diag)
+#endif
+    {
+        if (!probed) {
+            path = getenv("E1B_ACQ_PROFILE");
+            which = getenv("E1B_ACQ_PROFILE_BIN");   /* "win" (default) or a bin */
+            probed = 1;
         }
-        bin = want;
+        if (path && !done && spectrum) {
+            int use_bin = bin;
+            if (which && strcmp(which, "win") != 0) {
+                int want = atoi(which);
+                if (want < 0 || want >= nfreqbin) {
+                    fprintf(stderr, "[ACQPROFILE] bin %d outside [0,%d)\n", want, nfreqbin);
+                    use_bin = -1;
+                } else {
+                    use_bin = want;
+                }
+            }
+            if (use_bin >= 0) {
+                FILE *f = fopen(path, "w");
+                if (f) {
+                    const float *row = &spectrum[(size_t)use_bin * (size_t)code_sp];
+                    for (int i = 0; i < code_sp; i++)
+                        fprintf(f, "%d %.9g\n", i, (double)row[i]);
+                    fclose(f);
+                    done = 1;
+                }
+            }
+        }
     }
-    FILE *f = fopen(path, "w");
-    if (!f)
-        return;
-    const float *row = &spectrum[(size_t)bin * (size_t)code_sp];
-    for (int i = 0; i < code_sp; i++)
-        fprintf(f, "%d %.9g\n", i, (double)row[i]);
-    fclose(f);
-    done = 1;
 }
 
 /* Contiguous width of the winning cell's mainlobe: how many adjacent cells in

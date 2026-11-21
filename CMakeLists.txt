@@ -221,10 +221,14 @@ endif()
 
 
 find_package(Threads REQUIRED)
+find_package(OpenMP)
 target_link_libraries(libgnss-recv-e1b-core PUBLIC
     m
     Threads::Threads
 )
+if(OpenMP_C_FOUND)
+    target_link_libraries(libgnss-recv-e1b-core PUBLIC OpenMP::OpenMP_C)
+endif()
 
 # ---- CLI executable ----
 add_executable(libgnss-recv-e1b-cli examples/main-cli.c)
