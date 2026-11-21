@@ -24,3 +24,12 @@ Integrated HIL live validation; validated 4-SV Galileo E1B BOC(1,1) acquisition 
 - **Known limitation**: I/NAV decode is validated at 4.092 / 5.115 / 6.138 MS/s; it decoded valid ephemeris here at 2.56 MS/s, but only 3 SVs were visible at this epoch → no 4-satellite fix. A longer capture or different epoch is recommended. Satellite-count limitation, not a code defect.
 - **Recommended setup**: cu8, 2.560 MS/s, gain 49.6 dB, bias tee on. Use `galileo_omm.json` (`galileo_almanac.xml` is stale).
 - Full report: `reports/sdr_live_validation_report.md`.
+
+
+## 5. 2026-11-21 RTL-SDR Blog V4 Campaign & `2.560 MS/s` I/NAV Promotion (`20261121T175043Z`)
+- **Hardware**: RTL-SDR Blog V4 (`Device #0`, SN `00000001`, R828D), `2.560 MS/s`, `cu8`, `49.6 dB` gain, `+4.5 V` bias-tee with guaranteed `finally: rtl_biast -d 0 -b 0` teardown.
+- **Root Cause & Fixes (`BUG-LIVE-E1B-001`)**: Following the 4 ms code-wrap discontinuity, monotonic Hatch `t_rx`, and Galileo BGD fixes (`34ea403`), live `60 s` replay (`live_1575420k_2560k_60s.cu8`) decoded **159/159 CRC-valid I/NAV words (0 CRC errors)** and **6/6 complete `5/5 VALID` broadcast ephemerides** at `2.560 MS/s`. Promoted `2560000.0 Hz` to `fs_decode_validated[]` in `source/e1b_statemachine.c`, fixed the `2x` `rtl_sdr -n` byte-vs-sample bug and hardcoded `-d 1` in `tests/validation/validate_rtlsdr_live_pvt_e1b_2560k.py`, and added guaranteed `-b 0` teardown.
+- **Result — PASS (`4/4` gates)**:
+  - `60 s` live replay: 6/6 SVs (`E18,E19,E21,E23,E28,E29`, `37.1–49.0 dB-Hz`), 159/159 CRC-valid I/NAV words, 6/6 broadcast ephemerides; unanchored broadcast fix converged to **`32.945506° N, -117.218855° W, 33.2 m`** (`0.30 m` 2D from independent E1-C solve).
+  - Fresh `15 s` live harness (`validate_rtlsdr_live_pvt_e1b_2560k.py`): exact `76,800,000 B` capture in `16.27 s`, **0 stale `2.560 MS/s` warnings**, 5 SVs (`40.0–43.8 dB-Hz`), `74` fixes (`PDOP=2.08, HDOP=1.84`), **4/4 gates PASS**.
+- **2-Way Simulated Integration (`16/16 PASS`)**: `0.486 m` median 3D (`gen-e1b`), `0.529 m` median 3D (`gen-l1`) across all 8 WGS-84 coordinates (`docs/changes/2026-11-21/live-rtlsdr-validation.md`).
