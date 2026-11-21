@@ -304,6 +304,8 @@ void e1b_receiver_run(e1b_receiver_t *rx)
 
     gnss_hatch_bank_t eph_hatch_bank;
     gnss_hatch_bank_init(&eph_hatch_bank, 25, 2.5);
+    bool rx_clock_anchored = false;
+    double rx_clock_offset_s = 0.0;
 
     gnss_rtk_ctx_t *rtk_ctx = rx->cfg.has_rtk_bridge ? gnss_rtk_create(&rx->cfg.rtk_cfg) : NULL;
     bool eph_pushed[64];
@@ -383,7 +385,15 @@ void e1b_receiver_run(e1b_receiver_t *rx)
             }
             if (num_obs >= 4) {
                 static const double GALILEO_MEO_MEAN_PROPAGATION_DELAY_S = 0.079;
-                double t_rx = tow_ref + GALILEO_MEO_MEAN_PROPAGATION_DELAY_S;
+                /* Anchor local receiver clock once and advance monotonically by ts
+                 * so pseudorange deltas match carrier_phase_cycles (+delta_rho_i)
+                 * without closest-SV Doppler contamination in the Hatch filter. */
+                if (!rx_clock_anchored ||
+                    fabs((rx_clock_offset_s + ts) - (tow_ref + GALILEO_MEO_MEAN_PROPAGATION_DELAY_S)) > 0.5) {
+                    rx_clock_offset_s = (tow_ref + GALILEO_MEO_MEAN_PROPAGATION_DELAY_S) - ts;
+                    rx_clock_anchored = true;
+                }
+                double t_rx = rx_clock_offset_s + ts;
                 num_obs = 0;
                 for (int i = 0; i < rx->n_chans && num_obs < MAX_SATS; i++) {
                     const E1B_Channel_t *c = &rx->chans[i];
@@ -400,14 +410,11 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                     obs[num_obs].sv_y = satpos.Y;
                     obs[num_obs].sv_z = satpos.Z;
                     obs[num_obs].sv_dt = satpos.clock_corr;
-                    /* F01-BGD local workaround: the shared Galileo propagator
-                     * subtracts tgd[1]=BGD(E1,E5b) from the satellite clock,
-                     * but the OS SIS ICD requires BGD(E1,E5a)=tgd[0] for
-                     * single-frequency E1-B. The solver TGD path (enabled in
-                     * e1b_receiver_init) computes sv_dt - sv_tgd, so with
-                     * sv_tgd = tgd[0] - tgd[1] the net correction becomes
-                     * raw_clk - tgd[0] (ICD-correct). Shared code untouched. */
-                    obs[num_obs].sv_tgd = (double)c->nav.eph.tgd[0] - (double)c->nav.eph.tgd[1];
+                    /* Galileo OS SIS ICD v2.1 Section 5.1.5: single-frequency E1-B
+                     * I/NAV uses BGD(E1,E5b) = eph.tgd[1] (BGD(E1,E5a) = tgd[0] is
+                     * for F/NAV E5a only). predict_galileo_satellite_position()
+                     * already subtracts tgd[1] in satpos.clock_corr. */
+                    obs[num_obs].sv_tgd = 0.0;
                     obs[num_obs].var = pow(10.0, -(cn0 - 45.0) / 10.0);
                     obs[num_obs].is_galileo = true;
                     obs[num_obs].prn = (uint32_t)c->prn;

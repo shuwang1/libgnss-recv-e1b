@@ -109,7 +109,7 @@ void e1b_tracking_init( E1B_Tracking_t *trk )
     }
 }
 
-static void advance_code_and_carrier_phase(
+static int advance_code_and_carrier_phase(
         E1B_Tracking_t *trk,
         double code_sec,
         bool invert_spectrum,
@@ -117,6 +117,7 @@ static void advance_code_and_carrier_phase(
         double fc,
         float fs )
 {
+    int wrap_dir = 0;
     double tau    = code_sec;
     double fc_cur = fi + trk->doppler_hz;
     trk->accum_doppler_cyc += trk->doppler_hz * tau;
@@ -125,27 +126,34 @@ static void advance_code_and_carrier_phase(
 
     if ( trk->code_off_sec >= code_sec )
     {
+        /* Window slid +1 period while offset stepped back -1 period:
+         * re-correlating the same transmitted code period M. */
         trk->code_off_sec -= code_sec;
-        trk->num_tx_codes += 1.0;
         if (trk->prompt_count > 0)
         {
+            trk->num_tx_codes -= 1.0;
             trk->prompt_count--;
             trk->num_periods--;
+            wrap_dir = -1;
         }
     } else if (trk->code_off_sec < 0.0)
     {
+        /* Window slid +1 period while offset stepped forward +1 period:
+         * skipping transmitted code period M+1 and correlating M+2. */
         trk->code_off_sec += code_sec;
-        trk->num_tx_codes -= 1.0;
         if (trk->prompt_count > 0)
         {
+            trk->num_tx_codes += 1.0;
             prompt_push( trk, prompt_back(trk) );
             trk->num_periods++;
+            wrap_dir = +1;
         }
     }
 
     double code_off = trk->code_off_sec * fs;
     trk->phi = fi * tau + trk->accum_doppler_cyc + fc_cur * trk->code_off_sec;
     trk->last_code_off_samples = code_off;
+    return wrap_dir;
 }
 
 static void tracking_compute_correlation (
@@ -398,7 +406,7 @@ void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
     E1B_Tracking_t *trk = &ch->trk;
     double code_sec = ch->code_sec;
 
-    advance_code_and_carrier_phase (
+    int wrap_dir = advance_code_and_carrier_phase (
             trk,
             code_sec,
             ch->invert_spectrum,
@@ -453,8 +461,12 @@ void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
     run_dll( trk, code_sec, ch->code_len, ch->tau_dll, p, e, l );
     update_cn0( trk, &ch->mean_cn0, code_sec, p, nz );
 
-    if (trk_elapsed( trk, code_sec ) >= T_NPULLIN)
-        e1b_inav_feed(&ch->nav, creal(p), ch->ts_sec, ch->meas.trk_phase);
+    if (trk_elapsed( trk, code_sec ) >= T_NPULLIN) {
+        if (wrap_dir > 0)
+            e1b_inav_feed(&ch->nav, 0.0, ch->ts_sec, ch->meas.trk_phase - code_sec);
+        if (wrap_dir >= 0)
+            e1b_inav_feed(&ch->nav, creal(p), ch->ts_sec, ch->meas.trk_phase);
+    }
 
     monitor_code_carrier_consistency(
             trk,
