@@ -1,5 +1,6 @@
 /* inav.c — Galileo E1-B I/NAV decoder (port of galileo_inav.rs + fec.rs). */
 #include "inav.h"
+#include "osnma.h"
 #include "constants.h"
 #include "viterbi.h"   /* libgnss-coding: inav_viterbi_hamming_decode */
 
@@ -213,6 +214,7 @@ void e1b_inav_init(e1b_inav_t *nav, int prn)
     memset(nav, 0, sizeof(*nav));
     nav->prn = prn;
     e1b_ephemeris_init(&nav->eph, prn);
+    galileo_osnma_sv_init(&nav->osnma, prn);
 }
 
 void e1b_inav_reset(e1b_inav_t *nav)
@@ -277,8 +279,9 @@ static int assemble(e1b_inav_t *nav, const uint8_t *frame114, e1b_inav_word_t *o
         return 0;
     }
     nav->crc_ok++;
-    memcpy(&out->bits[0], &page[2], 112);    /* Data k */
-    memcpy(&out->bits[112], &page[116], 16); /* Data j */
+    memcpy(&out->bits[0], &page[2], 112);              /* Data k */
+    memcpy(&out->bits[112], &page[116], 16);           /* Data j */
+    memcpy(out->osnma_bits, &page[132], OSNMA_BITS_PER_PAGE); /* 40-bit OSNMA */
     out->word_type = (uint8_t)bits_to_u32(&out->bits[0], 6);
     return 1;
 }
@@ -364,6 +367,22 @@ int e1b_inav_feed(e1b_inav_t *nav, double prompt_re, double ts_sec, double trk_p
         nav->anchor_week = nav->eph.toe.week;
         nav->anchor_tow_sec = (double)nav->eph.tow + E1B_INAV_DECODE_LATENCY_SEC;
         nav->anchor_trk_phase = trk_phase;
+    }
+
+    /* Feed CRC-24Q validated 40-bit OSNMA slice into subframe reassembler (RM-06) */
+    {
+        uint32_t page_tow = 0;
+        if (nav->has_anchor) {
+            double est_tow = (nav->anchor_tow_sec - E1B_INAV_DECODE_LATENCY_SEC) +
+                             (trk_phase - nav->anchor_trk_phase);
+            if (est_tow >= 0.0) {
+                page_tow = (uint32_t)llround(est_tow) % 604800u;
+            }
+        } else {
+            page_tow = (uint32_t)((nav->words_ok - 1ul) * 2ul) % 604800u;
+        }
+        galileo_osnma_feed_page(&nav->osnma, word.osnma_bits, page_tow);
+        e1b_osnma_process_page(word.osnma_bits, nav->prn, nav->anchor_week, page_tow);
     }
     return word.word_type;
 }

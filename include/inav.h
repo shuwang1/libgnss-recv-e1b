@@ -18,6 +18,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "ephemeris.h"
+#include "galileo_osnma.h"
 
 #define E1B_INAV_PREAMBLE_LEN 10
 #define E1B_INAV_PAGE_PART_SYMBOLS 250   /* preamble(10) + 240 FEC symbols       */
@@ -26,6 +27,7 @@
 typedef struct {
     uint8_t word_type;
     uint8_t bits[128];   /* 128 data bits, one bit per byte, MSB-first        */
+    uint8_t osnma_bits[OSNMA_BITS_PER_PAGE]; /* 40-bit OSNMA field (page[132..171]) */
 } e1b_inav_word_t;
 
 typedef struct {
@@ -74,6 +76,8 @@ typedef struct {
     uint32_t hit_idx[E1B_INAV_MAX_HITS];
     unsigned n_hits;
     bool hits_truncated;
+
+    galileo_osnma_sv_t osnma; /* Galileo OSNMA 40-bit odd-page subframe reassembler (RM-06) */
 
     int prn;
 } e1b_inav_t;

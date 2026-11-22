@@ -88,6 +88,21 @@ void e1b_receiver_report_json(const e1b_receiver_t *rx, FILE *out)
                 c->nav.symbols_fed, c->nav.preamble_hits, c->nav.parts_even,
                 c->nav.parts_odd_orphan, c->nav.crc_attempts, c->nav.crc_ok,
                 c->nav.crc_fail);
+        fprintf(out, "      \"osnma\": { \"active\": %s, \"pages\": %u, \"pages_nonzero\": %u, "
+                     "\"subframes\": %u, \"nma_status\": \"%s\", \"cid\": %u, \"cpks\": %u, "
+                     "\"dsm_id\": %u, \"bid\": %u, \"authenticated\": %s },\n",
+                c->nav.osnma.osnma_active ? "true" : "false",
+                c->nav.osnma.pages_received,
+                c->nav.osnma.pages_nonzero,
+                c->nav.osnma.subframes_complete,
+                c->nav.osnma.last_hkroot.valid
+                    ? galileo_osnma_status_name(c->nav.osnma.last_hkroot.nma_status)
+                    : "PENDING",
+                (unsigned)c->nav.osnma.last_hkroot.cid,
+                (unsigned)c->nav.osnma.last_hkroot.cpks,
+                (unsigned)c->nav.osnma.last_hkroot.dsm_id,
+                (unsigned)c->nav.osnma.last_hkroot.bid,
+                c->nav.osnma.authenticated ? "true" : "false");
         fprintf(out, "      \"measurement\": { \"trk_phase\": %.9f, \"code_off_sec\": %.12e, "
                      "\"carrier_cyc\": %.6f, \"doppler_hz\": %.3f, \"cn0\": %.2f, \"lock_id\": %lu }",
                 c->meas.trk_phase, c->meas.code_off_sec, c->meas.carrier_cyc,
