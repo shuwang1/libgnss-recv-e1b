@@ -124,6 +124,8 @@ add_library(libgnss-recv-e1b-core STATIC
     lib/libgnss-util/source/hatch_filter.c
     lib/libgnss-util/source/crypto/galileo_osnma.c
     lib/libgnss-util/source/gnss_sqm.c
+    lib/libgnss-util/source/gnss_rt_ring.c
+    lib/libgnss-util/source/concurrency/gnss_spsc_ring.c
     # libgnss-util: carrier/code mixers + P/E/L/N correlator (fixed-point DDS + LUTs)
     lib/libgnss-util/source/mixers.c
     lib/libgnss-util/source/correlation/correlators.c

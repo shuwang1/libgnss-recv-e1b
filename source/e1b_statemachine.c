@@ -17,6 +17,7 @@
 #include "coordinates.h"
 #include "date_time.h"
 #include "logger.h"
+#include "gnss_rt_ring.h"
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -180,92 +181,54 @@ bool sv_t_tx(const E1B_Channel_t *c, double *t_tx, uint32_t *week)
 #define E1B_RING_CAPACITY 512
 
 typedef struct {
-    uint64_t block_index;
-    size_t num_samples;
-    Complex_f_t *samples;
-} e1b_ring_block_t;
-
-typedef struct {
-    e1b_ring_block_t *blocks;
-    Complex_f_t *sample_pool;
-    size_t capacity;
-    atomic_uint_least64_t write_idx;
-    atomic_uint_least64_t read_idx;
-    atomic_uint_least64_t dropped_blocks;
-    gnss_overflow_policy_t overflow_policy;
-    atomic_bool stop;
-    pthread_mutex_t mtx;
-    pthread_cond_t cv;
-} e1b_realtime_ring_t;
-
-typedef struct {
     e1b_recording_t *rec;
     long off_samples;
     int samples_per_block;
-    e1b_realtime_ring_t *ring;
+    gnss_rt_ring_t *ring;
+    atomic_bool *stop;
 } e1b_producer_args_t;
 
 static void *e1b_realtime_producer_thread(void *arg)
 {
     e1b_producer_args_t *pargs = (e1b_producer_args_t *)arg;
     e1b_recording_t *rec = pargs->rec;
-    e1b_realtime_ring_t *ring = pargs->ring;
+    gnss_rt_ring_t *ring = pargs->ring;
     int n = pargs->samples_per_block;
     uint64_t block_idx = 0;
     long off = pargs->off_samples;
-
-    for (;;) {
-        if (atomic_load_explicit(&ring->stop, memory_order_acquire)) break;
-
-        for (int retry = 0; retry < 1000; retry++) {
-            uint64_t w = atomic_load_explicit(&ring->write_idx, memory_order_relaxed);
-            uint64_t r = atomic_load_explicit(&ring->read_idx, memory_order_relaxed);
-            size_t occ = (w >= r) ? (size_t)(w - r) : 0;
-            if (occ + 16 < ring->capacity) break;
-            usleep(200);
-            if (atomic_load_explicit(&ring->stop, memory_order_acquire)) break;
-        }
-
-        uint64_t w = atomic_load_explicit(&ring->write_idx, memory_order_relaxed);
-        uint64_t r = atomic_load_explicit(&ring->read_idx, memory_order_relaxed);
-        size_t occ = (w >= r) ? (size_t)(w - r) : 0;
-
-        if (occ >= ring->capacity) {
-            if (ring->overflow_policy == GNSS_OVERFLOW_BLOCK) {
-                while (occ >= ring->capacity && !atomic_load_explicit(&ring->stop, memory_order_acquire)) {
-                    usleep(100);
-                    w = atomic_load_explicit(&ring->write_idx, memory_order_relaxed);
-                    r = atomic_load_explicit(&ring->read_idx, memory_order_relaxed);
-                    occ = (w >= r) ? (size_t)(w - r) : 0;
-                }
-            } else if (ring->overflow_policy == GNSS_OVERFLOW_DROP_NEWEST) {
-                atomic_fetch_add_explicit(&ring->dropped_blocks, 1, memory_order_relaxed);
-                continue;
-            } else { /* GNSS_OVERFLOW_DROP_OLDEST */
-                atomic_fetch_add_explicit(&ring->dropped_blocks, 1, memory_order_relaxed);
-                atomic_store_explicit(&ring->read_idx, r + 1, memory_order_release);
-            }
-        }
-
-        size_t slot = (size_t)(w % ring->capacity);
-        e1b_ring_block_t *blk = &ring->blocks[slot];
-        if (e1b_recording_read(rec, off, (size_t)n, blk->samples) != 0) {
-            break;
-        }
-        off += n;
-        blk->block_index = block_idx++;
-        blk->num_samples = n;
-
-        atomic_store_explicit(&ring->write_idx, w + 1, memory_order_release);
-        pthread_mutex_lock(&ring->mtx);
-        pthread_cond_signal(&ring->cv);
-        pthread_mutex_unlock(&ring->mtx);
+    Complex_f_t *temp_buf = (Complex_f_t *)malloc((size_t)n * sizeof(Complex_f_t));
+    if (!temp_buf) {
+        gnss_rt_ring_close(ring);
+        return NULL;
     }
 
-    atomic_store_explicit(&ring->stop, true, memory_order_release);
-    pthread_mutex_lock(&ring->mtx);
-    pthread_cond_broadcast(&ring->cv);
-    pthread_mutex_unlock(&ring->mtx);
+    for (;;) {
+        if (atomic_load_explicit(pargs->stop, memory_order_acquire)) break;
+
+        /* Soft-pace disk-file ingestion under drop policies so file I/O does not
+         * outrun real-time test loops; GNSS_OVERFLOW_BLOCK blocks natively in push(). */
+        if (ring->overflow_policy != GNSS_OVERFLOW_BLOCK) {
+            for (int retry = 0; retry < 1000; retry++) {
+                if (gnss_rt_ring_occupancy(ring, NULL) + 16 < ring->capacity) break;
+                usleep(200);
+                if (atomic_load_explicit(pargs->stop, memory_order_acquire)) break;
+            }
+            if (atomic_load_explicit(pargs->stop, memory_order_acquire)) break;
+        }
+
+        if (e1b_recording_read(rec, off, (size_t)n, temp_buf) != 0) {
+            break;
+        }
+        uint64_t soff = (uint64_t)off;
+        off += n;
+
+        if (gnss_rt_ring_push(ring, temp_buf, (size_t)n, block_idx++, soff) < 0) {
+            break;
+        }
+    }
+
+    free(temp_buf);
+    gnss_rt_ring_close(ring);
     return NULL;
 }
 
@@ -278,31 +241,21 @@ void e1b_receiver_run(e1b_receiver_t *rx)
     rx->off_samples += n;
 
     bool realtime_active = (rx->cfg.mode == GNSS_RECV_MODE_REALTIME);
-    e1b_realtime_ring_t ring;
+    gnss_rt_ring_t ring;
+    atomic_bool ring_stop = ATOMIC_VAR_INIT(false);
     e1b_producer_args_t pargs;
     pthread_t prod_thread;
-    uint64_t expected_block = 0;
 
     if (realtime_active) {
-        memset(&ring, 0, sizeof(ring));
-        ring.capacity = E1B_RING_CAPACITY;
-        ring.overflow_policy = rx->cfg.overflow_policy;
-        ring.blocks = (e1b_ring_block_t *)calloc(ring.capacity, sizeof(e1b_ring_block_t));
-        ring.sample_pool = (Complex_f_t *)calloc(ring.capacity * (size_t)n, sizeof(Complex_f_t));
-        for (size_t i = 0; i < ring.capacity; i++) {
-            ring.blocks[i].samples = ring.sample_pool + i * (size_t)n;
+        if (gnss_rt_ring_init(&ring, E1B_RING_CAPACITY, (size_t)n, sizeof(Complex_f_t),
+                              rx->cfg.overflow_policy) != 0) {
+            return;
         }
-        atomic_init(&ring.write_idx, 0);
-        atomic_init(&ring.read_idx, 0);
-        atomic_init(&ring.dropped_blocks, 0);
-        atomic_init(&ring.stop, false);
-        pthread_mutex_init(&ring.mtx, NULL);
-        pthread_cond_init(&ring.cv, NULL);
-
         pargs.rec = &rx->rec;
         pargs.off_samples = rx->off_samples;
         pargs.samples_per_block = n;
         pargs.ring = &ring;
+        pargs.stop = &ring_stop;
         pthread_create(&prod_thread, NULL, e1b_realtime_producer_thread, &pargs);
     }
 
@@ -318,31 +271,16 @@ void e1b_receiver_run(e1b_receiver_t *rx)
     long k = 1;
     for (;;) {
         if (realtime_active) {
-            pthread_mutex_lock(&ring.mtx);
-            while (atomic_load_explicit(&ring.read_idx, memory_order_acquire) >=
-                   atomic_load_explicit(&ring.write_idx, memory_order_acquire)) {
-                if (atomic_load_explicit(&ring.stop, memory_order_acquire)) break;
-                pthread_cond_wait(&ring.cv, &ring.mtx);
-            }
-            pthread_mutex_unlock(&ring.mtx);
-
-            uint64_t r = atomic_load_explicit(&ring.read_idx, memory_order_acquire);
-            uint64_t w = atomic_load_explicit(&ring.write_idx, memory_order_acquire);
-            if (r >= w && atomic_load_explicit(&ring.stop, memory_order_acquire)) break;
-
-            size_t slot = (size_t)(r % ring.capacity);
-            e1b_ring_block_t *blk = &ring.blocks[slot];
-            uint64_t blk_idx = blk->block_index;
-            if (blk_idx > expected_block) {
-                uint64_t drop_blocks = blk_idx - expected_block;
-                uint64_t drop_samples = drop_blocks * (uint64_t)n;
+            size_t popped_n = 0;
+            uint64_t blk_idx = 0, soff = 0, overrun_samples = 0;
+            int prc = gnss_rt_ring_pop_ex(&ring, rx->window + n, &popped_n,
+                                          &blk_idx, &soff, &overrun_samples);
+            if (prc != 0) break;
+            if (overrun_samples > 0) {
                 for (int i = 0; i < rx->n_chans; i++) {
-                    e1b_channel_coast(&rx->chans[i], drop_samples);
+                    e1b_channel_coast(&rx->chans[i], overrun_samples);
                 }
             }
-            expected_block = blk_idx + 1;
-            memcpy(rx->window + n, blk->samples, (size_t)n * sizeof(Complex_f_t));
-            atomic_store_explicit(&ring.read_idx, r + 1, memory_order_release);
         } else {
             /* Read the current code period into the second half of the window. */
             if (e1b_recording_read(&rx->rec, rx->off_samples, (size_t)n,
@@ -554,15 +492,10 @@ void e1b_receiver_run(e1b_receiver_t *rx)
     }
 
     if (realtime_active) {
-        atomic_store_explicit(&ring.stop, true, memory_order_release);
-        pthread_mutex_lock(&ring.mtx);
-        pthread_cond_broadcast(&ring.cv);
-        pthread_mutex_unlock(&ring.mtx);
+        atomic_store_explicit(&ring_stop, true, memory_order_release);
+        gnss_rt_ring_close(&ring);
         pthread_join(prod_thread, NULL);
-        pthread_mutex_destroy(&ring.mtx);
-        pthread_cond_destroy(&ring.cv);
-        free(ring.sample_pool);
-        free(ring.blocks);
+        gnss_rt_ring_free(&ring);
     }
 
     if (rtk_ctx) {
