@@ -214,6 +214,9 @@ void e1b_inav_init(e1b_inav_t *nav, int prn)
     memset(nav, 0, sizeof(*nav));
     nav->prn = prn;
     e1b_ephemeris_init(&nav->eph, prn);
+    e1b_ephemeris_init(&nav->staging_eph, prn);
+    nav->staging_iodnav = -1;
+    nav->staging_mask = 0;
     galileo_osnma_sv_init(&nav->osnma, prn);
 }
 
@@ -358,14 +361,53 @@ int e1b_inav_feed(e1b_inav_t *nav, double prompt_re, double ts_sec, double trk_p
         return 0;
 
     nav->words_ok++;
-    if (nav->eph.ts_sec == 0.0)
-        nav->eph.ts_sec = ts_sec;
-    e1b_inav_decode_ephemeris_word(&nav->eph, &word);
+    if (nav->staging_eph.ts_sec == 0.0)
+        nav->staging_eph.ts_sec = ts_sec;
 
-    if (word.word_type == 5 && nav->eph.toe.week != 0) {
+    /* Galileo OS SIS ICD v2.1 §5.1.1: Words 1..4 all carry a 10-bit IODnav
+     * at ICD bits 7..16 (word.bits[6..15]). Never mix orbit/clock words from
+     * different IODnav issues; accumulate into staging_eph and commit
+     * atomically once Words 1..4 share the same IODnav and Word 5 is present. */
+    if (word.word_type >= 1 && word.word_type <= 4) {
+        int32_t iod = (int32_t)bits_to_u32(&word.bits[6], 10);
+        if (nav->staging_iodnav != iod) {
+            nav->staging_iodnav = iod;
+            nav->staging_mask &= (uint8_t)~0x1Eu; /* clear words 1..4; preserve word 5 */
+        }
+        e1b_inav_decode_ephemeris_word(&nav->staging_eph, &word);
+        nav->staging_mask |= (uint8_t)(1u << word.word_type);
+    } else if (word.word_type == 5) {
+        e1b_inav_decode_ephemeris_word(&nav->staging_eph, &word);
+        nav->staging_mask |= (uint8_t)(1u << 5);
+        /* Keep committed eph's word-5 fields (TOW, week, BGD, health, iono) fresh */
+        nav->eph.ai0            = nav->staging_eph.ai0;
+        nav->eph.ai1            = nav->staging_eph.ai1;
+        nav->eph.ai2            = nav->staging_eph.ai2;
+        nav->eph.iono_storm     = nav->staging_eph.iono_storm;
+        nav->eph.gal_iono_valid = nav->staging_eph.gal_iono_valid;
+        nav->eph.tgd[0]         = nav->staging_eph.tgd[0];
+        nav->eph.tgd[1]         = nav->staging_eph.tgd[1];
+        nav->eph.svhlth         = nav->staging_eph.svhlth;
+        nav->eph.toe.week       = nav->staging_eph.toe.week;
+        nav->eph.toc.week       = nav->staging_eph.toc.week;
+        nav->eph.tow            = nav->staging_eph.tow;
+    } else {
+        e1b_inav_decode_ephemeris_word(&nav->staging_eph, &word);
+        if (word.word_type == 10)
+            e1b_inav_decode_ephemeris_word(&nav->eph, &word);
+    }
+
+    if ((nav->staging_mask & 0x3Eu) == 0x3Eu) {
+        nav->staging_eph.eph_mask = 0x3Eu;
+        if (nav->eph.ts_sec == 0.0)
+            nav->staging_eph.ts_sec = ts_sec;
+        nav->eph = nav->staging_eph;
+    }
+
+    if (word.word_type == 5 && nav->staging_eph.toe.week != 0) {
         nav->has_anchor = true;
-        nav->anchor_week = nav->eph.toe.week;
-        nav->anchor_tow_sec = (double)nav->eph.tow + E1B_INAV_DECODE_LATENCY_SEC;
+        nav->anchor_week = nav->staging_eph.toe.week;
+        nav->anchor_tow_sec = (double)nav->staging_eph.tow + E1B_INAV_DECODE_LATENCY_SEC;
         nav->anchor_trk_phase = trk_phase;
     }
 

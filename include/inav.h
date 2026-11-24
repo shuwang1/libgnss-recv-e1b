@@ -40,6 +40,14 @@ typedef struct {
 
     ephem_t eph;
 
+    /* Atomic IODnav staging buffer (Galileo OS SIS ICD v2.1 §5.1.1):
+     * Words 1..4 each carry a 10-bit IODnav (bits 7..16). Staging ensures
+     * parameters from different ephemeris issues are never stitched together
+     * across an in-flight ephemeris cutover. */
+    ephem_t staging_eph;
+    int32_t staging_iodnav;  /* active 10-bit IODnav for words 1..4 (-1=none) */
+    uint8_t staging_mask;    /* bitmask of consistent words 1..5 in staging   */
+
     /* Transmit-time anchor (set on a word-5 page). */
     bool has_anchor;
     double anchor_tow_sec;   /* GST seconds-of-week + decode latency          */
