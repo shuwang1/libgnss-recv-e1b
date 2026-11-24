@@ -228,6 +228,13 @@ void e1b_inav_reset(e1b_inav_t *nav)
     nav->has_anchor = false;
 }
 
+void e1b_inav_invalidate_partial(e1b_inav_t *nav)
+{
+    if (!nav) return;
+    nav->nbuf = 0;
+    nav->have_pending = false;
+}
+
 /* Match the 10-symbol front under every carrier-recovery ambiguity. Returns 1
  * and sets pol,alt on a match, else 0. Tries alt=0 (upright) first. */
 static int match_preamble(const uint8_t *syms, uint8_t parity0, uint8_t *pol_o, uint8_t *alt_o)
@@ -379,6 +386,10 @@ int e1b_inav_feed(e1b_inav_t *nav, double prompt_re, double ts_sec, double trk_p
     } else if (word.word_type == 5) {
         e1b_inav_decode_ephemeris_word(&nav->staging_eph, &word);
         nav->staging_mask |= (uint8_t)(1u << 5);
+        /* ICD Table 44 bit 73 (0-based index 72): E1-B Data Validity Status (0=valid) */
+        nav->e1b_dvs      = (uint8_t)(word.bits[72] & 1u);
+        nav->has_word5    = true;
+        nav->word5_ts_sec = ts_sec;
         /* Keep committed eph's word-5 fields (TOW, week, BGD, health, iono) fresh */
         nav->eph.ai0            = nav->staging_eph.ai0;
         nav->eph.ai1            = nav->staging_eph.ai1;
@@ -405,9 +416,15 @@ int e1b_inav_feed(e1b_inav_t *nav, double prompt_re, double ts_sec, double trk_p
     }
 
     if (word.word_type == 5 && nav->staging_eph.toe.week != 0) {
+        uint32_t wk = (uint32_t)nav->staging_eph.toe.week;
+        double tow_a = (double)nav->staging_eph.tow + E1B_INAV_DECODE_LATENCY_SEC;
+        while (tow_a >= 604800.0) {
+            tow_a -= 604800.0;
+            wk++;
+        }
         nav->has_anchor = true;
-        nav->anchor_week = nav->staging_eph.toe.week;
-        nav->anchor_tow_sec = (double)nav->staging_eph.tow + E1B_INAV_DECODE_LATENCY_SEC;
+        nav->anchor_week = wk;
+        nav->anchor_tow_sec = tow_a;
         nav->anchor_trk_phase = trk_phase;
     }
 

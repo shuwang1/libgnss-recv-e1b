@@ -115,5 +115,27 @@ Engineered comprehensive closed-loop cross-validation suite evaluating `libgnss-
 * **100% CTest Pass Rate (`23/23 PASS`)**: All 23 unit and integration tests pass cleanly.
 * **Live Integration Hardware Gate**: Successfully acquired, tracked, and decoded live over-the-air Galileo E1B I/NAV pages at 8.192 MS/s.
 
+## [2026-11-23] Session 7: Native Zero-Cache `gnss_rxcap_v1` Live RTL-SDR Streaming @ 2.56 MS/s & 90 s Autonomous Over-the-Air PVT
+
+### 🚀 Architecture & Real-Time Signal Processing
+* **Native Zero-Cache RF Streaming Engine (`include/e1b_live_engine.h`, `source/e1b_live_engine.c`, `examples/main-cli.c`)**:
+  - Wired `-M realtime -R rtlsdr|hackrf -U <idx> --fs 2560000 --bias-tee --num-sec <N>` directly to `libgnss-util`'s `dlopen`-backed `gnss_rxcap_v1` HAL (zero external subprocesses, zero RF disk caching, `record_stem_path = NULL`).
+  - Replaced blocking single-pass acquisition with a detached background worker using tiled `2N = 20,480` (`M = 1` shared forward FFT) PCPS search (`±12 kHz`, `125 Hz` step + local fine Doppler + 2-dwell confirmation + exact `ΔN` sample-clock handoff).
+  - Enforced 3-tier sample continuity (`CONTIGUOUS`, `EXACT_GAP` coasting without cross-gap `[P1, P3]` splicing, `UNKNOWN_BREAK` reset) and graceful `SIGINT`/`SIGTERM` teardown guaranteeing Bias-T OFF.
+* **I/NAV Integrity, Health Gating & Autonomous 2-Stage WLS (`include/inav.h`, `source/mac/inav.c`, `source/mac/ephemeris.c`, `source/phy/tracking.c`, `source/e1b_statemachine.c`)**:
+  - Atomic 10-bit `IODnav` staging across Words 1–4 (`4da01fe`), GST week rollover normalization, and Word-5 E1-B Health Status (`HS == 0`) / Data Validity Status (`DVS == 0`) / NeQuick-G `ai0..ai2` decoding.
+  - Widened tracking Doppler clamp to `±15 kHz` (`source/phy/tracking.c`) and implemented 2-stage autonomous WLS (vacuum sub-satellite centroid pre-solve → Saastamoinen tropo + hoisted Hatch + RAIM) with unbounded 1 Hz JSONL epoch logging.
+  - Verified live-sky rejection of unhealthy Galileo `E18` (`GSAT0201`, `svhlth = 1`).
+* **Unit & Fault-Injection Verification (`tests/unit/test_rxcap_e1b.c`)**:
+  - Added 7 deterministic `gnss_rxcap_v1` `BACKEND_FAKE` tests covering `2.56 MS/s` `+11.5 kHz` I/NAV decode, GST week rollover, unequal BGD sign, exact-gap coasting, unknown-break reset, and autonomous WLS convergence.
+
+### ✅ Testing & Live Hardware Verification
+* **100% CTest Pass Rate (`27/27 PASS`)**: All 27 registered tests pass cleanly (including `test_rxcap_e1b` 7/7).
+* **90-Second Autonomous Live RTL-SDR Blog V4 Validation (`1575.420 MHz`, `2.560 MS/s`, `49.6 dB`, `Bias-T ON`, `PATH=/nonexistent`)**:
+  - **Transport**: `230,400,000` complex pairs (`0` host drops, `0` skips, `0` recorded pairs, `ring_high_water = 2/16`, `strace`: `0` child `execve` / `0` IQ write-opens).
+  - **Real-Time Latency & Footprint**: `p50 = 0.193 ms`, `p95 = 0.312 ms`, **`p99 = 0.473 ms`**, `max = 1.238 ms` (`0` misses vs 8 ms block budget), `peak_rss = 19.05 MiB`.
+  - **Navigation & External Accuracy**: 6 SVs locked (`E02, E15, E30, E34, E36` healthy; `E18` rejected as `svhlth=1`), **`215/215 (100.0%)` CRC-24Q words**, **`55/55` consecutive autonomous 3D fixes** (`TTFF = 35.0 s`), **`median 2D = 9.34 m`, `mean 2D = 10.20 m`, `mean 3D = 10.48 m`** vs surveyed rooftop reference (`32.945474° N, -117.218868° W, 30.53 m`).
+
+
 
 

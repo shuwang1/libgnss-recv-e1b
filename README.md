@@ -106,6 +106,17 @@ The receiver CLI provides both unified dual-mode operation and legacy options:
   --max-pos-error 100.0 \
   -v
 
+# Real-Time Native Zero-Cache RTL-SDR Streaming @ 2.56 MS/s (gnss_rxcap_v1 via dlopen)
+./build/libgnss-recv-e1b-cli \
+  -M realtime \
+  -R rtlsdr \
+  -U 0 \
+  --fs 2560000 \
+  --bias-tee \
+  --num-sec 90 \
+  -m "32.945474,-117.218868,30.53" \
+  -o phase5_e1b_c_live90s.json
+
 # Real-Time Streaming Mode with HackRF One
 ./build/libgnss-recv-e1b-cli \
   -M realtime \

@@ -8,8 +8,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 #include "receiver.h"
+#include "e1b_live_engine.h"
 #include "logger.h"   /* libgnss-util logging */
 #include "galileo_almanac.h"
 #include "pvt_engine.h"
@@ -19,6 +21,16 @@
 static bool s_invert_spectrum = false;
 static bool s_exit_on_eph = false;
 static const char *s_legacy_format = NULL;
+static bool s_no_bias_tee = false;
+static bool s_gain_set = false;
+static double s_gain_db = 49.6;
+static bool s_max_dopp_set = false;
+static double s_max_dopp_hz = 12000.0;
+static bool s_acq_ms_set = false;
+static int s_acq_ms = 20;
+static bool s_ppm_set = false;
+static int s_ppm = 0;
+static bool s_record_rejected = false;
 
 static int e1b_custom_handler(int flag, const char *long_name,
                               const char *value, void *user_data)
@@ -37,6 +49,38 @@ static int e1b_custom_handler(int flag, const char *long_name,
         s_invert_spectrum = true;
         return 0;
     }
+    if (long_name && strcmp(long_name, "no-bias-tee") == 0) {
+        s_no_bias_tee = true;
+        return 0;
+    }
+    if (long_name && strcmp(long_name, "gain") == 0) {
+        if (!value) return 1;
+        s_gain_db = atof(value);
+        s_gain_set = true;
+        return 0;
+    }
+    if (long_name && strcmp(long_name, "max-doppler") == 0) {
+        if (!value) return 1;
+        s_max_dopp_hz = atof(value);
+        s_max_dopp_set = true;
+        return 0;
+    }
+    if (long_name && strcmp(long_name, "acq-ms") == 0) {
+        if (!value) return 1;
+        s_acq_ms = atoi(value);
+        s_acq_ms_set = true;
+        return 0;
+    }
+    if (long_name && strcmp(long_name, "ppm") == 0) {
+        if (!value) return 1;
+        s_ppm = atoi(value);
+        s_ppm_set = true;
+        return 0;
+    }
+    if (long_name && strcmp(long_name, "record") == 0) {
+        s_record_rejected = true;
+        return 0;
+    }
     return 1; /* reject unknown flags */
 }
 
@@ -45,13 +89,22 @@ static void usage(const char *prog)
     gnss_cli_recv_print_usage(prog);
     fprintf(stderr,
         "\nrecv-e1b-specific options:\n"
-        "  --invert        Recording spectrum is inverted (high-side LO)\n"
-        "  -x              Exit once every requested PRN has a valid ephemeris\n"
+        "  --invert           Recording spectrum is inverted (high-side LO)\n"
+        "  -x                 Exit once every requested PRN has a valid ephemeris\n"
+        "  --bias-tee         Enable active antenna Bias-T (default ON for -R rtlsdr)\n"
+        "  --no-bias-tee      Disable active antenna Bias-T in live mode\n"
+        "  --gain <dB>        Manual RTL-SDR RF gain in dB (default 49.6 dB)\n"
+        "  --max-doppler <Hz> Cold-start Doppler search span (default 12000 Hz)\n"
+        "  --acq-ms <ms>      Acquisition snapshot duration (default 20 ms = 4 periods)\n"
+        "  --ppm <ppm>        RTL-SDR crystal PPM correction (default 0)\n"
+        "\n"
+        "Live zero-cache RTL-SDR example:\n"
+        "  %s -M realtime -R rtlsdr -U 0 --fs 2560000 --bias-tee --num-sec 90 -o live90s.json\n"
         "\n"
         "Notes:\n"
         "  -F/--format accepts: 2xf32|2xi16|2xi16-be|2xi8|rtlsdr-file|i8|4bit|2bit|1bit\n"
         "  -P/--prns restricts to specific Galileo PRNs (default 1..36)\n"
-        "  -o/--json writes JSON summary (- = stdout)\n");
+        "  -o/--json writes JSON summary (- = stdout)\n", prog);
 }
 
 int main(int argc, char **argv)
@@ -71,10 +124,100 @@ int main(int argc, char **argv)
     s_invert_spectrum = false;
     s_exit_on_eph = false;
     s_legacy_format = NULL;
+    s_no_bias_tee = false;
+    s_gain_set = false;
+    s_gain_db = 49.6;
+    s_max_dopp_set = false;
+    s_max_dopp_hz = 12000.0;
+    s_acq_ms_set = false;
+    s_acq_ms = 20;
+    s_ppm_set = false;
+    s_ppm = 0;
+    s_record_rejected = false;
 
     int rc = gnss_cli_recv_parse(argc, argv, &args, e1b_custom_handler, NULL);
     if (rc == 1) { usage(argv[0]); return 0; }  /* -h/--help */
     if (rc < 0)  { usage(argv[0]); return 2; }  /* error */
+
+    /* Reject ambiguous simultaneous file + live hardware or --record in zero-cache mode */
+    if (args.usb.rf_hw_set && args.file_set) {
+        fprintf(stderr, "error: cannot combine -f/--file with live hardware -R/--rf-hw\n");
+        return 2;
+    }
+    if (args.usb.rf_hw_set && s_record_rejected) {
+        fprintf(stderr, "error: --record is prohibited in zero-cache live validation mode\n");
+        return 2;
+    }
+
+    /* Native zero-cache live SDR route: -M realtime -R rtlsdr|hackrf (no -f) */
+    if (args.usb.rf_hw_set &&
+        (args.usb.rf_hw == GNSS_RF_HW_RTLSDR || args.usb.rf_hw == GNSS_RF_HW_HACKRF)) {
+        gnss_rxcap_v1_backend_t backend = (args.usb.rf_hw == GNSS_RF_HW_HACKRF)
+            ? GNSS_RXCAP_V1_BACKEND_HACKRF : GNSS_RXCAP_V1_BACKEND_RTLSDR;
+        e1b_live_opts_t lopts;
+        e1b_live_opts_default(&lopts, backend);
+        if (args.usb.port_set && args.usb.port_spec[0] != '\0') {
+            lopts.device = args.usb.port_spec;
+        }
+        if (args.fs_set && args.fs > 0.0) {
+            lopts.sampling_freq = args.fs;
+        } else if (args.usb.sample_rate_set && args.usb.sample_rate > 0.0) {
+            lopts.sampling_freq = args.usb.sample_rate;
+        }
+        if (s_gain_set) {
+            lopts.rtlsdr_gain_db = s_gain_db;
+        } else if (args.usb.rf_gain_set && fabs(args.usb.rf_gain - 40.0) > 1e-6) {
+            /* Guard against gnss_cli.c's 40.0 dB RTL-SDR profile default so our
+             * E1 bench-qualified 49.6 dB default wins unless explicitly overridden. */
+            lopts.rtlsdr_gain_db = args.usb.rf_gain;
+        }
+        if (s_no_bias_tee) {
+            lopts.bias_tee_enable = false;
+        } else if (args.bias_tee || args.usb.bias_tee) {
+            lopts.bias_tee_enable = true;
+        }
+        if (s_max_dopp_set && s_max_dopp_hz > 0.0) lopts.acq_doppler_max_hz = s_max_dopp_hz;
+        if (s_acq_ms_set && s_acq_ms >= 8) {
+            int p = (s_acq_ms / 4) - 1;
+            if (p < 1) p = 1;
+            lopts.acq_periods = p;
+        }
+        if (s_ppm_set) lopts.ppm_correction = s_ppm;
+        if (args.num_sec_set && args.num_sec > 0.0) lopts.duration_s = args.num_sec;
+        if (args.prns_set) {
+            lopts.n_prns = args.num_prns;
+            for (int i = 0; i < args.num_prns && i < 64; i++) lopts.prns[i] = args.prns[i];
+        }
+        if (args.alt_set) {
+            lopts.enable_alt = true;
+            lopts.target_alt = args.alt;
+        }
+        if (args.raim_set) lopts.enable_raim = args.raim_enabled;
+        if (args.tropo_set) lopts.enable_tropo = args.tropo_enabled;
+        if (args.iono_set) lopts.enable_iono = args.iono_enabled;
+        if (args.truth_set && args.truth[0] != '\0') {
+            double tlat = 0, tlon = 0, talt = 0;
+            if (gnss_cli_parse_lla(args.truth, &tlat, &tlon, &talt) == 0) {
+                lopts.has_truth = true;
+                lopts.truth_lat_deg = tlat;
+                lopts.truth_lon_deg = tlon;
+                lopts.truth_alt_m = talt;
+            }
+        }
+        if (args.max_pos_error_set && args.max_pos_error > 0.0) {
+            lopts.max_pos_error_m = args.max_pos_error;
+        }
+        if (args.json_set && args.json[0] != '\0') lopts.json_out_path = args.json;
+        lopts.invert_spectrum = s_invert_spectrum;
+        lopts.verbose = args.verbose;
+
+        if (lopts.verbose) logger_set_level(GNSS_LOG_LEVEL_INFO);
+        else               logger_set_quiet(true);
+
+        e1b_live_summary_t summary;
+        int lrc = e1b_live_run(&lopts, &summary);
+        return (lrc == 0) ? 0 : 1;
+    }
 
     /* Map parsed arguments to receiver config */
     if (args.file_set)

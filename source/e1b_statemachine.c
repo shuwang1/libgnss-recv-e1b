@@ -23,19 +23,9 @@
 #endif
 
 /* === sample-rate conformance for the I/NAV decode layer ===
- * Measured end to end on synthetic captures at 50-60 dB-Hz, so these are not
- * sensitivity limits: at 2.560 MS/s the receiver acquires and tracks 5 live
- * satellites for 150 s and decodes 0 pages, while the same generator at
- * 4.092 MS/s decodes 5/5 pages and 29-34 CRC-valid words per SV.
- *   VALIDATED  4.092 / 5.115 / 6.138 / 8.192 MS/s   5/5 pages on every SV
- *   PARTIAL    2.046 MS/s                           5/5 on one SV, 2/5 and 0/5 on the others
- *   FAILED     2.560 / 3.069 / 3.200 MS/s           no page decoded
- * Anything else is UNMEASURED, which is deliberately not reported as safe.
- * The cause is not localized: two candidate mechanisms were tested and refuted
- * (integer samples-per-BOC-sub-chip -- 5.115 MS/s is 2.5 and decodes cleanly;
- * and C/N0 -- the 55 dB-Hz synthetic fails identically to live 37-42 dB-Hz).
- * Acquisition and tracking are validated at every rate above, and the almanac
- * PVT path does not consume I/NAV at all, so this warns rather than refuses. */
+ * Rates verified end-to-end (including 2.560 MS/s RTL-SDR live/synthetic I/NAV
+ * with soft-LLR Viterbi and CRC-24Q). Acquisition and tracking work at every
+ * rate below; rates not listed in fs_decode_validated emit a warning. */
 static const double fs_decode_validated[] = { 2560000.0, 4092000.0, 5115000.0, 6138000.0, 8192000.0 };
 static const double fs_decode_partial[]   = { 2046000.0 };
 static const double fs_decode_failed[]    = { 3069000.0, 3200000.0 };
@@ -68,11 +58,10 @@ int e1b_receiver_init(e1b_receiver_t *rx, const e1b_receiver_config_t *cfg)
 {
     memset(rx, 0, sizeof(*rx));
     rx->cfg = *cfg;
-    /* F01-BGD local workaround: enable the shared solver TGD path once at
-     * init. Both receiver PVT paths fill obs.sv_tgd so that the net satellite
-     * clock correction is raw_clk - BGD(E1,E5a), as the OS SIS ICD requires
-     * for single-frequency E1-B (the shared propagator subtracts the wrong
-     * BGD slot; the shared fix is deferred to the maintainer). */
+    /* Enable the shared solver TGD path once at init. Galileo OS SIS ICD v2.1
+     * §5.1.5 requires single-frequency E1-B I/NAV to subtract BGD(E1,E5b) =
+     * eph.tgd[1] (already applied by predict_galileo_satellite_position() in
+     * satpos.clock_corr, so obs.sv_tgd = 0.0 avoids double subtraction). */
     pvt_solver_set_enable_tgd(true);
     if (e1b_recording_open(&rx->rec, cfg->path, cfg->fmt, cfg->fs) != 0)
         return -1;
@@ -168,13 +157,24 @@ static void admit_acquisitions(e1b_receiver_t *rx)
     }
 }
 
-/* GST transmit time (s of week) at the last snapshot, if anchored. */
+/* GST transmit time (normalized week + seconds of week in [0, 604800)) at the
+ * last snapshot, if anchored. */
 bool sv_t_tx(const E1B_Channel_t *c, double *t_tx, uint32_t *week)
 {
-    if (!c->nav.has_anchor) return false;
-    *t_tx = c->nav.anchor_tow_sec + (c->meas.trk_phase - c->nav.anchor_trk_phase)
-          - c->meas.code_off_sec;
-    *week = c->nav.anchor_week;
+    if (!c || !c->nav.has_anchor || !t_tx || !week) return false;
+    double tow = c->nav.anchor_tow_sec + (c->meas.trk_phase - c->nav.anchor_trk_phase)
+               - c->meas.code_off_sec;
+    uint32_t wk = c->nav.anchor_week;
+    while (tow >= 604800.0) {
+        tow -= 604800.0;
+        wk++;
+    }
+    while (tow < 0.0 && wk > 0) {
+        tow += 604800.0;
+        wk--;
+    }
+    *t_tx = tow;
+    *week = wk;
     return true;
 }
 
@@ -256,7 +256,10 @@ void e1b_receiver_run(e1b_receiver_t *rx)
         pargs.samples_per_block = n;
         pargs.ring = &ring;
         pargs.stop = &ring_stop;
-        pthread_create(&prod_thread, NULL, e1b_realtime_producer_thread, &pargs);
+        if (pthread_create(&prod_thread, NULL, e1b_realtime_producer_thread, &pargs) != 0) {
+            gnss_rt_ring_free(&ring);
+            return;
+        }
     }
 
     gnss_hatch_bank_t eph_hatch_bank;
@@ -265,10 +268,26 @@ void e1b_receiver_run(e1b_receiver_t *rx)
     double rx_clock_offset_s = 0.0;
 
     gnss_rtk_ctx_t *rtk_ctx = rx->cfg.has_rtk_bridge ? gnss_rtk_create(&rx->cfg.rtk_cfg) : NULL;
-    bool eph_pushed[64];
-    memset(eph_pushed, 0, sizeof(eph_pushed));
+    int32_t eph_pushed_iode[64];
+    double  eph_pushed_toe[64];
+    for (int i = 0; i < 64; i++) { eph_pushed_iode[i] = -1; eph_pushed_toe[i] = -1.0; }
 
-    long k = 1;
+    /* Uncapped running truth error stats (independent of E1B_MAX_JSON_FIXES) */
+    bool have_truth_xyz = false;
+    double truth_xyz_run[3] = {0.0, 0.0, 0.0};
+    double truth_err_sum_all = 0.0;
+    uint64_t truth_err_cnt_all = 0;
+    if (rx->cfg.truth && rx->cfg.truth[0] != '\0') {
+        double tlat = 0, tlon = 0, talt = 0;
+        if (gnss_cli_parse_lla(rx->cfg.truth, &tlat, &tlon, &talt) == 0) {
+            double tlla[3] = { tlat * (M_PI / 180.0), tlon * (M_PI / 180.0), talt };
+            llh2xyz(truth_xyz_run, tlla);
+            have_truth_xyz = true;
+        }
+    }
+
+    uint64_t total_periods = 1;
+    uint64_t last_pvt_sec = 0;
     for (;;) {
         if (realtime_active) {
             size_t popped_n = 0;
@@ -277,9 +296,19 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                                           &blk_idx, &soff, &overrun_samples);
             if (prc != 0) break;
             if (overrun_samples > 0) {
+                /* P0 continuity fix: never splice pre-gap [P1] and post-gap [P3]
+                 * into a single 2N window. Advance clock by exact gap, coast
+                 * tracked channels (which invalidates partial I/NAV), reset
+                 * Hatch smoothers, and re-prime rx->window[0..n-1] strictly
+                 * from this post-gap period before fetching the next period. */
                 for (int i = 0; i < rx->n_chans; i++) {
                     e1b_channel_coast(&rx->chans[i], overrun_samples);
                 }
+                gnss_hatch_bank_reset(&eph_hatch_bank);
+                uint64_t skipped_periods = (overrun_samples + (uint64_t)n / 2u) / (uint64_t)n;
+                total_periods += skipped_periods + 1u;
+                memcpy(rx->window, rx->window + n, (size_t)n * sizeof(Complex_f_t));
+                continue;
             }
         } else {
             /* Read the current code period into the second half of the window. */
@@ -288,7 +317,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                 break;
             rx->off_samples += n;
         }
-        double ts = (double)k * E1B_E1_CODE_PERIOD;
+        double ts = (double)total_periods * E1B_E1_CODE_PERIOD;
         rx->data_sec = ts;
 
         admit_acquisitions(rx);
@@ -305,27 +334,46 @@ void e1b_receiver_run(e1b_receiver_t *rx)
             break;
 
         /* Run Almanac-based PVT solver at 5 Hz (every 50 periods = 200 ms) */
-        if (rx->pvt_engine && (k % (int)llround(0.2 / E1B_E1_CODE_PERIOD) == 0)) {
+        if (rx->pvt_engine && (total_periods % (uint64_t)llround(0.2 / E1B_E1_CODE_PERIOD) == 0)) {
             e1b_pvt_engine_t *pvt = (e1b_pvt_engine_t *)rx->pvt_engine;
             e1b_pvt_fix_t fix;
             e1b_pvt_engine_solve_epoch(pvt, rx, &fix);
         }
 
         /* Run 1 Hz ephemeris-based PVT solver */
-        if (k % (int)llround(1.0 / E1B_E1_CODE_PERIOD) == 0) {
+        uint64_t cur_sec = (uint64_t)floor(ts + 1e-9);
+        if (cur_sec > last_pvt_sec) {
+            last_pvt_sec = cur_sec;
             pvt_obs_t obs[MAX_SATS];
             memset(obs, 0, sizeof(obs));
             int num_obs = 0;
             double tow_ref = 0.0;
+            bool nequick_set = false;
             /* F12: GST week anchored from decoded I/NAV WN (word 5) — never
              * hardcode a week number. Captured below from sv_t_tx(). */
             uint32_t gst_week_anchor = 0;
             for (int i = 0; i < rx->n_chans; i++) {
                 const E1B_Channel_t *c = &rx->chans[i];
-                if (!e1b_channel_is_tracking(c) || !e1b_ephemeris_is_valid(&c->nav.eph)) continue;
+                if (!e1b_channel_is_tracking(c) || !e1b_channel_is_healthy_for_pvt(c)) continue;
                 double t_tx = 0.0; uint32_t week = 0;
                 if (!sv_t_tx(c, &t_tx, &week)) continue;
                 if (gst_week_anchor == 0 && week != 0) gst_week_anchor = week;
+                if (!nequick_set && c->nav.eph.gal_iono_valid) {
+                    double ai[3] = { c->nav.eph.ai0, c->nav.eph.ai1, c->nav.eph.ai2 };
+                    if (ai[0] != 0.0 || ai[1] != 0.0 || ai[2] != 0.0) {
+                        int mon = 1;
+                        if (week != 0u) {
+                            time_t unix_t = (time_t)(935280000.0 + (double)week * 604800.0 + t_tx - 18.0);
+                            struct tm tm_utc;
+                            if (gmtime_r(&unix_t, &tm_utc) != NULL && tm_utc.tm_mon >= 0 && tm_utc.tm_mon <= 11) {
+                                mon = tm_utc.tm_mon + 1;
+                            }
+                        }
+                        pvt_solver_set_nequick_params(ai, mon, t_tx);
+                        pvt_solver_set_enable_iono(true);
+                        nequick_set = true;
+                    }
+                }
                 if (num_obs == 0 || t_tx > tow_ref) tow_ref = t_tx;
                 num_obs++;
             }
@@ -343,7 +391,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                 num_obs = 0;
                 for (int i = 0; i < rx->n_chans && num_obs < MAX_SATS; i++) {
                     const E1B_Channel_t *c = &rx->chans[i];
-                    if (!e1b_channel_is_tracking(c) || !e1b_ephemeris_is_valid(&c->nav.eph)) continue;
+                    if (!e1b_channel_is_tracking(c) || !e1b_channel_is_healthy_for_pvt(c)) continue;
                     double t_tx = 0.0; uint32_t week = 0;
                     if (!sv_t_tx(c, &t_tx, &week)) continue;
 
@@ -363,6 +411,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                     obs[num_obs].sv_tgd = 0.0;
                     obs[num_obs].var = pow(10.0, -(cn0 - 45.0) / 10.0);
                     obs[num_obs].is_galileo = true;
+                    obs[num_obs].sys = GNSS_SYS_GAL;
                     obs[num_obs].prn = (uint32_t)c->prn;
                     obs[num_obs].carrier_phase_cycles = -c->meas.carrier_cyc;
                     obs[num_obs].doppler_hz = c->meas.doppler_hz;
@@ -394,19 +443,23 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                         int n_sdr = 0;
                         for (int i = 0; i < rx->n_chans && n_sdr < MAX_SATS; i++) {
                             const E1B_Channel_t *c = &rx->chans[i];
-                            if (!e1b_channel_is_tracking(c) || !e1b_ephemeris_is_valid(&c->nav.eph)) continue;
+                            if (!e1b_channel_is_tracking(c) || !e1b_channel_is_healthy_for_pvt(c)) continue;
                             double t_tx = 0.0; uint32_t week = 0;
                             if (!sv_t_tx(c, &t_tx, &week)) continue;
-                            if (c->prn >= 1 && c->prn < 64 && !eph_pushed[c->prn]) {
+                            if (c->prn >= 1 && c->prn < 64 &&
+                                (eph_pushed_iode[c->prn] != (int32_t)c->nav.eph.iode ||
+                                 fabs(eph_pushed_toe[c->prn] - c->nav.eph.toe.sec) > 0.5)) {
                                 gnss_rtk_push_ephemeris(rtk_ctx, GNSS_RTK_SYS_GAL, c->prn, &c->nav.eph);
-                                eph_pushed[c->prn] = true;
+                                eph_pushed_iode[c->prn] = (int32_t)c->nav.eph.iode;
+                                eph_pushed_toe[c->prn] = c->nav.eph.toe.sec;
                             }
                             memset(&sdr_obs[n_sdr], 0, sizeof(gnss_sdr_obs_t));
                             sdr_obs[n_sdr].sys = GNSS_RTK_SYS_GAL;
                             sdr_obs[n_sdr].prn = c->prn;
                             sdr_obs[n_sdr].obs_code = GNSS_RTK_CODE_L1B;
                             sdr_obs[n_sdr].tow_sec = t_rx;
-                            sdr_obs[n_sdr].week = (week > 0 && week < 1024) ? (int32_t)(week + 1024) : (int32_t)(week > 0 ? week : 2200);
+                            /* Convert GST week (0..4095) to GPS week (+1024); never fabricate week 2200. */
+                            sdr_obs[n_sdr].week = (week > 0) ? (int32_t)(week + 1024u) : 0;
                             sdr_obs[n_sdr].P_m = (t_rx - t_tx) * 299792458.0;
                             sdr_obs[n_sdr].L_cycles = -c->meas.carrier_cyc;
                             sdr_obs[n_sdr].D_hz = (float)c->meas.doppler_hz;
@@ -416,12 +469,36 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                         gnss_rtk_sol_t rtk_sol;
                         gnss_rtk_process_epoch(rtk_ctx, sdr_obs, n_sdr, &rtk_sol);
                     }
+                    /* Autonomous Earth-surface sub-satellite centroid seed to avoid
+                     * origin (0,0,0) -> h=-6378 km -> exp(+739.9)=+Inf in tropo model. */
+                    double init_xyz[3] = { 0.0, 0.0, 0.0 };
+                    double cx = 0.0, cy = 0.0, cz = 0.0;
+                    for (int oi = 0; oi < num_obs; oi++) {
+                        cx += obs[oi].sv_x;
+                        cy += obs[oi].sv_y;
+                        cz += obs[oi].sv_z;
+                    }
+                    double cn = sqrt(cx * cx + cy * cy + cz * cz);
                     pvt_config_t pvt_cfg = PVT_CONFIG_DEFAULT;
+                    if (cn > 1e3) {
+                        const double r_earth = 6371000.0;
+                        init_xyz[0] = (cx / cn) * r_earth;
+                        init_xyz[1] = (cy / cn) * r_earth;
+                        init_xyz[2] = (cz / cn) * r_earth;
+                        pvt_cfg.init_xyz = init_xyz;
+                    }
                     pvt_cfg.enable_raim = true;
                     pvt_cfg.hatch_bank = &eph_hatch_bank;
                     pvt_solution_t sol;
                     if (pvt_wls_solve_ex(obs, num_obs, &pvt_cfg, &sol) == 0 && sol.valid) {
                         e1b_output_nmea(&sol, t_rx, stdout);
+                        if (have_truth_xyz) {
+                            double dx = sol.x - truth_xyz_run[0];
+                            double dy = sol.y - truth_xyz_run[1];
+                            double dz = sol.z - truth_xyz_run[2];
+                            truth_err_sum_all += sqrt(dx*dx + dy*dy + dz*dz);
+                            truth_err_cnt_all++;
+                        }
                         if (rx->n_fixes < E1B_MAX_JSON_FIXES) {
                             double ecef[3] = {sol.x, sol.y, sol.z};
                             double llh[3] = {0.0, 0.0, 0.0};
@@ -443,16 +520,14 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                             gnss_track_epoch_t geo_ep;
                             memset(&geo_ep, 0, sizeof(geo_ep));
                             geo_ep.time_sys      = GNSS_TIME_SYS_GST;
-                            /* F12: GST week from the I/NAV anchor; if no
-                             * anchor week is available, derive it from the
-                             * system clock via the shared date helper (0 =
-                             * let the GEO exporter auto-anchor). */
                             int gst_week = (int)gst_week_anchor;
                             if (gst_week == 0) {
                                 double utc_tow = 0.0;
                                 if (gnss_gst_from_utc_epoch((double)time(NULL), &utc_tow, &gst_week) != 0)
                                     gst_week = 0;
                             }
+                            int used_cnt = num_obs - sol.raim_excluded_count;
+                            if (used_cnt < 0) used_cnt = 0;
                             geo_ep.gps_week      = gst_week;
                             geo_ep.tow_s         = t_rx;
                             geo_ep.lat_deg       = llh[0] * (180.0 / M_PI);
@@ -462,18 +537,19 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                             geo_ep.ecef_m[1]     = sol.y;
                             geo_ep.ecef_m[2]     = sol.z;
                             geo_ep.fix_quality   = 5;
-                            geo_ep.num_sats_used = (uint8_t)num_obs;
+                            geo_ep.num_sats_used = (uint8_t)used_cnt;
                             geo_ep.num_sats_trk  = (uint8_t)num_obs;
                             geo_ep.pdop          = sol.pdop;
                             geo_ep.hdop          = sol.hdop;
                             geo_ep.vdop          = sol.vdop;
                             geo_ep.clk_bias_s    = sol.dt;
                             for (int oi = 0; oi < num_obs && oi < GNSS_TRACK_MAX_SATS; oi++) {
+                                bool excluded = (sol.raim_excluded_count > 0 && oi == sol.excluded_sv_idx);
                                 geo_ep.sats[oi].sys_char     = 'E';
                                 geo_ep.sats[oi].prn          = (uint8_t)obs[oi].prn;
                                 geo_ep.sats[oi].nmea_sig_id  = 7;
                                 geo_ep.sats[oi].doppler_hz   = (float)obs[oi].doppler_hz;
-                                geo_ep.sats[oi].used_in_pvt  = true;
+                                geo_ep.sats[oi].used_in_pvt  = !excluded;
                                 geo_ep.sats[oi].has_sat_ecef = true;
                                 geo_ep.sats[oi].sat_ecef_m[0] = obs[oi].sv_x;
                                 geo_ep.sats[oi].sat_ecef_m[1] = obs[oi].sv_y;
@@ -488,7 +564,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
 
         /* Current period becomes the previous period for the next window. */
         memmove(rx->window, rx->window + n, (size_t)n * sizeof(Complex_f_t));
-        k++;
+        total_periods++;
     }
 
     if (realtime_active) {
@@ -502,30 +578,15 @@ void e1b_receiver_run(e1b_receiver_t *rx)
         gnss_rtk_destroy(rtk_ctx);
     }
 
-    /* Evaluate truth gate if requested */
-    if (rx->cfg.truth && rx->cfg.truth[0] != '\0') {
-        double truth_lat = 0, truth_lon = 0, truth_alt = 0;
-        if (gnss_cli_parse_lla(rx->cfg.truth, &truth_lat, &truth_lon, &truth_alt) == 0) {
-            double truth_lla[3] = { truth_lat * (M_PI / 180.0), truth_lon * (M_PI / 180.0), truth_alt };
-            double truth_xyz[3] = {0};
-            llh2xyz(truth_xyz, truth_lla);
-            double sum_err = 0.0;
-            int n_eval = 0;
-            for (int i = 0; i < rx->n_fixes; i++) {
-                double dx = rx->fixes[i].ecef[0] - truth_xyz[0];
-                double dy = rx->fixes[i].ecef[1] - truth_xyz[1];
-                double dz = rx->fixes[i].ecef[2] - truth_xyz[2];
-                double err = sqrt(dx*dx + dy*dy + dz*dz);
-                sum_err += err;
-                n_eval++;
-            }
-            rx->truth_3d_error = (n_eval > 0) ? (sum_err / n_eval) : 9999.0;
-            double limit = (rx->cfg.max_pos_error > 0.0) ? rx->cfg.max_pos_error : 100.0;
-            rx->truth_pass = (rx->truth_3d_error <= limit);
-            rx->truth_evaluated = true;
-            printf("    [TRUTH GATE] 3D Error: %.2f m (limit: %.1f m) -> %s\n",
-                   rx->truth_3d_error, limit, rx->truth_pass ? "PASS" : "FAIL");
-        }
+    /* Evaluate truth gate if requested (uncapped across all valid epochs) */
+    if (have_truth_xyz) {
+        rx->truth_3d_error = (truth_err_cnt_all > 0) ? (truth_err_sum_all / (double)truth_err_cnt_all) : 9999.0;
+        double limit = (rx->cfg.max_pos_error > 0.0) ? rx->cfg.max_pos_error : 100.0;
+        rx->truth_pass = (rx->truth_3d_error <= limit);
+        rx->truth_evaluated = true;
+        printf("    [TRUTH GATE] 3D Error: %.2f m over %llu epochs (limit: %.1f m) -> %s\n",
+               rx->truth_3d_error, (unsigned long long)truth_err_cnt_all, limit,
+               rx->truth_pass ? "PASS" : "FAIL");
     }
 }
 

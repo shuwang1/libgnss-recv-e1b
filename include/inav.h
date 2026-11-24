@@ -53,6 +53,9 @@ typedef struct {
     double anchor_tow_sec;   /* GST seconds-of-week + decode latency          */
     uint32_t anchor_week;
     double anchor_trk_phase; /* trk_phase (s) at the anchored TOW edge        */
+    uint8_t e1b_dvs;         /* Word-5 E1-B Data Validity Status (0 = valid)  */
+    bool has_word5;          /* True once a CRC-valid Word 5 has been decoded */
+    double word5_ts_sec;     /* Stream time of most recent CRC-valid Word 5   */
 
     unsigned long words_ok;  /* CRC-valid words decoded                       */
 
@@ -97,6 +100,9 @@ typedef struct {
 void e1b_inav_init(e1b_inav_t *nav, int prn);
 /* Reset the per-signal decode state on (re)acquisition; eph is preserved. */
 void e1b_inav_reset(e1b_inav_t *nav);
+/* Invalidate only in-progress symbol/page-part buffers across a signal gap;
+ * preserves committed ephemeris, anchor, and cumulative health counters. */
+void e1b_inav_invalidate_partial(e1b_inav_t *nav);
 
 /*
  * Feed one code-period prompt (its real/I component). Returns the decoded word

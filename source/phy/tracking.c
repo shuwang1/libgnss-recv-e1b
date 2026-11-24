@@ -505,9 +505,10 @@ void e1b_tracking_coast(E1B_Channel_t *ch, uint64_t dropped_samples)
     double fc_cur = ch->fi + trk->doppler_hz;
     trk->accum_doppler_cyc += trk->doppler_hz * tau;
 
-    /* Code phase advance with Doppler carrier-aiding */
+    /* Code phase advance with Doppler carrier-aiding + validated code_rate_trim */
     double aid = ch->invert_spectrum ? -1.0 : 1.0;
     trk->code_off_sec -= aid * trk->doppler_hz / ch->fc * tau;
+    trk->code_off_sec += trk->code_rate_trim * tau;
 
     /* Wrap code phase to [0, code_sec) */
     double code_adv = floor(trk->code_off_sec / ch->code_sec);
@@ -527,7 +528,12 @@ void e1b_tracking_coast(E1B_Channel_t *ch, uint64_t dropped_samples)
     ch->meas.code_off_sec = trk->code_off_sec;
     ch->meas.carrier_cyc = trk->accum_doppler_cyc;
 
-    /* Advance I/NAV symbol count so symbol timing remains phase-locked */
+    /* Invalidate any in-progress I/NAV symbol/page-part buffers across the gap
+     * so pre-gap and post-gap symbols can never be stitched together, while
+     * advancing symbol index n_seen to preserve (-1)^n parity accounting. */
+    if (dropped_samples > 0) {
+        e1b_inav_invalidate_partial(&ch->nav);
+    }
     ch->nav.symbols_fed += (unsigned long)int_periods;
     ch->nav.n_seen += (uint64_t)int_periods;
 }

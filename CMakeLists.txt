@@ -95,6 +95,7 @@ add_library(libgnss-recv-e1b-core STATIC
     source/dsp.c
     source/receiver_output.c
     source/e1b_statemachine.c
+    source/e1b_live_engine.c
     source/recording.c
     source/channel.c
     source/pseudorange.c
@@ -126,6 +127,7 @@ add_library(libgnss-recv-e1b-core STATIC
     lib/libgnss-util/source/gnss_sqm.c
     lib/libgnss-util/source/gnss_rt_ring.c
     lib/libgnss-util/source/concurrency/gnss_spsc_ring.c
+    lib/libgnss-util/source/gnss_rxcap_v1.c
     # libgnss-util: carrier/code mixers + P/E/L/N correlator (fixed-point DDS + LUTs)
     lib/libgnss-util/source/mixers.c
     lib/libgnss-util/source/correlation/correlators.c
@@ -229,6 +231,7 @@ find_package(OpenMP)
 target_link_libraries(libgnss-recv-e1b-core PUBLIC
     m
     Threads::Threads
+    ${CMAKE_DL_LIBS}
 )
 if(OpenMP_C_FOUND)
     target_link_libraries(libgnss-recv-e1b-core PUBLIC OpenMP::OpenMP_C)

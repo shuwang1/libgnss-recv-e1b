@@ -162,6 +162,11 @@ typedef struct {
 /* Initialize a channel for `prn` at the given front-end params. Returns 0/-1. */
 int e1b_channel_init(E1B_Channel_t *ch, int prn, double fs, double fi,
                     bool invert_spectrum, bool verbose, int loop_filter);
+/* Initialize a lightweight tracking+I/NAV channel without allocating the
+ * 18.75 MiB per-channel 480-bin acquisition workspace (used by decoupled live
+ * acquisition engines). Returns 0/-1. */
+int e1b_channel_init_tracking_only(E1B_Channel_t *ch, int prn, double fs, double fi,
+                                   bool invert_spectrum, bool verbose, int loop_filter);
 void e1b_channel_free(E1B_Channel_t *ch);
 
 /* Process one 2-code-period window (2*code_sp samples) at stream time ts_sec. */
@@ -172,6 +177,7 @@ bool e1b_channel_is_acquiring(const E1B_Channel_t *ch);
 bool e1b_channel_wants_acq(const E1B_Channel_t *ch);
 void e1b_channel_admit_acquisition(E1B_Channel_t *ch);
 bool e1b_channel_ephemeris_complete(const E1B_Channel_t *ch);
+bool e1b_channel_is_healthy_for_pvt(const E1B_Channel_t *ch);
 
 /* Transition to IDLE (called from tracking.c on signal loss). */
 void e1b_channel_idle_start(E1B_Channel_t *ch);

@@ -23,8 +23,9 @@ static double dll_tau(double disc_gain) { return 0.25 / (B_DLL * disc_gain); }
 
 /* === lifecycle === */
 
-int e1b_channel_init(E1B_Channel_t *ch, int prn, double fs, double fi,
-                    bool invert_spectrum, bool verbose, int loop_filter)
+static int e1b_channel_init_common(E1B_Channel_t *ch, int prn, double fs, double fi,
+                                   bool invert_spectrum, bool verbose, int loop_filter,
+                                   bool alloc_acq)
 {
     memset(ch, 0, sizeof(*ch));
     if (e1b_signal_e1b_init(&ch->sig, prn) != 0)
@@ -54,25 +55,27 @@ int e1b_channel_init(E1B_Channel_t *ch, int prn, double fs, double fi,
         loop2_filter_init(&ch->trk.dll_tustin, 0.5, 1.0 / sqrt(2.0), 1.0);
     }
 
-    /* Initialize libgnss-util acquisition compute workspace & config */
-    ch->acq.cpt = acquisition_compute_create(ch->code_sp, E1B_DOPPLER_SPREAD_BINS);
-    if (!ch->acq.cpt)
-        goto fail;
+    if (alloc_acq) {
+        /* Initialize libgnss-util acquisition compute workspace & config */
+        ch->acq.cpt = acquisition_compute_create(ch->code_sp, E1B_DOPPLER_SPREAD_BINS);
+        if (!ch->acq.cpt)
+            goto fail;
 
-    if (acquisition_init(&ch->acq.cfg, ch->acq.cpt, E1B_DOPPLER_SPREAD_BINS,
-                         (float)E1B_DOPPLER_SPREAD_HZ, (float)ch->fi, (float)ch->fs) != 0)
-        goto fail;
+        if (acquisition_init(&ch->acq.cfg, ch->acq.cpt, E1B_DOPPLER_SPREAD_BINS,
+                             (float)E1B_DOPPLER_SPREAD_HZ, (float)ch->fi, (float)ch->fs) != 0)
+            goto fail;
 
-    /* Acquisition replica: resampled ±1 code, forward FFT into cpt->xcode */
-    Complex_float_t *rc = (Complex_float_t *)malloc((size_t)ch->code_sp * sizeof(Complex_float_t));
-    if (!rc) goto fail;
-    for (int i = 0; i < ch->code_sp; i++)
-        rc[i] = (float)ch->sig.code[(long)i * ch->code_len / ch->code_sp] + 0.0f * I;
-    if (acquisition_set_code_replica(ch->acq.cpt, rc, ch->code_sp) != 0) {
+        /* Acquisition replica: resampled ±1 code, forward FFT into cpt->xcode */
+        Complex_float_t *rc = (Complex_float_t *)malloc((size_t)ch->code_sp * sizeof(Complex_float_t));
+        if (!rc) goto fail;
+        for (int i = 0; i < ch->code_sp; i++)
+            rc[i] = (float)ch->sig.code[(long)i * ch->code_len / ch->code_sp] + 0.0f * I;
+        if (acquisition_set_code_replica(ch->acq.cpt, rc, ch->code_sp) != 0) {
+            free(rc);
+            goto fail;
+        }
         free(rc);
-        goto fail;
     }
-    free(rc);
 
     size_t code_words = ((size_t)ch->code_len + 31) / 32;
     ch->trk.prn_code_bits = (uint32_t *)calloc(code_words, sizeof(uint32_t));
@@ -89,12 +92,24 @@ int e1b_channel_init(E1B_Channel_t *ch, int prn, double fs, double fi,
 
     e1b_inav_init(&ch->nav, prn);
     ch->state = E1B_ST_IDLE;
-    ch->wants_acq = true;
+    ch->wants_acq = alloc_acq;
     return 0;
 
 fail:
     e1b_channel_free(ch);
     return -1;
+}
+
+int e1b_channel_init(E1B_Channel_t *ch, int prn, double fs, double fi,
+                    bool invert_spectrum, bool verbose, int loop_filter)
+{
+    return e1b_channel_init_common(ch, prn, fs, fi, invert_spectrum, verbose, loop_filter, true);
+}
+
+int e1b_channel_init_tracking_only(E1B_Channel_t *ch, int prn, double fs, double fi,
+                                   bool invert_spectrum, bool verbose, int loop_filter)
+{
+    return e1b_channel_init_common(ch, prn, fs, fi, invert_spectrum, verbose, loop_filter, false);
 }
 
 void e1b_channel_free(E1B_Channel_t *ch)
@@ -118,6 +133,15 @@ bool e1b_channel_wants_acq(const E1B_Channel_t *ch)
 bool e1b_channel_ephemeris_complete(const E1B_Channel_t *ch)
 {
     return e1b_ephemeris_is_valid(&ch->nav.eph);
+}
+
+bool e1b_channel_is_healthy_for_pvt(const E1B_Channel_t *ch)
+{
+    if (!ch || !e1b_ephemeris_is_valid(&ch->nav.eph)) return false;
+    /* Galileo OS SIS ICD Table 44: E1-B Signal Health Status (svhlth) == 0
+     * (Signal OK) and E1-B Data Validity Status (e1b_dvs) == 0 (Navigation
+     * data valid). */
+    return (ch->nav.eph.svhlth == 0 && ch->nav.e1b_dvs == 0);
 }
 
 /* === state transitions === */
