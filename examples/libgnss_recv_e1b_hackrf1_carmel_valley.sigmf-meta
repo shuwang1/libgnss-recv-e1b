@@ -1,0 +1,140 @@
+{
+  "global": {
+    "core:datatype": "ci8_le",
+    "core:sample_rate": 8192000.0,
+    "core:version": "1.2.0",
+    "core:description": "Bay Club Carmel Valley HackRF One 8.192 MS/s Live Real-Time HIL Config for libgnss-recv-e1b (Galileo E1-B (1575.42 MHz, I/NAV))",
+    "core:recorder": "hackrf_transfer",
+    "core:hw": "HackRF One (USB ID 1d50:6089, Active GNSS Antenna Bias-T +3.3V ON)",
+    "core:geolocation": {
+      "type": "Point",
+      "coordinates": [
+        -117.2245,
+        32.7156,
+        45.0
+      ]
+    },
+    "core:extensions": [
+      {
+        "name": "gnss",
+        "version": "2.0.0",
+        "optional": true
+      },
+      {
+        "name": "gnss_sim",
+        "version": "2.0.0",
+        "optional": true
+      },
+      {
+        "name": "gnss_recv",
+        "version": "2.0.0",
+        "optional": true
+      },
+      {
+        "name": "antenna",
+        "version": "1.0.0",
+        "optional": true
+      }
+    ],
+    "gnss:duration_sec": 45.0,
+    "gnss:intermediate_frequency_hz": 0.0,
+    "gnss:almanac_file": "/home/shu/.cache/gnss/almanac/current_galileo.xml",
+    "gnss:positioning_engine": "internal",
+    "antenna:bias_tee": true,
+    "antenna:rx_amp": true,
+    "antenna:lna_gain_db": 32,
+    "antenna:vga_gain_db": 24,
+    "gnss_sim:constellations": [
+      {
+        "system": "GAL",
+        "signals": [
+          "E1B"
+        ],
+        "ephemeris_source": [
+          "/home/shu/.cache/gnss/rinex/BRDC00WRD_S_20263300000_01D_MN.rnx"
+        ],
+        "elevation_mask_deg": 5.0
+      }
+    ],
+    "gnss_sim:mode": "realtime",
+    "gnss_sim:rf_hw": "hackrf",
+    "gnss_sim:duration_s": 45.0,
+    "gnss_sim:intermediate_freq_hz": 0.0,
+    "gnss_sim:max_pos_error_m": 1000.0,
+    "gnss_sim:positioning_engine": "internal",
+    "gnss_sim:rf_environment": {
+      "mode": "realtime",
+      "rf_hw": "hackrf",
+      "bias_tee": true,
+      "rf_amp_enable": true,
+      "rx_amp": true,
+      "lna_gain_db": 32,
+      "vga_gain_db": 24,
+      "positioning_engine": "internal"
+    },
+    "gnss_sim:provenance": {
+      "station_name": "Bay Club Carmel Valley",
+      "lat_deg": 32.7156,
+      "lon_deg": -117.2245,
+      "alt_m": 45.0,
+      "ecef_m": [
+        -2457401.417,
+        -4776560.971,
+        3427488.341
+      ],
+      "lat_deg_campus": 32.95,
+      "lon_deg_campus": -117.22,
+      "alt_m_campus": 45.0,
+      "ecef_campus_m": [
+        -2450579.331,
+        -4764220.359,
+        3449331.203
+      ],
+      "surveyed_campus_lla": [
+        32.945474,
+        -117.218868,
+        29.93
+      ],
+      "surveyed_campus_ecef_m": [
+        -2450604.354,
+        -4764500.281,
+        3448901.693
+      ],
+      "rinex_file": "/home/shu/.cache/gnss/rinex/BRDC00WRD_S_20263300000_01D_MN.rnx",
+      "almanac_file": "/home/shu/.cache/gnss/almanac/current_galileo.xml"
+    },
+    "gnss_recv:runtime": {
+      "mode": "realtime",
+      "overflow_policy": "drop-oldest",
+      "rf_hw": "hackrf",
+      "iq_bits": 8,
+      "rf_gain_db": 14.0,
+      "lna_gain_db": 32.0,
+      "vga_gain_db": 24.0,
+      "rx_amp": true,
+      "bias_tee": true
+    },
+    "gnss_recv:solver": {
+      "alt_constraint": true,
+      "target_alt_m": 45.0,
+      "initial_lat_deg": 32.9434,
+      "initial_lon_deg": -117.214,
+      "raim_enabled": true,
+      "max_pos_error_m": 1000.0
+    }
+  },
+  "captures": [
+    {
+      "core:sample_start": 0,
+      "core:frequency": 1575420000.0,
+      "core:datetime": "2026-11-26T05:45:00Z"
+    }
+  ],
+  "annotations": [
+    {
+      "core:sample_start": 0,
+      "core:sample_count": 368640000,
+      "core:label": "Bay Club Carmel Valley Galileo E1-B (1575.42 MHz, I/NAV) Live Capture"
+    }
+  ]
+}
