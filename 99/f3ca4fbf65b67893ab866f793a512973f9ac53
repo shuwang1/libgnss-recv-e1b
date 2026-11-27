@@ -1,0 +1,20 @@
+include/receiver.h
+  h_7460ec9263103f 48-58,70-71
+source/e1b_statemachine.c
+  h_7460ec9263103f 199,201-203,206-207,209-210,212-233,235-253
+source/phy/tracking.c
+  h_7460ec9263103f 178,257,263-273,276-278,306,448
+source/receiver_output.c
+  h_7460ec9263103f 108-115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "99f3ca4fbf65b67893ab866f793a512973f9ac53",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
