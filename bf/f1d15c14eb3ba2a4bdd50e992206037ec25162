@@ -1,0 +1,22 @@
+CMakeLists.txt
+  h_7460ec9263103f 103
+include/carrier_noise.h
+  h_7460ec9263103f 1-41
+source/carrier_noise.c
+  h_7460ec9263103f 1-28
+source/e1b_statemachine.c
+  h_7460ec9263103f 14-15,420-434
+tests/unit/test_carrier_noise.c
+  h_7460ec9263103f 1-98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bff1d15c14eb3ba2a4bdd50e992206037ec25162",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
