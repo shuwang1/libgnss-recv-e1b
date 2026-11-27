@@ -1,0 +1,16 @@
+HACKRF.md
+  h_7460ec9263103f 11-14,16,27-37,64-69,72-73,77-78,82-125,129
+README.md
+  h_7460ec9263103f 89-124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b8c999ec0ed8142e0872f1a3768fd0fdb12499e1",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
