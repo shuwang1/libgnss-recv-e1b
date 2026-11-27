@@ -1,0 +1,42 @@
+CMakeLists.txt
+  h_7460ec9263103f 98,130,234
+GEMINI.md
+  h_7460ec9263103f 118-139
+README.md
+  h_7460ec9263103f 109-119
+examples/main-cli.c
+  h_7460ec9263103f 11,14,24-33,52-83,92-102,107,127-136,142-221
+include/channel.h
+  h_7460ec9263103f 165-169,180
+include/e1b_live_engine.h
+  h_7460ec9263103f 1-197
+include/inav.h
+  h_7460ec9263103f 56-58,103-105
+source/channel.c
+  h_7460ec9263103f 26-28,58-76,95,103-114,138-146
+source/e1b_live_engine.c
+  h_7460ec9263103f 1-2050
+source/e1b_statemachine.c
+  h_7460ec9263103f 26-28,61-64,160-161,164-177,259-262,271-287,289-290,299-303,307-311,320,337,344-346,351,357,361-376,394,414,446,449-451,453-454,461-462,472-481,483-489,495-501,529-530,540,547,552,567,581-589
+source/mac/ephemeris.c
+  h_7460ec9263103f 12-14,16,23
+source/mac/inav.c
+  h_7460ec9263103f 231-237,389-392,419-424,426-427
+source/phy/tracking.c
+  h_7460ec9263103f 508,511,531-536
+source/receiver_output.c
+  h_7460ec9263103f 122-123
+tests/unit/test_rxcap_e1b.c
+  h_7460ec9263103f 1-502
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d984ef47e3c22706e2e31567e64d7e6cba955fcb",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
