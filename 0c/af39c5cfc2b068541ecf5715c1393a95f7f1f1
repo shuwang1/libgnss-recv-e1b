@@ -1,0 +1,18 @@
+CMakeLists.txt
+  h_7460ec9263103f 106-109
+examples/main-cli.c
+  h_7460ec9263103f 88-90
+lib/libgnss-util
+  h_7460ec9263103f 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0caf39c5cfc2b068541ecf5715c1393a95f7f1f1",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
