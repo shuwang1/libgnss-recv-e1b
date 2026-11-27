@@ -1,0 +1,24 @@
+CMakeLists.txt
+  h_7460ec9263103f 158
+examples/main-cli.c
+  h_7460ec9263103f 140-144,187-190
+include/receiver.h
+  h_7460ec9263103f 18,43
+lib/libgnss-ephemeris
+  h_7460ec9263103f 1
+lib/libgnss-util
+  h_7460ec9263103f 1
+source/e1b_statemachine.c
+  h_7460ec9263103f 450-484
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "128166ebc0b7c29fa99fb49f13d0655fd2599a26",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
