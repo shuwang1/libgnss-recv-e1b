@@ -1,0 +1,16 @@
+examples/main-cli.c
+  h_7460ec9263103f 68-81
+source/pvt_engine.c
+  h_7460ec9263103f 51,202-203,205,262-263,283,285-294,297-299,313-315
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "528ffdef562b83e5ee66c9b36a011f85e88afbd6",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
