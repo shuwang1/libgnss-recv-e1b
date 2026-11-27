@@ -1,0 +1,22 @@
+CMakeLists.txt
+  h_7460ec9263103f 112,148-164,166
+examples/main-cli.c
+  h_7460ec9263103f 126-139
+include/receiver.h
+  h_7460ec9263103f 17,40-41
+lib/libgnss-util
+  h_7460ec9263103f 1
+source/e1b_statemachine.c
+  h_7460ec9263103f 300-303,404-430,472-475
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9586bdf4461f26454414358c0276807f5457151c",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
