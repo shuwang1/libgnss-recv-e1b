@@ -1,0 +1,18 @@
+CMakeLists.txt
+  h_7460ec9263103f 110
+lib/libgnss-ephemeris
+  h_7460ec9263103f 1
+lib/libgnss-util
+  h_7460ec9263103f 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ed1c49025976399b35d4ad6dced8f44c49e45319",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
