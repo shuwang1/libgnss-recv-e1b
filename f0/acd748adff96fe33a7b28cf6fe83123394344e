@@ -1,0 +1,14 @@
+lib/libgnss-util
+  h_7460ec9263103f 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f0acd748adff96fe33a7b28cf6fe83123394344e",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
