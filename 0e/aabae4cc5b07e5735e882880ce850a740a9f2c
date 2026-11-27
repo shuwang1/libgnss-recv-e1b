@@ -1,0 +1,20 @@
+docs/changes/2026-11-21/live-rtlsdr-validation.md
+  h_7460ec9263103f 1-18
+source/e1b_statemachine.c
+  h_7460ec9263103f 34,36
+tests/unit/test_receiver.c
+  h_7460ec9263103f 216,227,229
+tests/validation/validate_rtlsdr_live_pvt_e1b_2560k.py
+  h_7460ec9263103f 45-47,75-76,90-93,99,101,105,123-129,131-134,137-138,140-142,154,165,168,175,179-184,407-410,421,424-426,430
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0eaabae4cc5b07e5735e882880ce850a740a9f2c",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
