@@ -1,0 +1,18 @@
+docs/changes/2026-11-21/shared-hatch-carrier-noise.md
+  h_7460ec9263103f 1-12
+lib/libgnss-util
+  h_7460ec9263103f 1
+source/carrier_noise.c
+  h_7460ec9263103f 3-5,8,13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "320169a976cf125d4269273a5a71f6d8bf61d32a",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
