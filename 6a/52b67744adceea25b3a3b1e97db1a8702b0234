@@ -1,0 +1,16 @@
+lib/libgnss-util
+  h_7460ec9263103f 1
+source/pvt_engine.c
+  h_7460ec9263103f 114,291-292
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6a52b67744adceea25b3a3b1e97db1a8702b0234",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
