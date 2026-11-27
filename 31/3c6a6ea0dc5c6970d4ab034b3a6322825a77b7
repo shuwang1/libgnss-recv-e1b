@@ -1,0 +1,18 @@
+GEMINI.md
+  h_7460ec9263103f 102-118
+HACKRF.md
+  h_7460ec9263103f 1-79
+source/e1b_statemachine.c
+  h_7460ec9263103f 20-22,29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "313c6a6ea0dc5c6970d4ab034b3a6322825a77b7",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
