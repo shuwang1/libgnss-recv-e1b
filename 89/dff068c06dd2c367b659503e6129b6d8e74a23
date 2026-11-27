@@ -1,0 +1,14 @@
+RTKLIB.md
+  h_7460ec9263103f 1-420
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "89dff068c06dd2c367b659503e6129b6d8e74a23",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
