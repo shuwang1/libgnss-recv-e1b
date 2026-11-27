@@ -1,0 +1,28 @@
+CMakeLists.txt
+  h_7460ec9263103f 399-401
+include/channel.h
+  h_7460ec9263103f 92-94
+source/e1b_statemachine.c
+  h_7460ec9263103f 64-69,370-372,378,401-408,475-485
+source/mac/inav.c
+  h_7460ec9263103f 166-168
+source/phy/tracking.c
+  h_7460ec9263103f 85,295-298,300
+source/pvt_engine.c
+  h_7460ec9263103f 253-260,262-265
+tests/unit/test_bgd_workaround.c
+  h_7460ec9263103f 1-199
+tests/unit/test_tracking_kh_dll.c
+  h_7460ec9263103f 1-262
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c0113a6bb6ba492028756b8216efac07d35b532b",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
