@@ -1,0 +1,18 @@
+docs/LIVE_RTLSDR_VALIDATION.md
+  h_7460ec9263103f 1-18
+examples/hil_live_validation.py
+  h_7460ec9263103f 1-411
+examples/hil_summary.json
+  h_7460ec9263103f 1-295
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5315d6bd8a85611ec55330fa78561ea13c3ce5e6",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
