@@ -1,0 +1,20 @@
+lib/libgnss-coding
+  h_7460ec9263103f 1
+lib/libgnss-util
+  h_7460ec9263103f 1
+source/mac/inav.c
+  h_7460ec9263103f 249-250
+source/receiver_output.c
+  h_7460ec9263103f 9,114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b0335a069caadd25103be760bd03a0554c903e15",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
