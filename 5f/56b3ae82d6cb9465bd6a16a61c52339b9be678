@@ -1,0 +1,24 @@
+CMakeLists.txt
+  h_7460ec9263103f 125-126
+include/inav.h
+  h_7460ec9263103f 21,30,80-81
+lib/libgnss-util
+  h_7460ec9263103f 1
+source/mac/inav.c
+  h_7460ec9263103f 3,217,282-284,371-386
+source/mac/osnma.c
+  h_7460ec9263103f 2,6-8,12-20,26,28-39,45-52
+source/receiver_output.c
+  h_7460ec9263103f 91-105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5f56b3ae82d6cb9465bd6a16a61c52339b9be678",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
