@@ -1,0 +1,20 @@
+examples/e2etest.c
+  h_7460ec9263103f 95-101
+source/e1b_statemachine.c
+  h_7460ec9263103f 5,11-13,165-204,239-243,245-248,251-281,283-382,385-399
+source/mac/inav.c
+  h_7460ec9263103f 259
+tests/validation/test_e1b_gen_to_recv_e2e.c
+  h_7460ec9263103f 148-154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4a9c054cc2da0b940296ac2d6a51707ea882bb1e",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
