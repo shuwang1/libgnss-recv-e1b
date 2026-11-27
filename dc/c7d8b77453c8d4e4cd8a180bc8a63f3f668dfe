@@ -1,0 +1,16 @@
+lib/libgnss-ephemeris
+  h_7460ec9263103f 1
+lib/libgnss-util
+  h_7460ec9263103f 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dcc7d8b77453c8d4e4cd8a180bc8a63f3f668dfe",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
