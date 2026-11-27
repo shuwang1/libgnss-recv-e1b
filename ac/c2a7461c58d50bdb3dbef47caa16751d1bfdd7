@@ -1,0 +1,16 @@
+GEMINI.md
+  h_7460ec9263103f 93-102
+lib/libgnss-util
+  h_7460ec9263103f 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "acc2a7461c58d50bdb3dbef47caa16751d1bfdd7",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
