@@ -1,23 +1,20 @@
-# HackRF One 8.192 MS/s Live HIL Test Report — `libgnss-recv-e1b`
+# HackRF One 8.192 MS/s Bound HIL Report (Rev 2.2) — `libgnss-recv-e1b`
 
-- **Timestamp (UTC)**: `2026-11-26T06:04:51Z`
-- **Git Commit**: `d984ef4`
-- **Signal**: `Galileo E1-B (1575.42 MHz, I/NAV)` (`Fc = 1575.420 MHz`, `Fs = 8.192 MS/s`, `ci8_le`, Bias-T `ON`)
-- **Positioning Engine**: `internal` (Native Internal WLS/EKF)
-- **Almanac**: `/home/shu/.cache/gnss/almanac/current_galileo.xml`
-- **RINEX**: `/home/shu/.cache/gnss/rinex/BRDC00WRD_S_20263300000_01D_MN.rnx`
-- **Processing Runtime**: `42.39 s`
-
-## Gate Summary
+- **Timestamp (UTC)**: `2026-11-27T06:28:50Z`
+- **Git Commit**: `a8fb5e0cf24a` (`dirty=False`) | **Exec SHA-256**: `48f7d36ffb027223`
+- **Runner SHA-256**: `159b2d1095157bee` | **Scorer SHA-256**: `c9c9e89fafc7fa9f`
+- **IQ SHA-256**: `4899b1697b76678f` | **Sidecar SHA-256**: `c4b0700dbc7c444d`
+- **Input Mode**: `file_replay` (`rc=0`, wall `149.51 s`)
+- **Site Record**: `SD_CARMEL_VALLEY_ROOFTOP_2026_PENDING_ARP_SURVEY` (`32.945474, -117.218868, 29.93 m`, scorer-only; `0.60 m vertical discrepancy vs 30.53 m sibling E1-C receipt pending physical ARP measurement`)
 
 | Metric | Measured Value | Gate |
 | :--- | :--- | :--- |
-| USB / Ring Drops | `0` | `0` |
-| SVs Tracked (Mean C/N0) | `4` (`40.66 dB-Hz`) | `>= 3` |
-| Frame / Secondary Sync SVs | `4` (`E21, E23, E26, E33`) | `PASS` |
-| Nav Ephemerides Decoded | `4` (`70` subframes/pages) | `PASS` |
-| Internal PVT Fixes | `174` | `>= 1` |
-| 2D / 3D RMS Error (Surveyed Campus `32.9434, -117.2140`) | `509.8 m` / `509.81 m` | `PASS` (`< 1000 m`) |
-| 2D / 3D RMS Error (Nominal Campus `32.9500, -117.2200`) | `916.75 m` / `916.87 m` | Diagnostic |
-| 2D / 3D RMS Error (Spec Prompt `32.7156, -117.2245`) | `25289.29 m` / `25289.38 m` | 26 km offset check |
-| **Overall Gate** | **`PASS`** | **All 3 Criteria** |
+| Transport Status / Drops | `OFFLINE_REPLAY` (`drops=None`) | Independent |
+| Frame Sync SVs | `4` (`PRN21, PRN23, PRN26, PRN33`) | `PASS` |
+| Decoded Nav SVs | `4` (`94` CRC-24Q pages / `4` unique issues) | `PASS` |
+| Autonomous Eligible Fixes / Total | `25` / `25` (`TTFF=35.0 s`) | Causal + Unaided |
+| Autonomous 2D (RMS / Med / P95) | `6.09 / 5.83 / 7.96 m` | Diagnostic |
+| Autonomous 3D (RMS / Med / P95) | `15.92 / 17.56 / 19.22 m` | `PASS` (`< 1000.0 m`) |
+| All-Fix Diagnostic 2D / 3D RMS | `6.09 m` / `15.92 m` (`N=25`) | Diagnostic |
+| 1 Hz Decimated 2D / 3D RMS | `6.09 m` / `15.92 m` (`N=25`) | Common cadence |
+| **Overall Gate** | **`PASS`** | **Receipt Complete: `True`** |

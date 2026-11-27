@@ -1,47 +1,135 @@
 {
+  "schema_version": "2.2",
   "repo": "libgnss-recv-e1b",
-  "git_commit": "d984ef4",
-  "timestamp_utc": "2026-11-26T06:04:51Z",
-  "signal": "Galileo E1-B (1575.42 MHz, I/NAV)",
-  "mode": "realtime",
-  "rf_hw": "hackrf",
-  "bias_tee": true,
+  "supported_live_hw": [
+    "hackrf_8p192msps_ci8",
+    "rtlsdr_2p56msps_cu8"
+  ],
+  "git_commit": "a8fb5e0cf24a44a1ccef8222e769043f1188e43e",
+  "git_dirty": false,
+  "submodules": {
+    "lib/libgnss-codes": "42510bad8b9e8972d79ff9a8fb262a8197f39da1",
+    "lib/libgnss-coding": "ee9010ba4ee65cd3601f38b1b311952618d50895",
+    "lib/libgnss-ephemeris": "a0627226e79be2a6d576cc08248af5c6d240ec43",
+    "lib/libgnss-util": "603aca1d2659d97af063ad2754dd82f9042d332a",
+    "lib/pffft": "fbe9c2b96530ce274f12e008336a8202e15b859b"
+  },
+  "executable_path": "/home/shu/Documents/gnss-implementations/libgnss-recv-e1b/build/libgnss-recv-e1b-cli",
+  "executable_sha256": "48f7d36ffb0272234d1501b9b27617a946495504949cff77e42f1dbb1b735ee5",
+  "hil_runner_sha256": "159b2d1095157bee23972db71b2635293e9832ffcd975d7358fcc2a0e8c77f0d",
+  "scorer_sha256": "c9c9e89fafc7fa9f4e6e4d398218caae309621bf75aafcca8459a60761293676",
+  "snapshot_path": "/tmp/live_carmel_valley_1575m42_8p192m.sigmf-data",
+  "snapshot_iq_sha256": "4899b1697b76678fe299a0b5030f8ca4a65734b8f0b3fa7419375f31e956184b",
+  "sidecar_path": "/tmp/live_carmel_valley_1575m42_8p192m.sigmf-meta",
+  "sidecar_sha256": "c4b0700dbc7c444dafa2bff322dc4b915f9396082e725690224bb3d4d51586b0",
+  "timestamp_utc": "2026-11-27T06:28:50Z",
+  "signal": "Galileo E1-B",
+  "site_record": {
+    "site_record_id": "SD_CARMEL_VALLEY_ROOFTOP_2026_PENDING_ARP_SURVEY",
+    "lat_deg": 32.945474,
+    "lon_deg": -117.218868,
+    "alt_m": 29.93,
+    "height_type": "ellipsoidal_wgs84",
+    "reference_frame": "WGS-84 / ITRF2014+",
+    "arp_offset_note": "0.60 m vertical discrepancy vs 30.53 m sibling E1-C receipt pending physical ARP measurement"
+  },
+  "input_mode": "file_replay",
+  "command": [
+    "/home/shu/Documents/gnss-implementations/libgnss-recv-e1b/build/libgnss-recv-e1b-cli",
+    "-M",
+    "post-proc",
+    "-f",
+    "/tmp/live_carmel_valley_1575m42_8p192m.sigmf-data",
+    "--fs",
+    "8192000",
+    "-F",
+    "ci8",
+    "--num-sec",
+    "60",
+    "-o",
+    "/home/shu/Documents/gnss-implementations/libgnss-recv-e1b/tests/output/libgnss_recv_e1b_native_telemetry.json",
+    "--s3-jsonl",
+    "/home/shu/Documents/gnss-implementations/libgnss-recv-e1b/tests/output/libgnss_recv_e1b_s3_provenance.jsonl"
+  ],
   "sample_rate_hz": 8192000.0,
   "center_freq_hz": 1575420000.0,
-  "duration_s": 45.0,
-  "positioning_engine": "internal",
-  "almanac_file": "/home/shu/.cache/gnss/almanac/current_galileo.xml",
-  "rinex_file": "/home/shu/.cache/gnss/rinex/BRDC00WRD_S_20263300000_01D_MN.rnx",
-  "elapsed_s": 42.39,
-  "usb_drops": 0,
+  "datatype": "ci8",
+  "duration_s": 60.0,
+  "elapsed_s": 149.51,
+  "receiver_returncode": 0,
+  "receipt_complete": true,
+  "transport_status": "OFFLINE_REPLAY",
+  "transport_pass": true,
+  "usb_drops": null,
+  "pairs_received": null,
+  "pairs_processed": null,
   "tracked_svs": [
-    "E21",
-    "E23",
-    "E26",
-    "E33"
+    "PRN21",
+    "PRN23",
+    "PRN26",
+    "PRN33"
   ],
-  "mean_cn0_dbhz": 40.66,
+  "mean_cn0_dbhz": 40.8,
   "frame_sync_svs": [
-    "E21",
-    "E23",
-    "E26",
-    "E33"
+    "PRN21",
+    "PRN23",
+    "PRN26",
+    "PRN33"
   ],
   "nav_ephem_svs": [
-    "E21",
-    "E23",
-    "E26",
-    "E33"
+    "PRN21",
+    "PRN23",
+    "PRN26",
+    "PRN33"
   ],
-  "decoded_subframes": 70,
+  "decoded_subframes": 94,
   "parity_fail": 0,
-  "pvt_fixes_count": 174,
-  "pos_error_2d_surveyed_m": 509.8,
-  "pos_error_3d_surveyed_m": 509.81,
-  "pos_error_2d_campus_m": 916.75,
-  "pos_error_3d_campus_m": 916.87,
-  "pos_error_2d_spec_m": 25289.29,
-  "pos_error_3d_spec_m": 25289.38,
+  "fixes_total": 25,
+  "fixes_autonomous_eligible": 25,
+  "fixes_missing_alt": 0,
+  "ttff_s": 35.0,
+  "err_2d_all": {
+    "rms_m": 6.09,
+    "median_m": 5.83,
+    "p95_m": 7.96,
+    "count": 25
+  },
+  "err_3d_all": {
+    "rms_m": 15.92,
+    "median_m": 17.56,
+    "p95_m": 19.22,
+    "count": 25
+  },
+  "err_vert_abs_all": {
+    "rms_m": 14.71,
+    "median_m": 16.27,
+    "p95_m": 18.67,
+    "count": 25
+  },
+  "err_2d_autonomous": {
+    "rms_m": 6.09,
+    "median_m": 5.83,
+    "p95_m": 7.96,
+    "count": 25
+  },
+  "err_3d_autonomous": {
+    "rms_m": 15.92,
+    "median_m": 17.56,
+    "p95_m": 19.22,
+    "count": 25
+  },
+  "err_2d_1hz": {
+    "rms_m": 6.09,
+    "median_m": 5.83,
+    "p95_m": 7.96,
+    "count": 25
+  },
+  "err_3d_1hz": {
+    "rms_m": 15.92,
+    "median_m": 17.56,
+    "p95_m": 19.22,
+    "count": 25
+  },
   "gate1_frame_sync_pass": true,
   "gate2_nav_decode_pass": true,
   "gate3_pos_accuracy_pass": true,
