@@ -136,6 +136,18 @@ Engineered comprehensive closed-loop cross-validation suite evaluating `libgnss-
   - **Real-Time Latency & Footprint**: `p50 = 0.193 ms`, `p95 = 0.312 ms`, **`p99 = 0.473 ms`**, `max = 1.238 ms` (`0` misses vs 8 ms block budget), `peak_rss = 19.05 MiB`.
   - **Navigation & External Accuracy**: 6 SVs locked (`E02, E15, E30, E34, E36` healthy; `E18` rejected as `svhlth=1`), **`215/215 (100.0%)` CRC-24Q words**, **`55/55` consecutive autonomous 3D fixes** (`TTFF = 35.0 s`), **`median 2D = 9.34 m`, `mean 2D = 10.20 m`, `mean 3D = 10.48 m`** vs surveyed rooftop reference (`32.945474° N, -117.218868° W, 30.53 m`).
 
+## [2026-11-27] Session 8: Rev 2.2 S3 Provenance (`libgnss-util@603aca1`), Bound Receipts & Physical HackRF One 60 s Autonomous 3D PVT
+
+### 🚀 Architecture & Provenance
+* **S3 Solver Membership & Off-Thread JSONL Exporter (`lib/libgnss-util@603aca1`)**:
+  - Wired `pvt_wls_solve_v2()` and `gnss_recv_json_v2` JSONL streaming with exact accepted/rejected masks, `NAV_CHECK_CRC24Q`, strict atomic `(SV, IODnav)` provenance (`same_session_rf` vs `almanac`/`external_rinex`), async-signal-safe cancellation, and `rc = 2` guard on `-M realtime -R hackrf -f <file>`.
+  - Reissued bound Rev 2.2 60 s `file_replay` receipt via canonical `libgnss_hil_scorer.py`.
+
+### ✅ Testing & Physical HackRF One Verification
+* **100% CTest Pass Rate (`27/27 PASS`)** and **16/16 Rev 2.2 Fleet Scorer Gates PASS (`-W error`)**.
+* **Bound 60 s Cold Unaided `file_replay` Receipt (`git_dirty=false`, 6 SHA-256 bindings, zero-stdout S3 JSONL `25` lines):** `4` Galileo SVs (`PRN 21,23,26,33`, `40.80 dB-Hz`, `94` unique CRC-24Q pages), `25/25` autonomous fixes (`TTFF 35.0 s`): **`6.09 m` 2D / `15.92 m` 3D RMS** (`overall_pass=true`).
+* **Physical HackRF One `8.192 MS/s` `60 s` Live Qualification (`1575.420 MHz`, Bias-T `+3.3 V`):** **`transport=PASS`, `overall_pass=true`** — `491,520,000` pairs, **`0` USB drops**, **`0` recorded pairs**, **`0` misses `> 8 ms`** (`p99=1.46 ms`, `48.7 MiB` RSS), `5` tracked / `4` decoded (`PRN 15,21,27,30`, `96/100` CRC-24Q), **`29/29` live autonomous 3D fixes (`TTFF 31.0 s`)**: **`3.24 m` 2D (`2.66 m` med) / `7.87 m` 3D (`7.14 m` med)**.
+
 
 
 
