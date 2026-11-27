@@ -1,0 +1,16 @@
+include/inav.h
+  h_7460ec9263103f 43-50
+source/mac/inav.c
+  h_7460ec9263103f 217-219,364-405,407,409-410
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4da01fe508f2d8cf93001e8669f4b4d6f784f557",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
