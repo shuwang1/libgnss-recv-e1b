@@ -1,0 +1,14 @@
+tests/output/test_report.md
+  h_7460ec9263103f 1-95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a86d8fab802d4b00037550e3d9197f5976072112",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
