@@ -1,0 +1,24 @@
+HACKRF.md
+  h_7460ec9263103f 1,3,7,9-17,19-24,31,33-41,43,45,47,49-50,54-56,59,64,66-67,70,73,75,79-88,93,95-97
+examples/libgnss_recv_e1b_default.sigmf-meta
+  h_7460ec9263103f 1-61
+examples/libgnss_recv_e1b_hackrf1_realtime_hil.py
+  h_7460ec9263103f 67-71,139-144,158,163-164,667,670-671,681-684,686-691,694-697,714-717,1048-1049,1053-1056
+examples/libgnss_recv_e1b_hackrf1_realtime_hil_summary.json
+  h_7460ec9263103f 1-49
+source/pvt_engine.c
+  h_7460ec9263103f 94,96-128,136,142-147,163-164,187-188,269-270,321,324
+tests/output/test_report.md
+  h_7460ec9263103f 1,3-8,14,16-22,26,28-34,38,40,42-46,50,52-53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "45a34d41631214da776348bc262dd238cf0d84fc",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
