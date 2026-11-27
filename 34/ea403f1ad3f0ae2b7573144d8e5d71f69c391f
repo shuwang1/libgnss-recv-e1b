@@ -1,0 +1,18 @@
+docs/changes/2026-11-21/fix-code-wrap-hatch-clock-bgd.md
+  h_7460ec9263103f 1-23
+source/e1b_statemachine.c
+  h_7460ec9263103f 307-308,388-396,413-417
+source/phy/tracking.c
+  h_7460ec9263103f 112,120,129-130,134,137,141-142,146,149,156,409,464-469
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "34ea403f1ad3f0ae2b7573144d8e5d71f69c391f",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
