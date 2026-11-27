@@ -1,0 +1,18 @@
+docs/HACKRF1_LIVE_VALIDATION.md
+  h_7460ec9263103f 1-23
+examples/libgnss_recv_e1b_hackrf1_live_hil.py
+  h_7460ec9263103f 1-669
+examples/libgnss_recv_e1b_hackrf1_summary.json
+  h_7460ec9263103f 1-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9ef5f4f8cf4e443a007f207e45b1677041f46bc5",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
