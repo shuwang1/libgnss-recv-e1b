@@ -1,0 +1,28 @@
+examples/main-cli.c
+  h_7460ec9263103f 114-121
+include/channel.h
+  h_7460ec9263103f 180-182
+include/receiver.h
+  h_7460ec9263103f 16,35-38,77-79
+include/tracking.h
+  h_7460ec9263103f 21-23
+source/channel.c
+  h_7460ec9263103f 198-203
+source/e1b_statemachine.c
+  h_7460ec9263103f 6-8,168-259,268-296,302-334,428-465
+source/phy/tracking.c
+  h_7460ec9263103f 478-516
+source/receiver_output.c
+  h_7460ec9263103f 65-70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9a0c387394db318eb27099e1f1673a70afd39dd5",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
