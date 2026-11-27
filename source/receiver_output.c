@@ -126,7 +126,36 @@ void e1b_receiver_report_json(const e1b_receiver_t *rx, FILE *out)
         }
         fprintf(out, "\n    }");
     }
-    fprintf(out, "\n  ],\n  \"fixes\": [");
+    fprintf(out, "\n  ],\n  \"navigation\": {\n");
+    unsigned long total_crc_ok = 0;
+    int eph_rf_cnt = 0;
+    for (int i = 0; i < rx->n_chans; i++) {
+        total_crc_ok += rx->chans[i].nav.crc_ok;
+        if (rx->chans[i].nav.eph_from_rf && e1b_ephemeris_is_valid(&rx->chans[i].nav.eph)) {
+            eph_rf_cnt++;
+        }
+    }
+    fprintf(out, "    \"subframes_accepted\": %lu,\n", total_crc_ok);
+    fprintf(out, "    \"ephemerides_decoded\": %d,\n", eph_rf_cnt);
+    fprintf(out, "    \"channels\": [");
+    bool first_nav = true;
+    for (int i = 0; i < rx->n_chans; i++) {
+        const E1B_Channel_t *c = &rx->chans[i];
+        if (c->locks == 0) continue;
+        double cn0_val = (c->mean_cn0 > 0.0) ? c->mean_cn0 : c->trk.cn0;
+        bool rf_eph = c->nav.eph_from_rf && e1b_ephemeris_is_valid(&c->nav.eph) && (c->nav.crc_ok > 0);
+        int32_t iod = rf_eph ? ((c->nav.committed_iodnav >= 0) ? c->nav.committed_iodnav : (int32_t)c->nav.eph.iode) : -1;
+        fprintf(out, "%s\n      {\"prn\": %d, \"mean_cn0_dbhz\": %.2f, \"mean_doppler_hz\": %.2f, "
+                     "\"bit_synced\": %s, \"nav_synced\": %s, \"eph_valid\": %s, \"iod\": %d, \"crc_ok\": %lu}",
+                first_nav ? "" : ",",
+                c->prn, cn0_val, c->trk.doppler_hz,
+                (c->nav.crc_ok > 0) ? "true" : "false",
+                (c->nav.crc_ok > 0) ? "true" : "false",
+                rf_eph ? "true" : "false",
+                (int)iod, c->nav.crc_ok);
+        first_nav = false;
+    }
+    fprintf(out, "\n    ]\n  },\n  \"fixes\": [");
     for (int i = 0; i < rx->n_fixes; i++) {
         const e1b_json_fix_t *f = &rx->fixes[i];
         fprintf(out, "%s\n    { \"tow_s\": %.3f, \"lat_deg\": %.8f, \"lon_deg\": %.8f, \"alt_m\": %.3f, "

@@ -122,6 +122,7 @@ add_library(libgnss-recv-e1b-core STATIC
     lib/libgnss-util/source/almanac/almanac_downloader.c
     lib/libgnss-util/source/almanac/galileo_almanac.c
     lib/libgnss-util/source/pvt_solver.c
+    lib/libgnss-util/source/gnss_recv_json.c
     lib/libgnss-util/source/hatch_filter.c
     lib/libgnss-util/source/crypto/galileo_osnma.c
     lib/libgnss-util/source/gnss_sqm.c

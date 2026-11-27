@@ -48,6 +48,12 @@ typedef struct {
     int32_t staging_iodnav;  /* active 10-bit IODnav for words 1..4 (-1=none) */
     uint8_t staging_mask;    /* bitmask of consistent words 1..5 in staging   */
 
+    /* S3 provenance: true ONLY when eph was atomically committed from
+     * same-session CRC-24Q-verified I/NAV words 1..4 (matching IODnav) + 5. */
+    bool    eph_from_rf;
+    double  eph_arrival_s;   /* stream time [s] complete IODnav issue arrived */
+    int32_t committed_iodnav;/* 10-bit IODnav of committed RF eph (-1=none)   */
+
     /* Transmit-time anchor (set on a word-5 page). */
     bool has_anchor;
     double anchor_tow_sec;   /* GST seconds-of-week + decode latency          */

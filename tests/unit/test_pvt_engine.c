@@ -140,10 +140,41 @@ void test_pvt_engine_synthetic_solve(void)
     }
 
     e1b_pvt_fix_t fix;
+    char s3_path[] = "/tmp/test_pvt_engine_s3_XXXXXX.jsonl";
+    int s3_fd = mkstemps(s3_path, 6);
+    TEST_ASSERT_TRUE(s3_fd >= 0);
+    close(s3_fd);
+    rx.cfg.path = "/tmp/dummy_replay.bin";
+    rx.code_sp = 32768;
+    rx.total_periods = 250;
+    rx.data_sec = 1.0;
+    rx.s3_exporter = gnss_recv_json_v2_create(s3_path, 16);
+    TEST_ASSERT_NOT_NULL(rx.s3_exporter);
+
     int rc = e1b_pvt_engine_solve_epoch(&engine, &rx, &fix);
     TEST_ASSERT_EQUAL_INT(0, rc);
     TEST_ASSERT_TRUE(fix.valid);
     TEST_ASSERT_EQUAL_INT(4, fix.num_sats);
+
+    gnss_recv_json_v2_stats_t s3_st;
+    memset(&s3_st, 0, sizeof(s3_st));
+    TEST_ASSERT_EQUAL_INT(0, gnss_recv_json_v2_close(rx.s3_exporter, &s3_st));
+    rx.s3_exporter = NULL;
+    TEST_ASSERT_EQUAL_UINT8(1u, s3_st.receipt_complete);
+    TEST_ASSERT_EQUAL_UINT64(1u, s3_st.finalized_events);
+
+    /* Verify almanac path honestly classifies nav_source=almanac & autonomous_eligible=false */
+    FILE *s3_fp = fopen(s3_path, "r");
+    TEST_ASSERT_NOT_NULL(s3_fp);
+    char line[4096] = {0};
+    TEST_ASSERT_NOT_NULL(fgets(line, sizeof(line), s3_fp));
+    fclose(s3_fp);
+    unlink(s3_path);
+    TEST_ASSERT_NOT_NULL(strstr(line, "\"nav_source\":\"almanac\""));
+    TEST_ASSERT_NOT_NULL(strstr(line, "\"autonomous_eligible\":false"));
+    TEST_ASSERT_NOT_NULL(strstr(line, "\"ever_aided\":true"));
+    TEST_ASSERT_NOT_NULL(strstr(line, "\"sys\":\"GAL\""));
+    TEST_ASSERT_NOT_NULL(strstr(line, "\"input_mode\":\"file_replay\""));
 
     /* Verify fix coordinates match ground truth within 50 meters (due to 4-SV almanac geometry) */
     TEST_ASSERT_DOUBLE_WITHIN(0.01, 48.137, fix.lat_deg);

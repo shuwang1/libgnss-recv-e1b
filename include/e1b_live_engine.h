@@ -35,6 +35,7 @@ typedef struct {
     const char *device;          /* e.g. "0" for RTL-SDR, NULL for HackRF */
     double center_hz;            /* 1575.42e6 */
     double sampling_freq;        /* 2.56e6 */
+    uint32_t filter_bw_hz;       /* Optional HackRF analog baseband filter BW [Hz] (0 = default) */
     double rtlsdr_gain_db;       /* 49.6 (Phase 0.3 E1 bench-qualified) */
     int32_t hackrf_lna_db;
     int32_t hackrf_vga_db;
@@ -78,7 +79,8 @@ typedef struct {
 
     /* Output receipts */
     const char *json_out_path;   /* JSON summary receipt path ("-" = stdout) */
-    const char *jsonl_out_path;  /* Optional unbounded per-epoch JSONL stream */
+    const char *jsonl_out_path;  /* Optional legacy per-epoch JSONL stream */
+    const char *s3_jsonl_out_path; /* Optional S3 off-thread provenance JSONL stream (--s3-jsonl) */
     const char *session_id;      /* Optional session tag */
     bool verbose;
 
@@ -161,6 +163,7 @@ typedef struct {
     double p95_3d_err_m;
     bool truth_pass;
 
+    bool s3_receipt_complete;
     int terminal_rc;
 } e1b_live_summary_t;
 

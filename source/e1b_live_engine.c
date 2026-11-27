@@ -46,18 +46,13 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-/* Signal-safe stop hook for clean SIGINT/SIGTERM Bias-T teardown */
-static atomic_uintptr_t g_e1b_live_rxcap = ATOMIC_VAR_INIT(0);
-static atomic_bool g_e1b_live_sig_stop = ATOMIC_VAR_INIT(false);
+/* Strictly async-signal-safe stop latch for clean SIGINT/SIGTERM Bias-T teardown */
+static volatile sig_atomic_t g_e1b_live_sig_stop = 0;
 
 static void e1b_live_sig_handler(int sig)
 {
     (void)sig;
-    atomic_store_explicit(&g_e1b_live_sig_stop, true, memory_order_release);
-    gnss_rxcap_v1_t *h = (gnss_rxcap_v1_t *)atomic_load_explicit(&g_e1b_live_rxcap, memory_order_acquire);
-    if (h) {
-        gnss_rxcap_v1_request_stop(h);
-    }
+    g_e1b_live_sig_stop = 1;
 }
 
 static double mono_now_s(void)
@@ -962,6 +957,8 @@ static void write_live_json_summary(
     fprintf(jf, "  \"signal\": \"E1B\",\n");
     fprintf(jf, "  \"mode\": \"realtime-live-rxcap-v1\",\n");
     fprintf(jf, "  \"session_id\": \"%s\",\n", sum->rx_info.session_id);
+    fprintf(jf, "  \"source_identity\": \"%s\",\n", sum->rx_info.device_identity);
+    fprintf(jf, "  \"s3_receipt_complete\": %s,\n", sum->s3_receipt_complete ? "true" : "false");
     fprintf(jf, "  \"hardware\": {\n");
     fprintf(jf, "    \"backend\": %d,\n", (int)sum->rx_info.backend);
     fprintf(jf, "    \"driver_lib_path\": \"%s\",\n", sum->rx_info.driver_lib_path);
@@ -977,6 +974,8 @@ static void write_live_json_summary(
     fprintf(jf, "    \"ring_slots\": %u\n", (unsigned)sum->rx_info.ring_slots);
     fprintf(jf, "  },\n");
     fprintf(jf, "  \"transport\": {\n");
+    fprintf(jf, "    \"device_identity\": \"%s\",\n", sum->rx_info.device_identity);
+    fprintf(jf, "    \"iq_recording_disabled\": %s,\n", (sum->rx_stats.recorded_pairs == 0u) ? "true" : "false");
     fprintf(jf, "    \"wall_elapsed_s\": %.3f,\n", sum->wall_elapsed_s);
     fprintf(jf, "    \"stream_elapsed_s\": %.3f,\n", sum->stream_elapsed_s);
     fprintf(jf, "    \"total_blocks_read\": %llu,\n", (unsigned long long)sum->total_blocks_read);
@@ -1036,7 +1035,27 @@ static void write_live_json_summary(
     fprintf(jf, "    \"last_lat_deg\": %.8f,\n", sum->last_lat_deg);
     fprintf(jf, "    \"last_lon_deg\": %.8f,\n", gnss_normalize_lon_deg(sum->last_lon_deg));
     fprintf(jf, "    \"last_alt_m\": %.3f,\n", sum->last_alt_m);
-    fprintf(jf, "    \"last_pdop\": %.2f\n", sum->last_pdop);
+    fprintf(jf, "    \"last_pdop\": %.2f,\n", sum->last_pdop);
+    fprintf(jf, "    \"subframes_accepted\": %llu,\n", (unsigned long long)sum->total_crc_ok);
+    fprintf(jf, "    \"channels\": [");
+    bool first_nav_ch = true;
+    for (int i = 0; i < n_chans; i++) {
+        const E1B_Channel_t *c = &chans[i];
+        if (c->locks == 0) continue;
+        double cn0_v = (c->mean_cn0 > 0.0) ? c->mean_cn0 : c->trk.cn0;
+        bool rf_eph = c->nav.eph_from_rf && e1b_ephemeris_is_valid(&c->nav.eph) && (c->nav.crc_ok > 0);
+        int32_t iod = rf_eph ? ((c->nav.committed_iodnav >= 0) ? c->nav.committed_iodnav : (int32_t)c->nav.eph.iode) : -1;
+        fprintf(jf, "%s\n      {\"prn\": %d, \"mean_cn0_dbhz\": %.2f, \"mean_doppler_hz\": %.2f, "
+                    "\"bit_synced\": %s, \"nav_synced\": %s, \"eph_valid\": %s, \"iod\": %d, \"crc_ok\": %lu}",
+                first_nav_ch ? "" : ",",
+                c->prn, cn0_v, c->trk.doppler_hz,
+                (c->nav.crc_ok > 0) ? "true" : "false",
+                (c->nav.crc_ok > 0) ? "true" : "false",
+                rf_eph ? "true" : "false",
+                (int)iod, c->nav.crc_ok);
+        first_nav_ch = false;
+    }
+    fprintf(jf, "\n    ]\n");
     fprintf(jf, "  },\n");
     if (sum->truth_evaluated) {
         fprintf(jf, "  \"truth_eval\": {\n");
@@ -1087,6 +1106,7 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
     sum.first_word_s = -1.0;
     sum.first_eph_s = -1.0;
     sum.first_fix_s = -1.0;
+    sum.s3_receipt_complete = true;
     sum.terminal_rc = 0;
 
     gnss_rxcap_v1_t *rxcap = opts->external_rxcap;
@@ -1099,6 +1119,7 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
         cfg.device = opts->device;
         cfg.center_hz = (opts->center_hz > 0.0) ? opts->center_hz : E1B_L1_HZ;
         cfg.sample_rate_hz = (opts->sampling_freq > 0.0) ? opts->sampling_freq : 2.56e6;
+        cfg.filter_bw_hz = opts->filter_bw_hz;
         int code_sp_cfg = (int)llround(cfg.sample_rate_hz * E1B_E1_CODE_PERIOD);
         /* 8 ms = 2 x 4 ms exact E1B primary periods (20,480 pairs at 2.56 MS/s) */
         cfg.block_complex_samples = (size_t)(2 * code_sp_cfg);
@@ -1223,12 +1244,32 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
         return -8;
     }
 
-    /* Optional streaming JSONL epoch log (unbounded, logs every 1 Hz epoch including failures) */
+    /* Optional S3 off-thread provenance JSONL exporter (--s3-jsonl) */
+    gnss_recv_json_exporter_v2_t *s3_exp = NULL;
+    if (opts->s3_jsonl_out_path && opts->s3_jsonl_out_path[0] != '\0') {
+        s3_exp = gnss_recv_json_v2_create(opts->s3_jsonl_out_path, 512);
+        if (!s3_exp) {
+            fprintf(stderr, "[E1B-LIVE] Failed to create S3 JSONL exporter at '%s'\n", opts->s3_jsonl_out_path);
+            free(read_iq); free(carry_buf); free(snap_stage);
+            acq_worker_stop_and_free(&acq_worker);
+            for (int i = 0; i < n_prn_list; i++) e1b_channel_free(&chans[i]);
+            free(chans);
+            if (owns_rxcap) gnss_rxcap_v1_close(rxcap);
+            sum.s3_receipt_complete = false;
+            sum.terminal_rc = -11;
+            if (out_summary) *out_summary = sum;
+            return -11;
+        }
+        gnss_recv_json_v2_set_run_id(s3_exp,
+            sum.rx_info.session_id[0] ? sum.rx_info.session_id : "e1b-live");
+    }
+
+    /* Optional legacy streaming JSONL epoch log (only if s3_jsonl_out_path is not used) */
     FILE *jsonl_fp = NULL;
     char auto_jsonl_path[512] = {0};
     if (opts->jsonl_out_path && opts->jsonl_out_path[0] != '\0') {
         jsonl_fp = fopen(opts->jsonl_out_path, "w");
-    } else if (opts->json_out_path && opts->json_out_path[0] != '\0' && strcmp(opts->json_out_path, "-") != 0) {
+    } else if (!s3_exp && opts->json_out_path && opts->json_out_path[0] != '\0' && strcmp(opts->json_out_path, "-") != 0) {
         snprintf(auto_jsonl_path, sizeof(auto_jsonl_path), "%s.jsonl", opts->json_out_path);
         jsonl_fp = fopen(auto_jsonl_path, "w");
     }
@@ -1257,13 +1298,12 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
     stat_vec_init(&err2d_vec);
     stat_vec_init(&err3d_vec);
 
-    /* Install SIGINT/SIGTERM handlers for guaranteed Bias-T teardown */
+    /* Install strictly async-signal-safe SIGINT/SIGTERM handlers for Bias-T teardown */
     struct sigaction sa_new, sa_old_int, sa_old_term;
     memset(&sa_new, 0, sizeof(sa_new));
     sa_new.sa_handler = e1b_live_sig_handler;
     sigemptyset(&sa_new.sa_mask);
-    atomic_store_explicit(&g_e1b_live_sig_stop, false, memory_order_release);
-    atomic_store_explicit(&g_e1b_live_rxcap, (uintptr_t)rxcap, memory_order_release);
+    g_e1b_live_sig_stop = 0;
     sigaction(SIGINT, &sa_new, &sa_old_int);
     sigaction(SIGTERM, &sa_new, &sa_old_term);
 
@@ -1310,13 +1350,14 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
     int consec_autonomous = 0;
     int consec_timeouts = 0;
     double last_status_ts = 0.0;
+    bool ever_aided_state = false;
 
     /* Amplitude normalization: read_cf32 returns ADC-count floats (u8 - 127.5f),
      * matching recording.c:227 scaling (1/128.0f) for exact C tracker parity. */
     const float amp_scale = 1.0f / 128.0f;
 
     for (;;) {
-        if (atomic_load_explicit(&g_e1b_live_sig_stop, memory_order_acquire)) {
+        if (g_e1b_live_sig_stop) {
             gnss_rxcap_v1_request_stop(rxcap);
             break;
         }
@@ -1328,6 +1369,11 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
         size_t req_cap = 0;
         gnss_rxcap_v1_status_t st = gnss_rxcap_v1_read_cf32(
             rxcap, read_iq, blk_cap, &meta, 500, &req_cap);
+
+        if (g_e1b_live_sig_stop) {
+            gnss_rxcap_v1_request_stop(rxcap);
+            break;
+        }
 
         if (st == GNSS_RXCAP_V1_EOF || st == GNSS_RXCAP_V1_CANCELLED) {
             break;
@@ -1692,6 +1738,10 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
                 int num_used = 0;
                 pvt_solution_t sol;
                 memset(&sol, 0, sizeof(sol));
+                pvt_solve_details_v2_t det;
+                memset(&det, 0, sizeof(det));
+                det.struct_size = (uint32_t)sizeof(det);
+                det.abi_version = PVT_SOLVE_DETAILS_V2_ABI_VERSION;
                 double t_rx = 0.0;
                 double llh_deg[3] = {0.0, 0.0, 0.0};
 
@@ -1784,7 +1834,7 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
                             pre_cfg.hatch_bank = NULL;
                             pvt_solution_t pre_sol;
                             memset(&pre_sol, 0, sizeof(pre_sol));
-                            if (pvt_wls_solve_ex(obs, num_obs, &pre_cfg, &pre_sol) == 0 && pre_sol.valid) {
+                            if (pvt_wls_solve_v2(obs, num_obs, &pre_cfg, &pre_sol, NULL) == 0 && pre_sol.valid) {
                                 seed_xyz[0] = pre_sol.x;
                                 seed_xyz[1] = pre_sol.y;
                                 seed_xyz[2] = pre_sol.z;
@@ -1802,7 +1852,7 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
                             }
                         }
 
-                        /* Stage 2: full atmospheric + Hatch + RAIM autonomous WLS */
+                        /* Stage 2: full atmospheric + Hatch + RAIM autonomous WLS (S3 v2) */
                         pvt_solver_set_enable_tropo(opts->enable_tropo);
                         pvt_solver_set_enable_iono(opts->enable_iono && nequick_applied);
                         pvt_config_t pvt_cfg = PVT_CONFIG_DEFAULT;
@@ -1812,12 +1862,12 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
                         pvt_cfg.enable_alt_constraint = opts->enable_alt;
                         pvt_cfg.target_alt_m = opts->target_alt;
                         pvt_cfg.hatch_bank = &hatch_bank;
-                        if (pvt_wls_solve_ex(obs, num_obs, &pvt_cfg, &sol) == 0 && sol.valid) {
+                        if (pvt_wls_solve_v2(obs, num_obs, &pvt_cfg, &sol, &det) == 0 && sol.valid) {
                             last_sol_xyz[0] = sol.x;
                             last_sol_xyz[1] = sol.y;
                             last_sol_xyz[2] = sol.z;
                             have_last_sol_xyz = true;
-                            num_used = num_obs - sol.raim_excluded_count;
+                            num_used = (det.accepted_count > 0) ? det.accepted_count : (num_obs - sol.raim_excluded_count);
                             if (num_used < 0) num_used = 0;
                             epoch_solved = true;
                             double ecef[3] = { sol.x, sol.y, sol.z };
@@ -1834,7 +1884,7 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
                             sum.last_pdop = sol.pdop;
                             if (sum.first_fix_s < 0.0) sum.first_fix_s = win_ts;
 
-                            bool is_autonomous = (!opts->enable_alt && num_used >= 4);
+                            bool is_autonomous = (!opts->enable_alt && !det.alt_constraint_applied && num_used >= 4);
                             if (is_autonomous) {
                                 sum.pvt_fixes_autonomous++;
                                 consec_autonomous++;
@@ -1843,6 +1893,102 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
                                 }
                             } else {
                                 consec_autonomous = 0;
+                            }
+
+                            /* Non-blocking S3 provenance JSONL export (off-thread writer) */
+                            if (s3_exp) {
+                                gnss_json_obs_v2_t s3_obs[GNSS_JSON_V2_MAX_OBS];
+                                memset(s3_obs, 0, sizeof(s3_obs));
+                                uint32_t n_s3_obs = 0;
+                                int32_t agg_nav_source = GNSS_NAV_SOURCE_UNKNOWN;
+                                for (int a = 0; a < det.accepted_count && n_s3_obs < GNSS_JSON_V2_MAX_OBS; a++) {
+                                    int oi = det.accepted_orig_idx[a];
+                                    if (oi < 0 || oi >= num_obs) continue;
+                                    const E1B_Channel_t *ch = &chans[obs_ch_idx[oi]];
+                                    bool rf_eph = ch->nav.eph_from_rf &&
+                                                  e1b_ephemeris_is_valid(&ch->nav.eph) &&
+                                                  ((ch->nav.eph.eph_mask & 0x3Eu) == 0x3Eu) &&
+                                                  (ch->nav.crc_ok > 0);
+                                    int32_t obs_src = rf_eph ? GNSS_NAV_SOURCE_SAME_SESSION_RF
+                                                             : GNSS_NAV_SOURCE_EXTERNAL_RINEX;
+                                    if (n_s3_obs == 0) {
+                                        agg_nav_source = obs_src;
+                                    } else if (agg_nav_source != obs_src) {
+                                        agg_nav_source = GNSS_NAV_SOURCE_MIXED;
+                                    }
+                                    double age_s = t_rx - ch->nav.eph.toe.sec;
+                                    while (age_s > 302400.0) age_s -= 604800.0;
+                                    while (age_s < -302400.0) age_s += 604800.0;
+
+                                    gnss_json_obs_v2_t *so = &s3_obs[n_s3_obs++];
+                                    so->struct_size      = (uint32_t)sizeof(*so);
+                                    so->abi_version      = GNSS_JSON_OBS_V2_ABI_VERSION;
+                                    so->constellation    = GNSS_SYS_GAL;
+                                    so->sat_id           = (int32_t)obs[oi].prn;
+                                    so->signal_id        = 7; /* Galileo E1-B */
+                                    so->freq_channel_k   = 0;
+                                    so->orig_row_idx     = oi;
+                                    so->nav_source       = obs_src;
+                                    so->iod              = rf_eph
+                                                         ? ((ch->nav.committed_iodnav >= 0) ? ch->nav.committed_iodnav : (int32_t)ch->nav.eph.iode)
+                                                         : (int32_t)ch->nav.eph.iode;
+                                    so->nav_age_s        = isfinite(age_s) ? age_s : NAN;
+                                    so->healthy          = e1b_channel_is_healthy_for_pvt(ch) ? 1u : 0u;
+                                    so->crc_valid        = rf_eph ? 1u : 0u;
+                                    so->nav_check_type   = rf_eph ? GNSS_NAV_CHECK_CRC24Q : GNSS_NAV_CHECK_NONE;
+                                    so->nav_check_passed = rf_eph ? 1u : 0u;
+                                    so->osnma_state      = ch->nav.osnma.authenticated ? GNSS_OSNMA_AUTHENTICATED
+                                                         : (ch->nav.osnma.osnma_active ? GNSS_OSNMA_AUTH_PENDING
+                                                                                       : GNSS_OSNMA_UNAVAILABLE);
+                                    so->nav_arrival_s    = rf_eph ? ch->nav.eph_arrival_s : NAN;
+                                    so->osnma_auth_s     = NAN;
+                                }
+
+                                uint32_t aiding_flags = (opts->enable_alt || det.alt_constraint_applied)
+                                                      ? GNSS_AIDING_ALTITUDE : GNSS_AIDING_NONE;
+                                if (aiding_flags != GNSS_AIDING_NONE) {
+                                    ever_aided_state = true;
+                                }
+
+                                gnss_json_fix_v2_t s3_fix;
+                                memset(&s3_fix, 0, sizeof(s3_fix));
+                                s3_fix.struct_size           = (uint32_t)sizeof(s3_fix);
+                                s3_fix.abi_version           = GNSS_JSON_FIX_V2_ABI_VERSION;
+                                s3_fix.sample_epoch          = carry_start_sample + (uint64_t)code_sp;
+                                s3_fix.tow_s                 = win_ts;
+                                s3_fix.lat_deg               = llh_deg[0];
+                                s3_fix.lon_deg               = llh_deg[1];
+                                s3_fix.alt_m                 = llh_deg[2];
+                                s3_fix.ecef[0]               = sol.x;
+                                s3_fix.ecef[1]               = sol.y;
+                                s3_fix.ecef[2]               = sol.z;
+                                s3_fix.clk_bias_s            = sol.dt;
+                                s3_fix.pdop                  = sol.pdop;
+                                s3_fix.hdop                  = sol.hdop;
+                                s3_fix.vdop                  = sol.vdop;
+                                s3_fix.wsse                  = sol.wsse;
+                                s3_fix.hpl_m                 = sol.hpl_m;
+                                s3_fix.vpl_m                 = sol.vpl_m;
+                                s3_fix.pl_available          = det.pl_available;
+                                s3_fix.pl_unavailable_reason = det.pl_unavailable_reason;
+                                s3_fix.ifb_policy            = det.ifb_policy;
+                                s3_fix.effective_dof         = det.effective_dof;
+                                s3_fix.raim_alert            = sol.raim_alert ? 1u : 0u;
+                                s3_fix.raim_excluded_count   = det.rejected_raim_count;
+                                s3_fix.validity              = GNSS_FIX_VALIDITY_VALID;
+                                s3_fix.nav_source            = agg_nav_source;
+                                s3_fix.estimator             = det.smoothing_applied ? GNSS_ESTIMATOR_HATCH_WLS : GNSS_ESTIMATOR_WLS;
+                                s3_fix.smoothing_applied     = det.smoothing_applied ? GNSS_SMOOTHING_HATCH : GNSS_SMOOTHING_NONE;
+                                s3_fix.input_mode            = (sum.rx_info.backend == GNSS_RXCAP_V1_BACKEND_FILE ||
+                                                                sum.rx_info.backend == GNSS_RXCAP_V1_BACKEND_FAKE)
+                                                             ? GNSS_INPUT_MODE_FILE_REPLAY : GNSS_INPUT_MODE_NATIVE_USB;
+                                s3_fix.aiding_flags          = aiding_flags;
+                                s3_fix.ever_aided            = ever_aided_state ? 1u : 0u;
+                                s3_fix.membership_known      = 1u;
+                                s3_fix.obs                   = s3_obs;
+                                s3_fix.obs_count             = n_s3_obs;
+                                s3_fix.obs_stride            = (uint32_t)sizeof(s3_obs[0]);
+                                gnss_recv_json_v2_push_fix(s3_exp, &s3_fix);
                             }
 
                             /* External-only truth scoring (never seeds solver!) */
@@ -1890,7 +2036,8 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
                             llh_deg[0], llh_deg[1], llh_deg[2], sol.pdop, sol.dt);
                     bool first_p = true;
                     for (int oi = 0; oi < num_obs; oi++) {
-                        if (sol.raim_excluded_count > 0 && oi == sol.excluded_sv_idx) continue;
+                        if (epoch_solved && oi < PVT_MAX_MEMBERSHIP_OBS &&
+                            (det.accepted_mask & (1ULL << oi)) == 0ULL) continue;
                         const E1B_Channel_t *c = &chans[obs_ch_idx[oi]];
                         fprintf(jsonl_fp, "%s{\"prn\":%u,\"iodnav\":%u}",
                                 first_p ? "" : ",", (unsigned)obs[oi].prn, (unsigned)c->nav.eph.iode);
@@ -1947,9 +2094,21 @@ cleanup:
     sum.rx_stats.abi_version = GNSS_RXCAP_V1_ABI_VERSION;
     gnss_rxcap_v1_stats(rxcap, &sum.rx_stats);
 
-    atomic_store_explicit(&g_e1b_live_rxcap, 0, memory_order_release);
     sigaction(SIGINT, &sa_old_int, NULL);
     sigaction(SIGTERM, &sa_old_term, NULL);
+
+    if (s3_exp) {
+        gnss_recv_json_v2_stats_t s3_st;
+        memset(&s3_st, 0, sizeof(s3_st));
+        if (gnss_recv_json_v2_close(s3_exp, &s3_st) != 0 || !s3_st.receipt_complete) {
+            fprintf(stderr, "[E1B-LIVE] S3 JSONL exporter incomplete (lost=%llu, errs=%llu)\n",
+                    (unsigned long long)s3_st.lost_events,
+                    (unsigned long long)s3_st.sink_errors);
+            sum.s3_receipt_complete = false;
+            if (sum.terminal_rc == 0) sum.terminal_rc = -11;
+        }
+        s3_exp = NULL;
+    }
 
     if (owns_rxcap) {
         gnss_rxcap_v1_close(rxcap);

@@ -148,6 +148,10 @@ void test_inav_iodnav_word5_health_and_bgd_e5b(void)
     TEST_ASSERT_TRUE(e1b_ephemeris_is_valid(&ch.nav.eph));
     TEST_ASSERT_TRUE(e1b_channel_is_healthy_for_pvt(&ch));
     TEST_ASSERT_EQUAL_UINT32(42u, ch.nav.eph.iode);
+    TEST_ASSERT_TRUE(ch.nav.eph_from_rf);
+    TEST_ASSERT_EQUAL_INT32(42, ch.nav.committed_iodnav);
+    TEST_ASSERT_TRUE(isfinite(ch.nav.eph_arrival_s));
+    TEST_ASSERT_DOUBLE_WITHIN(0.01, ts, ch.nav.eph_arrival_s);
     /* Word 5 at tow=604798 + 2.0 s latency rolls anchor to week 1423, tow 0.0! */
     TEST_ASSERT_TRUE(ch.nav.has_anchor);
     TEST_ASSERT_EQUAL_UINT32(1423u, ch.nav.anchor_week);
@@ -473,9 +477,21 @@ void test_autonomous_wls_tropo_iono_centroid_seed(void)
     cfg.enable_alt_constraint = false;
 
     pvt_solution_t sol;
-    int rc = pvt_wls_solve_ex(obs, 4, &cfg, &sol);
+    memset(&sol, 0, sizeof(sol));
+    pvt_solve_details_v2_t det;
+    memset(&det, 0, sizeof(det));
+    det.struct_size = (uint32_t)sizeof(det);
+    det.abi_version = PVT_SOLVE_DETAILS_V2_ABI_VERSION;
+    int rc = pvt_wls_solve_v2(obs, 4, &cfg, &sol, &det);
     TEST_ASSERT_EQUAL_INT(0, rc);
     TEST_ASSERT_TRUE(sol.valid);
+    TEST_ASSERT_EQUAL_INT32(4, det.accepted_count);
+    TEST_ASSERT_EQUAL_INT32(0, det.effective_dof);
+    TEST_ASSERT_EQUAL_UINT8(0u, det.pl_available);
+    TEST_ASSERT_EQUAL_INT32((int32_t)PVT_IFB_NOT_APPLICABLE, det.ifb_policy);
+    for (int i = 0; i < 4; i++) {
+        TEST_ASSERT_EQUAL_INT32(i, det.accepted_orig_idx[i]);
+    }
     double err = sqrt((sol.x - true_xyz[0]) * (sol.x - true_xyz[0]) +
                       (sol.y - true_xyz[1]) * (sol.y - true_xyz[1]) +
                       (sol.z - true_xyz[2]) * (sol.z - true_xyz[2]));

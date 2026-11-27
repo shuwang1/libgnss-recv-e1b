@@ -11,6 +11,7 @@
 #include "range.h"
 #include "date_time.h"
 #include "logger.h"
+#include "gnss_recv_json.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -263,6 +264,7 @@ int e1b_pvt_engine_solve_epoch(
          * (e1b_statemachine.c) so the solver uses the 4-state [X,Y,Z,dt]
          * model instead of a GPS-referenced GAL ISB state. */
         obs[num_obs].is_galileo = true;
+        obs[num_obs].sys = GNSS_SYS_GAL;
         obs[num_obs].prn = (uint32_t)cand->prn;
         obs[num_obs].carrier_phase_cycles = -ch->meas.carrier_cyc;
         obs[num_obs].doppler_hz = ch->meas.doppler_hz;
@@ -290,9 +292,14 @@ int e1b_pvt_engine_solve_epoch(
     pvt_cfg.hatch_bank = &engine->hatch_bank;
 
     pvt_solution_t sol;
-    int sol_rc = pvt_wls_solve_ex(obs, num_obs, &pvt_cfg, &sol);
+    memset(&sol, 0, sizeof(sol));
+    pvt_solve_details_v2_t det;
+    memset(&det, 0, sizeof(det));
+    det.struct_size = (uint32_t)sizeof(det);
+    det.abi_version = PVT_SOLVE_DETAILS_V2_ABI_VERSION;
+    int sol_rc = pvt_wls_solve_v2(obs, num_obs, &pvt_cfg, &sol, &det);
     if (sol_rc != 0 || !sol.valid) {
-        LOG_W("[PVT_DIAG] pvt_wls_solve_ex failed: rc=%d valid=%d", sol_rc, sol.valid);
+        LOG_W("[PVT_DIAG] pvt_wls_solve_v2 failed: rc=%d valid=%d", sol_rc, sol.valid);
         return -1;
     }
 
@@ -314,35 +321,123 @@ int e1b_pvt_engine_solve_epoch(
         return -1;
     }
 
-    /* 6. Populate fix result */
+    /* 6. Populate fix result using exact v2 solver membership */
     e1b_pvt_fix_t fix;
     memset(&fix, 0, sizeof(fix));
     fix.lat_deg = llh[0];
-    fix.lon_deg = llh[1];
+    fix.lon_deg = gnss_normalize_lon_deg(llh[1]);
     fix.alt_m = llh[2];
     fix.ecef[0] = sol_ecef[0];
     fix.ecef[1] = sol_ecef[1];
     fix.ecef[2] = sol_ecef[2];
-    fix.clk_bias_s = sol.dt / C_LIGHT;
+    fix.clk_bias_s = sol.dt;
     fix.pdop = sol.pdop;
     fix.hdop = sol.hdop;
     fix.vdop = sol.vdop;
-    fix.num_sats = num_obs;
-    for (int i = 0; i < num_obs; i++) fix.sats_used[i] = sats_used[i];
+    if (det.accepted_count > 0) {
+        int n_acc = 0;
+        for (int a = 0; a < det.accepted_count && n_acc < MAX_SATS; a++) {
+            int oi = det.accepted_orig_idx[a];
+            if (oi >= 0 && oi < num_obs) {
+                fix.sats_used[n_acc++] = sats_used[oi];
+            }
+        }
+        fix.num_sats = n_acc;
+    } else {
+        fix.num_sats = num_obs;
+        for (int i = 0; i < num_obs; i++) fix.sats_used[i] = sats_used[i];
+    }
     fix.tow_s = rx_tow;
     fix.valid = true;
 
     engine->last_fix = fix;
     engine->fix_count++;
 
+    /* Emit strictly honest S3 provenance JSONL event (almanac-aided, NEVER same_session_rf) */
+    if (rx->s3_exporter) {
+        bool any_rf_anchor = false;
+        for (int i = 0; i < num_cand; i++) {
+            if (candidates[i].has_anchor) { any_rf_anchor = true; break; }
+        }
+        gnss_json_obs_v2_t s3_obs[GNSS_JSON_V2_MAX_OBS];
+        memset(s3_obs, 0, sizeof(s3_obs));
+        uint32_t n_s3_obs = 0;
+        for (int a = 0; a < det.accepted_count && n_s3_obs < GNSS_JSON_V2_MAX_OBS; a++) {
+            int oi = det.accepted_orig_idx[a];
+            if (oi < 0 || oi >= num_obs) continue;
+            uint32_t prn = obs[oi].prn;
+            gnss_json_obs_v2_t *so = &s3_obs[n_s3_obs++];
+            so->struct_size      = (uint32_t)sizeof(*so);
+            so->abi_version      = GNSS_JSON_OBS_V2_ABI_VERSION;
+            so->constellation    = GNSS_SYS_GAL;
+            so->sat_id           = (int32_t)prn;
+            so->signal_id        = 7; /* Galileo E1-B */
+            so->freq_channel_k   = 0;
+            so->orig_row_idx     = oi;
+            so->nav_source       = GNSS_NAV_SOURCE_ALMANAC;
+            so->iod              = (prn < GALILEO_ALMANAC_MAX_SATS) ? engine->alm.sats[prn].iod : -1;
+            so->nav_age_s        = NAN;
+            so->healthy          = (prn < GALILEO_ALMANAC_MAX_SATS && engine->alm.sats[prn].status_e1b == 0) ? 1u : 0u;
+            so->crc_valid        = 0u;
+            so->nav_check_type   = GNSS_NAV_CHECK_NONE;
+            so->nav_check_passed = 0u;
+            so->osnma_state      = GNSS_OSNMA_UNAVAILABLE;
+            so->nav_arrival_s    = NAN;
+            so->osnma_auth_s     = NAN;
+        }
+        uint32_t aiding_flags = GNSS_AIDING_NONE;
+        if (engine->has_anchor_ecef) aiding_flags |= GNSS_AIDING_POSITION;
+        if (engine->enable_alt_constraint || det.alt_constraint_applied) aiding_flags |= GNSS_AIDING_ALTITUDE;
+        if (!any_rf_anchor) aiding_flags |= GNSS_AIDING_TIME;
+
+        gnss_json_fix_v2_t s3_fix;
+        memset(&s3_fix, 0, sizeof(s3_fix));
+        s3_fix.struct_size           = (uint32_t)sizeof(s3_fix);
+        s3_fix.abi_version           = GNSS_JSON_FIX_V2_ABI_VERSION;
+        s3_fix.sample_epoch          = rx->total_periods * (uint64_t)rx->code_sp;
+        s3_fix.tow_s                 = rx->data_sec;
+        s3_fix.lat_deg               = fix.lat_deg;
+        s3_fix.lon_deg               = fix.lon_deg;
+        s3_fix.alt_m                 = fix.alt_m;
+        s3_fix.ecef[0]               = fix.ecef[0];
+        s3_fix.ecef[1]               = fix.ecef[1];
+        s3_fix.ecef[2]               = fix.ecef[2];
+        s3_fix.clk_bias_s            = sol.dt;
+        s3_fix.pdop                  = sol.pdop;
+        s3_fix.hdop                  = sol.hdop;
+        s3_fix.vdop                  = sol.vdop;
+        s3_fix.wsse                  = sol.wsse;
+        s3_fix.hpl_m                 = sol.hpl_m;
+        s3_fix.vpl_m                 = sol.vpl_m;
+        s3_fix.pl_available          = det.pl_available;
+        s3_fix.pl_unavailable_reason = det.pl_unavailable_reason;
+        s3_fix.ifb_policy            = det.ifb_policy;
+        s3_fix.effective_dof         = det.effective_dof;
+        s3_fix.raim_alert            = sol.raim_alert ? 1u : 0u;
+        s3_fix.raim_excluded_count   = det.rejected_raim_count;
+        s3_fix.validity              = GNSS_FIX_VALIDITY_VALID;
+        s3_fix.nav_source            = GNSS_NAV_SOURCE_ALMANAC;
+        s3_fix.estimator             = det.smoothing_applied ? GNSS_ESTIMATOR_HATCH_WLS : GNSS_ESTIMATOR_WLS;
+        s3_fix.smoothing_applied     = det.smoothing_applied ? GNSS_SMOOTHING_HATCH : GNSS_SMOOTHING_NONE;
+        s3_fix.input_mode            = (rx->cfg.path && strcmp(rx->cfg.path, "-") == 0)
+                                     ? GNSS_INPUT_MODE_PIPE : GNSS_INPUT_MODE_FILE_REPLAY;
+        s3_fix.aiding_flags          = aiding_flags;
+        s3_fix.ever_aided            = 1u;
+        s3_fix.membership_known      = 1u;
+        s3_fix.obs                   = s3_obs;
+        s3_fix.obs_count             = n_s3_obs;
+        s3_fix.obs_stride            = (uint32_t)sizeof(s3_obs[0]);
+        gnss_recv_json_v2_push_fix(rx->s3_exporter, &s3_fix);
+    }
+
     if (out_fix) {
         *out_fix = fix;
     }
 
     /* Print live fix log */
-    fprintf(stdout, "[PVT_FIX #%lu] TOW=%.3f s | %d Sats (", engine->fix_count, rx_tow, num_obs);
-    for (int i = 0; i < num_obs; i++) {
-        fprintf(stdout, "%sE%02d", (i > 0) ? "," : "", sats_used[i]);
+    fprintf(stdout, "[PVT_FIX #%lu] TOW=%.3f s | %d Sats (", engine->fix_count, rx_tow, fix.num_sats);
+    for (int i = 0; i < fix.num_sats; i++) {
+        fprintf(stdout, "%sE%02d", (i > 0) ? "," : "", fix.sats_used[i]);
     }
     fprintf(stdout, ") | Lat=%+11.6f deg, Lon=%+11.6f deg, Alt=%+7.2f m | PDOP=%.2f, HDOP=%.2f\n",
             fix.lat_deg, fix.lon_deg, fix.alt_m, fix.pdop, fix.hdop);

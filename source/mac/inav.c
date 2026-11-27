@@ -217,6 +217,9 @@ void e1b_inav_init(e1b_inav_t *nav, int prn)
     e1b_ephemeris_init(&nav->staging_eph, prn);
     nav->staging_iodnav = -1;
     nav->staging_mask = 0;
+    nav->eph_from_rf = false;
+    nav->eph_arrival_s = NAN;
+    nav->committed_iodnav = -1;
     galileo_osnma_sv_init(&nav->osnma, prn);
 }
 
@@ -413,6 +416,11 @@ int e1b_inav_feed(e1b_inav_t *nav, double prompt_re, double ts_sec, double trk_p
         if (nav->eph.ts_sec == 0.0)
             nav->staging_eph.ts_sec = ts_sec;
         nav->eph = nav->staging_eph;
+        if (!nav->eph_from_rf || nav->committed_iodnav != nav->staging_iodnav) {
+            nav->eph_arrival_s = ts_sec;
+            nav->committed_iodnav = nav->staging_iodnav;
+            nav->eph_from_rf = true;
+        }
     }
 
     if (word.word_type == 5 && nav->staging_eph.toe.week != 0) {

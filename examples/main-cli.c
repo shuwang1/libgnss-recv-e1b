@@ -31,6 +31,8 @@ static int s_acq_ms = 20;
 static bool s_ppm_set = false;
 static int s_ppm = 0;
 static bool s_record_rejected = false;
+static const char *s_s3_jsonl_path = NULL;
+static double s_filter_bw_hz = 0.0;
 
 static int e1b_custom_handler(int flag, const char *long_name,
                               const char *value, void *user_data)
@@ -81,6 +83,16 @@ static int e1b_custom_handler(int flag, const char *long_name,
         s_record_rejected = true;
         return 0;
     }
+    if (long_name && (strcmp(long_name, "s3-jsonl") == 0 || strcmp(long_name, "jsonl") == 0)) {
+        if (!value) return 1;
+        s_s3_jsonl_path = value;
+        return 0;
+    }
+    if (long_name && strcmp(long_name, "filter-bw") == 0) {
+        if (!value) return 1;
+        s_filter_bw_hz = gnss_cli_parse_hz(value);
+        return 0;
+    }
     return 1; /* reject unknown flags */
 }
 
@@ -97,6 +109,8 @@ static void usage(const char *prog)
         "  --max-doppler <Hz> Cold-start Doppler search span (default 12000 Hz)\n"
         "  --acq-ms <ms>      Acquisition snapshot duration (default 20 ms = 4 periods)\n"
         "  --ppm <ppm>        RTL-SDR crystal PPM correction (default 0)\n"
+        "  --filter-bw <Hz>   Optional HackRF analog baseband filter bandwidth\n"
+        "  --s3-jsonl <path>  Write S3 off-thread provenance JSONL stream (gnss_recv_json_v2)\n"
         "\n"
         "Live zero-cache RTL-SDR example:\n"
         "  %s -M realtime -R rtlsdr -U 0 --fs 2560000 --bias-tee --num-sec 90 -o live90s.json\n"
@@ -134,17 +148,28 @@ int main(int argc, char **argv)
     s_ppm_set = false;
     s_ppm = 0;
     s_record_rejected = false;
+    s_s3_jsonl_path = NULL;
+    s_filter_bw_hz = 0.0;
 
     int rc = gnss_cli_recv_parse(argc, argv, &args, e1b_custom_handler, NULL);
     if (rc == 1) { usage(argv[0]); return 0; }  /* -h/--help */
     if (rc < 0)  { usage(argv[0]); return 2; }  /* error */
 
-    /* Reject ambiguous simultaneous file + live hardware or --record in zero-cache mode */
-    if (args.usb.rf_hw_set && args.file_set) {
-        fprintf(stderr, "error: cannot combine -f/--file with live hardware -R/--rf-hw\n");
+    /* Reject ambiguous simultaneous file + live hardware, -M post-proc with live HW, or --record */
+    bool is_live_hw = args.usb.rf_hw_set ||
+                      args.usb.rf_hw == GNSS_RF_HW_HACKRF ||
+                      args.usb.rf_hw == GNSS_RF_HW_RTLSDR ||
+                      args.transport_type == GNSS_TRANSPORT_HACKRF ||
+                      args.transport_type == GNSS_TRANSPORT_RTLSDR;
+    if (is_live_hw && (args.file_set || args.optind < argc)) {
+        fprintf(stderr, "error: cannot combine -f/--file or positional input with live hardware -R/--rf-hw\n");
         return 2;
     }
-    if (args.usb.rf_hw_set && s_record_rejected) {
+    if (is_live_hw && args.mode_set && args.mode == GNSS_RECV_MODE_POST_PROC) {
+        fprintf(stderr, "error: -M post-proc conflicts with live hardware -R/--rf-hw (use -M realtime)\n");
+        return 2;
+    }
+    if (is_live_hw && s_record_rejected) {
         fprintf(stderr, "error: --record is prohibited in zero-cache live validation mode\n");
         return 2;
     }
@@ -192,6 +217,12 @@ int main(int argc, char **argv)
             lopts.enable_alt = true;
             lopts.target_alt = args.alt;
         }
+        if (args.alt_constraint) {
+            lopts.enable_alt = true;
+        }
+        if (s_filter_bw_hz > 0.0) {
+            lopts.filter_bw_hz = (uint32_t)llround(s_filter_bw_hz);
+        }
         if (args.raim_set) lopts.enable_raim = args.raim_enabled;
         if (args.tropo_set) lopts.enable_tropo = args.tropo_enabled;
         if (args.iono_set) lopts.enable_iono = args.iono_enabled;
@@ -208,6 +239,7 @@ int main(int argc, char **argv)
             lopts.max_pos_error_m = args.max_pos_error;
         }
         if (args.json_set && args.json[0] != '\0') lopts.json_out_path = args.json;
+        if (s_s3_jsonl_path && s_s3_jsonl_path[0] != '\0') lopts.s3_jsonl_out_path = s_s3_jsonl_path;
         lopts.invert_spectrum = s_invert_spectrum;
         lopts.verbose = args.verbose;
 
@@ -250,7 +282,14 @@ int main(int argc, char **argv)
         cfg.almanac_path = args.almanac;
     if (args.alt_set) {
         cfg.enable_alt = true;
+        cfg.alt_constraint = true;
         cfg.target_alt = args.alt;
+    }
+    if (args.alt_constraint) {
+        cfg.alt_constraint = true;
+    }
+    if (s_s3_jsonl_path && s_s3_jsonl_path[0] != '\0') {
+        cfg.s3_jsonl_path = s_s3_jsonl_path;
     }
     if (args.prns_set) {
         cfg.n_prns = args.num_prns;
@@ -343,6 +382,7 @@ int main(int argc, char **argv)
         }
     }
 
+    bool s3_ok = rx.s3_receipt_complete;
     e1b_receiver_free(&rx);
-    return 0;
+    return s3_ok ? 0 : 1;
 }

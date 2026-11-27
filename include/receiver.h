@@ -14,6 +14,7 @@
 #include "recording.h"
 #include "channel.h"
 #include "gnss_cli_recv.h"
+#include "gnss_recv_json.h"
 #include "gnss_rtklib_bridge.h"
 #include "gnss_geo_export.h"
 
@@ -31,13 +32,15 @@ typedef struct {
     bool verbose;
     const char *almanac_path;  /* path to local Galileo XML almanac */
     bool download_almanac;     /* auto download latest GSC Galileo almanac */
-    bool enable_alt;           /* enforce altitude constraint */
+    bool enable_alt;           /* enforce altitude constraint in almanac PVT engine */
+    bool alt_constraint;       /* explicit --alt/--alt-constraint for ephemeris PVT */
     double target_alt;         /* target altitude in meters */
     int loop_filter;           /* 0 = current (K&H PLL + custom DLL), 1 = standard K&H, 2 = Tustin bilinear */
     gnss_recv_mode_t mode;          /* GNSS_RECV_MODE_POST_PROC (default) or GNSS_RECV_MODE_REALTIME */
     gnss_overflow_policy_t overflow_policy; /* GNSS_OVERFLOW_DROP_OLDEST (default), BLOCK, DROP_NEWEST */
     const char *truth;         /* Ground truth LLA string lat,lon,alt */
     double max_pos_error;      /* Accuracy gate threshold in meters (default 100.0) */
+    const char *s3_jsonl_path; /* Optional S3 provenance JSONL output path (--s3-jsonl) */
     bool has_rtk_bridge;
     gnss_rtk_config_t rtk_cfg;
     void *geo_exporter;
@@ -75,7 +78,10 @@ typedef struct {
     Complex_f_t *window;   /* 2*code_sp                              */
     long off_samples;
     double data_sec;      /* stream seconds processed              */
+    uint64_t total_periods; /* completed 4 ms code periods         */
     void *pvt_engine;     /* pointer to e1b_pvt_engine_t           */
+    gnss_recv_json_exporter_v2_t *s3_exporter; /* S3 off-thread JSONL exporter */
+    bool s3_receipt_complete;
     e1b_fs_decode_status_t fs_decode_status;  /* set by init from cfg.fs */
     e1b_json_fix_t fixes[E1B_MAX_JSON_FIXES];
     int n_fixes;
