@@ -1,0 +1,14 @@
+README.md
+  h_7460ec9263103f 93-98,122-134
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e5c5b6853ef89e8e5e315bc4862ae9af93e9add8",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
