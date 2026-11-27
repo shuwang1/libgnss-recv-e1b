@@ -1,0 +1,14 @@
+docs/LIVE_RTLSDR_VALIDATION.md
+  h_7460ec9263103f 19-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a57ec29769e8e1250999098b9a97854a28abdfe1",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
