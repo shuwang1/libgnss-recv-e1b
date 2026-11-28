@@ -84,6 +84,8 @@ void test_e1b_live_defaults(void)
     TEST_ASSERT_DOUBLE_WITHIN(0.05, 49.6, opts.rtlsdr_gain_db);
     TEST_ASSERT_TRUE(opts.bias_tee_enable);
     TEST_ASSERT_FALSE(opts.enable_alt);
+    TEST_ASSERT_TRUE(opts.enable_tropo);
+    TEST_ASSERT_TRUE(opts.enable_iono);
     TEST_ASSERT_DOUBLE_WITHIN(1.0, 12000.0, opts.acq_doppler_max_hz);
     TEST_ASSERT_DOUBLE_WITHIN(0.1, 125.0, opts.acq_doppler_step_hz);
     TEST_ASSERT_EQUAL_INT(6, opts.acq_periods);

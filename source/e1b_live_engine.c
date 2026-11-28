@@ -924,10 +924,8 @@ void e1b_live_opts_default(e1b_live_opts_t *opts, gnss_rxcap_v1_backend_t backen
     opts->target_alt = 0.0;
     opts->enable_raim = true;
     opts->enable_tropo = true;
-    /* Shared libgnss-util compute_nequick_delay() treats solar flux Az (SFU)
-     * directly as VTEC (TECU), over-correcting live E1B height by ~55 m.
-     * Word-5 ai0/ai1/ai2 are still decoded; opt-in via --iono once fixed upstream. */
-    opts->enable_iono = false;
+    /* NeQuick-G SFU->TECU conversion fixed in libgnss-util@6dd44a7 (matches e1c_live_engine.c). */
+    opts->enable_iono = true;
     opts->max_coast_s = 0.25;
     opts->max_pos_error_m = 30.0;
 }
