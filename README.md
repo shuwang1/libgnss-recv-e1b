@@ -266,3 +266,12 @@ end to end. `gen --check-eph`, registered as `gen_fixture_ephemeris`, validates 
 ephemeris fixture it broadcasts survives I/NAV encode→decode and still passes
 `e1b_ephemeris_is_valid` — a fixture that sets a field the encoder never transmits
 otherwise produces recordings that decode every page and still yield no valid ephemeris.
+
+---
+
+## 2026-11-27 Integration, S3 Truth Isolation & `libgnss-util@188a2a6` Update
+
+- **Shared Safety & Submodule Sync (`SH-INT-01`, `SH-INT-02`):** Synced `lib/libgnss-util` to `188a2a6` (blocking companion `.sigmf-meta` simulation truth leakage into solver aiding and aligning `MAX_CHAR=1024`).
+- **Verified CTest & 8-Location Blind Closed-Loop Accuracy:** **`27 / 27 PASS`**; `libgnss-gen-e1b` -> `libgnss-recv-e1b`: `8/8` converged, `8/8` `<1.0 m` H, mean 3D `0.758 m` (best `0.483 m`), `8/8` S3 autonomous; `libgnss-gen-l1` -> `libgnss-recv-e1b`: `8/8` converged, `8/8` `<1.0 m` H, mean 3D `0.952 m` (best `0.536 m`), `8/8` S3 autonomous.
+- **Live RTL-SDR Blog V4 (`2.560 MS/s`, `60 s`, Receive-Only):** **PASS** — `60 s` zero-cache native `gnss_rxcap_v1` @ `2.560 MS/s`, **`0` host USB drops**, **`0` disk IQ pairs staged**, `6/6` Galileo SVs decoded (`158/158` CRC-24Q clean, peak `46.33 dB-Hz`, service `p99 = 0.621 ms`), **`37 / 37` live autonomous S3 3D fixes** (`TTFF = 23.0 s`, `H = 9.728 m`, `V = 23.436 m`, `3D = 25.375 m`, `aided = 0`). Post-run root-cause audit (`PAT-07-E1B`) traced the ~19 m vertical offset vs `e1c` (`4.75 m` V) to stale `opts->enable_iono = false` in `e1b_live_engine.c:928`, now fixed and unit-tested (`dc372c5`). Active antenna Bias-T unconditionally disabled on exit (`rtl_biast -d 0 -b 0`).
+- **Change Note:** [`docs/changes/2026-11-27/c-integration-campaign-and-s3-verification.md`](docs/changes/2026-11-27/c-integration-campaign-and-s3-verification.md).

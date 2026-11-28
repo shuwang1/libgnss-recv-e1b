@@ -148,6 +148,8 @@ Engineered comprehensive closed-loop cross-validation suite evaluating `libgnss-
 * **Bound 60 s Cold Unaided `file_replay` Receipt (`git_dirty=false`, 6 SHA-256 bindings, zero-stdout S3 JSONL `25` lines):** `4` Galileo SVs (`PRN 21,23,26,33`, `40.80 dB-Hz`, `94` unique CRC-24Q pages), `25/25` autonomous fixes (`TTFF 35.0 s`): **`6.09 m` 2D / `15.92 m` 3D RMS** (`overall_pass=true`).
 * **Physical HackRF One `8.192 MS/s` `60 s` Live Qualification (`1575.420 MHz`, Bias-T `+3.3 V`):** **`transport=PASS`, `overall_pass=true`** — `491,520,000` pairs, **`0` USB drops**, **`0` recorded pairs**, **`0` misses `> 8 ms`** (`p99=1.46 ms`, `48.7 MiB` RSS), `5` tracked / `4` decoded (`PRN 15,21,27,30`, `96/100` CRC-24Q), **`29/29` live autonomous 3D fixes (`TTFF 31.0 s`)**: **`3.24 m` 2D (`2.66 m` med) / `7.87 m` 3D (`7.14 m` med)**.
 
-
-
-
+## 2026-11-27 C Integration Campaign & `libgnss-util@188a2a6` Sync
+- **Shared Updates (`SH-INT-01`, `SH-INT-02`):** Synced `lib/libgnss-util` to `188a2a6` (code commit(s): `dc372c5`); blocks companion `.sigmf-meta` truth leak and aligns `MAX_CHAR=1024`.
+- **Verification:** **`27 / 27 PASS`**; 8-location blind closed-loop integration: `libgnss-gen-e1b` -> `libgnss-recv-e1b`: `8/8` converged, `8/8` `<1.0 m` H, mean 3D `0.758 m` (best `0.483 m`), `8/8` S3 autonomous; `libgnss-gen-l1` -> `libgnss-recv-e1b`: `8/8` converged, `8/8` `<1.0 m` H, mean 3D `0.952 m` (best `0.536 m`), `8/8` S3 autonomous.
+- **Live RTL-SDR Blog V4 (`2.560 MS/s`, `60 s`, Receive-Only):** **PASS** — `60 s` zero-cache native `gnss_rxcap_v1` @ `2.560 MS/s`, **`0` host USB drops**, **`0` disk IQ pairs staged**, `6/6` Galileo SVs decoded (`158/158` CRC-24Q clean, peak `46.33 dB-Hz`, service `p99 = 0.621 ms`), **`37 / 37` live autonomous S3 3D fixes** (`TTFF = 23.0 s`, `H = 9.728 m`, `V = 23.436 m`, `3D = 25.375 m`, `aided = 0`). Post-run root-cause audit (`PAT-07-E1B`) traced the ~19 m vertical offset vs `e1c` (`4.75 m` V) to stale `opts->enable_iono = false` in `e1b_live_engine.c:928`, now fixed and unit-tested (`dc372c5`). Active antenna Bias-T unconditionally disabled on exit (`rtl_biast -d 0 -b 0`).
+- **Details:** `docs/changes/2026-11-27/c-integration-campaign-and-s3-verification.md`.
