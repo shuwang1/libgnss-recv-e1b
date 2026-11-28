@@ -1,0 +1,18 @@
+lib/libgnss-util
+  h_7460ec9263103f 1
+source/e1b_live_engine.c
+  h_7460ec9263103f 927-928
+tests/unit/test_rxcap_e1b.c
+  h_7460ec9263103f 87-88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dc372c50557d9e63d9f5a954ea3067f124b41595",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
