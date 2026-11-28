@@ -1,0 +1,22 @@
+GEMINI.md
+  h_7460ec9263103f 151-155
+README.md
+  h_7460ec9263103f 269-277
+docs/LIVE_RTLSDR_VALIDATION.md
+  h_7460ec9263103f 36-40
+docs/changes/2026-11-27/c-integration-campaign-and-s3-verification.md
+  h_7460ec9263103f 1-27
+lib/libgnss-util
+  h_7460ec9263103f 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f944f3379daf1a4436343bd27fa4a6b1ad76de2b",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
