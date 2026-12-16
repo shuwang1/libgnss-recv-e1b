@@ -237,22 +237,23 @@ lib/                 vendored dependencies (git submodules)
 | `test_recording` | format parsing, name round-trip, 2xi16/2xf32 file read, missing-file error |
 | `test_channel` | init/free lifecycle, PRN validation, code_sp rounding, state machine (idle→acq→idle backoff), signal params, nav init |
 | `test_logger` | init, level filtering, sim time, file mirroring, semantic macros, gnss_log callback/level/userdata |
-| `test_receiver` | init/free lifecycle, missing file, multi-PRN, config propagation, code_sp consistency, tiny-file run, and the sample-rate decode conformance gate |
+| `test_receiver` | init/free lifecycle, missing file, tropospheric-correction enablement, multi-PRN, config propagation, code_sp consistency, tiny-file run, and the sample-rate decode conformance gate |
 
 Per-binary case counts are printed by each binary's own Unity summary
 (`N Tests 0 Failures`) and are deliberately not duplicated here: a hand-copied count
 column is what let this section document a `test_fft` that has never existed in
-`tests/unit/`, and quote 6 cases for `test_receiver` when it now has 9.
+`tests/unit/`, and quote 6 cases for `test_receiver` when it now has 10.
 
 The rate gate in `test_receiver` classifies every measured `--fs` and asserts the init
 warning is emitted at 2.560 MS/s and absent at 4.092 MS/s, capturing stderr with
 `dup`/`dup2` so the emission itself is under test rather than only the status field.
 
-### Validation / integration (`tests/validation/` — 9 files)
+### Validation / integration (`tests/validation/` — 10 files)
 
 | test | description |
 |---|---|
 | `test_gen_recv` | **libgnss-gen-e1b → receiver**: generator's I/NAV encoder + PHY synthesizer → receiver's full decode chain. Built automatically when `../libgnss-gen-e1b` is present. |
+| `validate_e1b_gen_to_recv_e2e.py` | **full CLI integration**: runs the promoted generator CLI and receiver CLI on a 40 s Tokyo scenario and asserts tracking, valid ephemerides, fixes, and the 100 m truth gate; manual harness, not a CTest entry |
 | `test_acq_false_lock` | a noise-only stream must admit none of the 36 channels; the same stream carrying one real carrier must admit exactly that one |
 | `test_half_rate_guard` | a forced one-step (125 Hz) false lock must be restored by the guard, not by the loop filters |
 | `test_acq_residual_ghost` | the admission bar must sit above what a dead replica's residual hump measures |

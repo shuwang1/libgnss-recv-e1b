@@ -64,6 +64,10 @@ int e1b_receiver_init(e1b_receiver_t *rx, const e1b_receiver_config_t *cfg)
      * eph.tgd[1] (already applied by predict_galileo_satellite_position() in
      * satpos.clock_corr, so obs.sv_tgd = 0.0 avoids double subtraction). */
     pvt_solver_set_enable_tgd(true);
+    /* Match the generator's NeQuick-G + simplified Saastamoinen ensemble and
+     * the live engine; file-replay PVT otherwise leaves up to ~5 m of
+     * elevation-dependent tropospheric bias that trips RAIM at low elevation. */
+    pvt_solver_set_enable_tropo(true);
     if (e1b_recording_open(&rx->rec, cfg->path, cfg->fmt, cfg->fs) != 0)
         return -1;
 

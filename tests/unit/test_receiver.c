@@ -1,5 +1,6 @@
 #include "unity.h"
 #include "receiver.h"
+#include "pvt_solver.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -57,6 +58,28 @@ void test_receiver_init_nonexistent_file(void) {
 
     e1b_receiver_t rx;
     TEST_ASSERT_EQUAL_INT(-1, e1b_receiver_init(&rx, &cfg));
+}
+
+void test_receiver_init_enables_tropo_correction(void) {
+    const char *path = make_temp_ishort(100000);
+    TEST_ASSERT_NOT_NULL(path);
+
+    e1b_receiver_config_t cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.path = path;
+    cfg.fmt = E1B_IQ_2XI16;
+    cfg.fs = 4092000.0;
+    cfg.prns[0] = 12;
+    cfg.n_prns = 1;
+
+    pvt_solver_set_enable_tropo(false);
+    e1b_receiver_t rx;
+    TEST_ASSERT_EQUAL_INT(0, e1b_receiver_init(&rx, &cfg));
+    TEST_ASSERT_TRUE(pvt_solver_get_enable_tropo());
+
+    e1b_receiver_free(&rx);
+    pvt_solver_set_enable_tropo(false);
+    remove(path);
 }
 
 void test_receiver_init_multi_prn(void) {
@@ -246,6 +269,7 @@ int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_receiver_init_valid);
     RUN_TEST(test_receiver_init_nonexistent_file);
+    RUN_TEST(test_receiver_init_enables_tropo_correction);
     RUN_TEST(test_receiver_init_multi_prn);
     RUN_TEST(test_receiver_config_copied);
     RUN_TEST(test_receiver_code_sp);
