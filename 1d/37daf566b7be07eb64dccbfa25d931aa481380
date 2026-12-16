@@ -1,0 +1,28 @@
+CHANGELOG.md
+  h_7460ec9263103f 1-39
+README.md
+  h_7460ec9263103f 240,245,251,256
+lib/libgnss-codes
+  h_7460ec9263103f 1
+lib/libgnss-ephemeris
+  h_7460ec9263103f 1
+lib/libgnss-util
+  h_7460ec9263103f 1
+source/e1b_statemachine.c
+  h_7460ec9263103f 67-70
+tests/unit/test_receiver.c
+  h_7460ec9263103f 3,63-84,272
+tests/validation/validate_e1b_gen_to_recv_e2e.py
+  h_7460ec9263103f 1-141
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1d37daf566b7be07eb64dccbfa25d931aa481380",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
