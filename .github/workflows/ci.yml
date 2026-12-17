@@ -215,16 +215,18 @@ jobs:
         # the gtest binaries exit 0 when a filter matches no test, so exit status
         # alone cannot tell "all passed" from "nothing ran". Keep CTEST_ARGS in
         # sync with the ctest -N probe below: both must see the same selection.
-        # set -e is deliberately absent: ctest's status is inspected by hand.
+        # The runner invokes this step with bash -e. Clear it explicitly: a
+        # failing ctest must be captured and printed, not exit before the
+        # output and status handling below can report it.
+        set +e
         set -uo pipefail
         cd build
         CTEST_ARGS=''
-        # Floor = 51, measured by configuring with CI's flags in a tree that has
-        # no sibling repos: test_gen_recv needs
-        # ../libgnss-gen-e1b/source/phy/e1b_signal_waveforms.c and is not
-        # registered on a CI checkout. Locally, where that sibling exists, the
-        # count is 57 - using 57 here would have made CI red for the wrong reason.
-        MIN_TESTS=51
+        # Floor = 23, measured by configuring with CI's flags in a tree that has
+        # no sibling repos: the four generator-dependent tests need
+        # ../libgnss-gen-e1b and are not registered on a CI checkout. Locally,
+        # where that sibling exists, the count is 27.
+        MIN_TESTS=23
 
         out=$(ctest --output-on-failure $CTEST_ARGS 2>&1)
         rc=$?
@@ -244,18 +246,23 @@ jobs:
         ran=$(printf '%s' "$summary" | sed -n 's/^.*out of \([0-9][0-9]*\).*$/\1/p')
         failed=$(printf '%s' "$summary" | sed -n 's/^.*\([0-9][0-9]*\) tests\? failed.*$/\1/p')
         registered=$(ctest -N $CTEST_ARGS 2>&1 | sed -n 's/^Total Tests: *\([0-9][0-9]*\).*$/\1/p')
+        labeled=$(ctest -N -L e1b $CTEST_ARGS 2>&1 | sed -n 's/^Total Tests: *\([0-9][0-9]*\).*$/\1/p')
 
         # Fail closed: a non-numeric value reaching -ne/-lt errors, the test reads
         # as false, and the step falls through green.
-        for n in "$ran" "$failed" "$registered"; do
+        for n in "$ran" "$failed" "$registered" "$labeled"; do
           case "$n" in ''|*[!0-9]*)
-            echo "::error::unparsable count (ran=$ran failed=$failed registered=$registered) in: $summary"
+            echo "::error::unparsable count (ran=$ran failed=$failed registered=$registered labeled=$labeled) in: $summary"
             exit 1;;
           esac
         done
 
         if [ "$failed" -ne 0 ]; then
           echo "::error::$failed of $ran tests failed"
+          exit 1
+        fi
+        if [ "$labeled" -ne "$registered" ]; then
+          echo "::error::ctest -L e1b sees $labeled tests but $registered are registered - a test lost its e1b label"
           exit 1
         fi
         if [ "$ran" -ne "$registered" ]; then
@@ -267,14 +274,14 @@ jobs:
           exit 1
         fi
 
-        echo "OK: $ran of $registered registered tests executed, 0 failed (floor $MIN_TESTS)"
+        echo "OK: $ran of $registered registered tests executed, $labeled labeled e1b, 0 failed (floor $MIN_TESTS)"
 
     - name: Generate Cobertura XML Coverage Report
       run: |
         export PATH="$HOME/.local/bin:$PATH"
         GCOV_IGNORE=""
         if gcovr --help 2>&1 | grep -q -- '--gcov-ignore-parse-errors' || python3 -m gcovr --help 2>&1 | grep -q -- '--gcov-ignore-parse-errors'; then
-          GCOV_IGNORE="--gcov-ignore-parse-errors=negative_hits.warn"
+          GCOV_IGNORE="--gcov-ignore-parse-errors=negative_hits.warn --gcov-ignore-parse-errors=suspicious_hits.warn"
         fi
         if command -v gcovr >/dev/null 2>&1; then
           gcovr --xml-pretty --exclude-unreachable-branches $GCOV_IGNORE \

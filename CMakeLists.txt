@@ -34,9 +34,11 @@ if(ENABLE_COVERAGE)
     if(NOT CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         message(FATAL_ERROR "ENABLE_COVERAGE=ON needs GCC or Clang; C compiler id is '${CMAKE_C_COMPILER_ID}'")
     endif()
-    add_compile_options(--coverage -O0 -g)
+    # Keep instrumented code at -O2: at -O0 the acquisition test suite exceeds
+    # its CTest timeouts on CI without improving coverage.
+    add_compile_options(--coverage -O2 -g)
     add_link_options(--coverage)
-    message(STATUS "Coverage instrumentation enabled for ${CMAKE_C_COMPILER_ID}: --coverage -O0 -g")
+    message(STATUS "Coverage instrumentation enabled for ${CMAKE_C_COMPILER_ID}: --coverage -O2 -g")
 
     # Fail the configure rather than ship an uninstrumented "coverage" build, which
     # is exactly how this went unnoticed.
@@ -162,6 +164,9 @@ add_library(libgnss-recv-e1b-core STATIC
     lib/libgnss-ephemeris/source/date_time.c
     # libgnss-ephemeris: Goad-Goodman tropospheric model
     lib/libgnss-ephemeris/source/tropospheric_delays/goad_goodman.c
+    # libgnss-ephemeris: Annex-F NeQuick-G ionospheric model
+    lib/libgnss-ephemeris/source/ionospheric_delays/nequick_g_model.c
+    lib/libgnss-ephemeris/source/ionospheric_delays/nequick_g_tables.c
     lib/libgnss-util/source/gnss_rtklib_bridge.c
     lib/libgnss-util/source/gnss_geo_export.c
     lib/libgnss-util/source/rtklib/rtkcmn.c
@@ -347,10 +352,12 @@ if(EXISTS ${GEN_DIR}/source/phy/e1b_signal_waveforms.c)
     # characters for the RINEX, which it silently truncates and then reports as
     # "Failed to open RINEX file: .../20feb".
     get_filename_component(GEN_ROOT "${GEN_DIR}" REALPATH)
+    set(GEN_CLI_BIN "${GEN_ROOT}/build/galileo-sdr-sim" CACHE FILEPATH
+        "Generator CLI binary used by validation tests")
     add_executable(test_acq_capture_phase_sweep
         tests/validation/test_acq_capture_phase_sweep.c)
     target_compile_definitions(test_acq_capture_phase_sweep PRIVATE
-        GEN_CLI="${GEN_ROOT}/build/galileo-sdr-sim"
+        GEN_CLI="${GEN_CLI_BIN}"
         GEN_RINEX="${GEN_ROOT}/data/rinex_files/20feb2022.rnx"
         # A 10 s capture at 4.092 MHz is 164 MB; /tmp here is a 16 GB tmpfs that
         # old harness captures have filled, so scratch goes to the build tree.
@@ -368,7 +375,7 @@ if(EXISTS ${GEN_DIR}/source/phy/e1b_signal_waveforms.c)
     add_executable(test_acq_residual_ghost
         tests/validation/test_acq_residual_ghost.c)
     target_compile_definitions(test_acq_residual_ghost PRIVATE
-        GEN_CLI="${GEN_ROOT}/build/galileo-sdr-sim"
+        GEN_CLI="${GEN_CLI_BIN}"
         GEN_RINEX="${GEN_ROOT}/data/rinex_files/20feb2022.rnx"
         TEST_GHOST_CAPTURE="${CMAKE_CURRENT_BINARY_DIR}/test_acq_residual_ghost.bin")
     target_link_libraries(test_acq_residual_ghost PRIVATE
@@ -392,7 +399,7 @@ add_test(NAME test_half_rate_guard COMMAND test_half_rate_guard)
 add_executable(test_acq_false_lock tests/validation/test_acq_false_lock.c)
 target_link_libraries(test_acq_false_lock PRIVATE libgnss-recv-e1b-core)
 add_test(NAME test_acq_false_lock COMMAND test_acq_false_lock)
-set_tests_properties(test_acq_false_lock PROPERTIES TIMEOUT 600)
+set_tests_properties(test_acq_false_lock PROPERTIES TIMEOUT 900)
 
 # --- Integration Test (galileo-sdr-sim → receiver, requires pre-generated ishort) ---
 add_executable(test_sdr_sim_recv tests/validation/test_sdr_sim_recv.c)

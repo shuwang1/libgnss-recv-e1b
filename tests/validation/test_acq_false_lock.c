@@ -68,24 +68,32 @@ static double gauss(void)
     return sqrt(-2.0 * log(u1)) * cos(2.0 * M_PI * u2);
 }
 
-static void fill_window(Complex_f_t *w, int code_sp, long k, double amp,
-                        double doppler, const e1b_signal_e1b_t *sig)
+static void build_stream(Complex_f_t *stream, long periods, int code_sp,
+                         int with_signal, const e1b_signal_e1b_t *sig)
 {
-    const double t0 = (double)k * (double)code_sp / TEST_FS;
-    const double subchip_rate = E1B_E1_SUBCHIP_RATE * (1.0 + doppler / E1B_L1_HZ);
-    for (int n = 0; n < code_sp; n++) {
-        double t = t0 + (double)n / TEST_FS;
-        double re = NOISE_SIGMA * gauss();
-        double im = NOISE_SIGMA * gauss();
-        if (amp > 0.0) {
-            long idx = (long)floor(subchip_rate * t + CTRL_OFF_CHIPS) % E1B_E1_CODE_LEN;
-            if (idx < 0) idx += E1B_E1_CODE_LEN;
-            double c = (double)sig->code[idx];
-            double ph = 2.0 * M_PI * (TEST_FI + doppler) * t;
-            re += amp * c * cos(ph);
-            im += amp * c * sin(ph);
+    rng_seed(0x5deece66dULL);
+    for (long k = 0; k < periods; k++) {
+        const double t0 = (double)k * (double)code_sp / TEST_FS;
+        const double subchip_rate = E1B_E1_SUBCHIP_RATE *
+                                    (1.0 + CTRL_DOPP / E1B_L1_HZ);
+        Complex_f_t *dst = stream + (size_t)(k + 1) * (size_t)code_sp;
+        for (int n = 0; n < code_sp; n++) {
+            double t = t0 + (double)n / TEST_FS;
+            double re = NOISE_SIGMA * gauss();
+            double im = NOISE_SIGMA * gauss();
+            if (with_signal) {
+                long idx = (long)floor(subchip_rate * t + CTRL_OFF_CHIPS) %
+                           E1B_E1_CODE_LEN;
+                if (idx < 0) idx += E1B_E1_CODE_LEN;
+                double c = (double)sig->code[idx];
+                double ph = 2.0 * M_PI * (TEST_FI + CTRL_DOPP) * t;
+                re += CTRL_AMP * c * cos(ph);
+                im += CTRL_AMP * c * sin(ph);
+            }
+            dst[n] = e1b_cf((float)re, (float)im);
         }
-        w[n] = e1b_cf((float)re, (float)im);
+        if (k == 0)
+            memcpy(stream, dst, (size_t)code_sp * sizeof *dst);
     }
 }
 
@@ -95,35 +103,23 @@ typedef struct {
     double cn0, pspr, pnr;/* the dwell statistics that decided it           */
 } admission_t;
 
-static admission_t run_prn(int prn, long periods, int code_sp, int with_signal,
-                           const e1b_signal_e1b_t *sig)
+static admission_t run_prn(int prn, long periods, int code_sp,
+                           const Complex_f_t *stream)
 {
     admission_t a = { 0, 0.0, 0.0, 0.0, 0.0 };
     /* e1b_channel_process takes a two-period window: the previous period in
-     * the first half, the one just read in the second.  Allocating one period
-     * here made acquisition_proc read past the end of the allocation, which is
-     * how this test reported pnr=inf once acquisition started honouring the
-     * two-period contract it was always documented to have. */
-    Complex_f_t *w = (Complex_f_t *)malloc((size_t)code_sp * 2 * sizeof *w);
-    if (!w) { fprintf(stderr, "alloc FAIL\n"); exit(2); }
-
+     * the first half, the one just read in the second.  The stream carries a
+     * duplicated first period so stream + k * code_sp is always that pair. */
     E1B_Channel_t ch;
     if (e1b_channel_init(&ch, prn, TEST_FS, TEST_FI, false, false, 0) != 0) {
         fprintf(stderr, "channel init FAIL (prn %d)\n", prn);
-        free(w);
         exit(2);
     }
     e1b_channel_admit_acquisition(&ch);
 
-    /* Reseed per PRN: identical input stream for every replica. */
-    rng_seed(0x5deece66dULL);
     for (long k = 0; k < periods; k++) {
-        fill_window(w + code_sp, code_sp, k, with_signal ? CTRL_AMP : 0.0,
-                    with_signal ? CTRL_DOPP : 0.0, sig);
-        if (k == 0)
-            memcpy(w, w + code_sp, (size_t)code_sp * sizeof *w);
         double ts = (double)(k + 1) * (double)code_sp / TEST_FS;
-        e1b_channel_process(&ch, w, ts);
+        e1b_channel_process(&ch, stream + (size_t)k * (size_t)code_sp, ts);
         if (!a.admitted && e1b_channel_is_tracking(&ch)) {
             a.admitted = 1;
             a.ts   = ts;
@@ -132,12 +128,9 @@ static admission_t run_prn(int prn, long periods, int code_sp, int with_signal,
             a.pnr  = ch.acq.pnr;
         }
         if (e1b_channel_wants_acq(&ch)) e1b_channel_admit_acquisition(&ch);
-        /* Roll: the period just consumed becomes the window's history half. */
-        memcpy(w, w + code_sp, (size_t)code_sp * sizeof *w);
     }
 
     e1b_channel_free(&ch);
-    free(w);
     return a;
 }
 
@@ -163,9 +156,14 @@ int main(void)
         return 1;
     }
 
+    Complex_f_t *stream = (Complex_f_t *)malloc(
+        (size_t)(periods + 1) * (size_t)code_sp * sizeof *stream);
+    if (!stream) { fprintf(stderr, "alloc FAIL\n"); return 2; }
+
     int control_locked = 0, control_ghosts = 0;
+    build_stream(stream, periods, code_sp, 1, &sig);
     for (int prn = 1; prn <= N_PRN; prn++) {
-        admission_t a = run_prn(prn, periods, code_sp, 1, &sig);
+        admission_t a = run_prn(prn, periods, code_sp, stream);
         if (!a.admitted) continue;
         if (prn == CTRL_PRN) {
             control_locked = 1;
@@ -185,8 +183,9 @@ int main(void)
 
     /* ---- NOISE: with the carrier removed, nothing may be admitted ---- */
     int false_admissions = 0;
+    build_stream(stream, periods, code_sp, 0, NULL);
     for (int prn = 1; prn <= N_PRN; prn++) {
-        admission_t a = run_prn(prn, periods, code_sp, 0, NULL);
+        admission_t a = run_prn(prn, periods, code_sp, stream);
         if (!a.admitted) continue;
         false_admissions++;
         printf("  FALSE ADMISSION PRN %2d at %.3f s (cn0 %.1f dB-Hz pspr %.2f pnr %.1f)\n",
@@ -202,5 +201,6 @@ int main(void)
         ok = 0;
     }
     printf("== %s ==\n", ok ? "PASS" : "FAIL");
+    free(stream);
     return ok ? 0 : 1;
 }

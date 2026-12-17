@@ -68,6 +68,7 @@ typedef struct {
     bool enable_raim;            /* default true */
     bool enable_tropo;           /* default true */
     bool enable_iono;            /* default true */
+    bool enable_hatch;           /* default true */
     double max_coast_s;          /* max gap holdover for NCO coasting (default 0.25 s) */
 
     /* External-only truth scoring (NEVER seeds PVT solver anchor/alt) */
