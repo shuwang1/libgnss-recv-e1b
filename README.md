@@ -71,14 +71,14 @@ cd build && ctest -L e1b --output-on-failure   # this repo's own suite
 cd build && ctest --output-on-failure          # everything registered
 ```
 
-Count them rather than trusting prose — `ctest -N -L e1b | tail -1` printed
-`Total Tests: 23` and `ctest -N | tail -1` printed `Total Tests: 59` when this
-section was written. The wider run also executes the vendored dependencies'
-suites, because `libgnss-coding` and `libgnss-ephemeris` register their own tests
-when pulled in by `add_subdirectory`. The `e1b` label is applied to every test
-registered in this repo's top-level `CMakeLists.txt`, derived from that
-directory's `TESTS` property instead of a hand-kept list, so the label set and the
-documented count cannot drift apart.
+Count them rather than trusting prose — `ctest -N -L e1b | tail -1` prints
+`Total Tests: 23` standalone and `Total Tests: 27` when the sibling
+`../libgnss-gen-e1b` tree is present (four generator-dependent validation tests).
+The vendored dependency suites are forced off with `BUILD_TESTING=OFF`, so plain
+`ctest -N | tail -1` reports the same 23/27 count. The `e1b` label is applied to
+every test registered in this repo's top-level `CMakeLists.txt`, derived from
+that directory's `TESTS` property instead of a hand-kept list, so the label set
+and the documented count cannot drift apart.
 
 Note that `ctest -N` right-aligns single-digit indices (`  Test  #1:` with two
 spaces), so counting lines with a `Test #` pattern silently drops tests 1–9 —
@@ -90,7 +90,7 @@ The receiver CLI provides both unified dual-mode operation and legacy options:
 
 ### Unified Dual-Mode Execution
 ```sh
-# Zero-Flag Auto-Discovery (Infers format, fs, duration, and truth from companion .sigmf-meta or .yaml)
+# Zero-Flag Auto-Discovery (Infers format, fs, duration, IF, and solver config from companion .sigmf-meta or .yaml)
 ./build/libgnss-recv-e1b-cli -f /tmp/test.bin
 
 # Explicit Configuration Loading
@@ -136,7 +136,7 @@ The receiver integrates the unified 4-tier non-destructive configuration hierarc
 
 $$\text{Tier 1: Explicit CLI Flag } (\texttt{*\_set == true}) \succ \text{Tier 2: Explicit Config } (\texttt{-c / --config}) \succ \text{Tier 3: Companion Metadata } (\texttt{<file>.sigmf-meta}, \texttt{<stem>.sigmf-meta}, \texttt{<file>.yaml}) \succ \text{Tier 4: Defaults / HW Profiles}$$
 
-- **Zero-Flag Execution**: When invoked with only `-f <file>.bin`, the receiver automatically discovers `<file>.bin.sigmf-meta` (primary) or `<stem>.sigmf-meta` (fallback), inferring sample format (`ci8`, `cu8`, `ci16`, `cf32`), sample rate, duration, IF, and truth coordinates.
+- **Zero-Flag Execution**: When invoked with only `-f <file>.bin`, the receiver automatically discovers `<file>.bin.sigmf-meta` (primary) or `<stem>.sigmf-meta` (fallback), inferring sample format (`ci8`, `cu8`, `ci16`, `cf32`), sample rate, duration, IF, and solver configuration. Companion simulation metadata never supplies ground truth or aiding coordinates (SH-INT-01); pass `-m/--truth` explicitly to enable truth scoring.
 - **Strict Flag Isolation**: Flag `-m` is strictly reserved for ground truth (`--truth`); flag `-M` is strictly reserved for operating mode (`--mode=[post-proc|realtime]`).
 
 ---
@@ -237,22 +237,25 @@ lib/                 vendored dependencies (git submodules)
 | `test_recording` | format parsing, name round-trip, 2xi16/2xf32 file read, missing-file error |
 | `test_channel` | init/free lifecycle, PRN validation, code_sp rounding, state machine (idle→acq→idle backoff), signal params, nav init |
 | `test_logger` | init, level filtering, sim time, file mirroring, semantic macros, gnss_log callback/level/userdata |
-| `test_receiver` | init/free lifecycle, missing file, multi-PRN, config propagation, code_sp consistency, tiny-file run, and the sample-rate decode conformance gate |
+| `test_receiver` | init/free lifecycle, missing file, solver-flag defaults and save/restore on free or failed init, explicit `--no-tropo`/`--no-iono`/`--no-raim`/`--no-hatch` config propagation, live Hatch default, multi-PRN, config propagation, code_sp consistency, tiny-file run, and the sample-rate decode conformance gate |
 
 Per-binary case counts are printed by each binary's own Unity summary
 (`N Tests 0 Failures`) and are deliberately not duplicated here: a hand-copied count
 column is what let this section document a `test_fft` that has never existed in
-`tests/unit/`, and quote 6 cases for `test_receiver` when it now has 9.
+`tests/unit/`, and quote 6 cases for `test_receiver` when it now has 13.
 
-The rate gate in `test_receiver` classifies every measured `--fs` and asserts the init
-warning is emitted at 2.560 MS/s and absent at 4.092 MS/s, capturing stderr with
-`dup`/`dup2` so the emission itself is under test rather than only the status field.
+The rate gate in `test_receiver` classifies every measured `--fs` (including
+`8.192 MS/s`) and asserts the init warning is emitted at unvalidated rates such
+as `3.069 MS/s`, lists all five decode-validated rates, and is absent at
+`4.092 MS/s`; stderr is captured with `dup`/`dup2` so the emission itself is
+under test rather than only the status field.
 
-### Validation / integration (`tests/validation/` — 9 files)
+### Validation / integration (`tests/validation/` — 10 files)
 
 | test | description |
 |---|---|
 | `test_gen_recv` | **libgnss-gen-e1b → receiver**: generator's I/NAV encoder + PHY synthesizer → receiver's full decode chain. Built automatically when `../libgnss-gen-e1b` is present. |
+| `validate_e1b_gen_to_recv_e2e.py` | **full CLI integration**: runs the promoted generator CLI and receiver CLI on a 40 s Tokyo BOC(1,1) scenario (15 m truth gate; 45 m default for shorter cold-start runs), also runs a zero-flag SigMF discovery pass asserting truth keys stay absent and a `--no-tropo --no-iono` pass asserting a distinct solution; `--cboc` selects CBOC(6,1,1/11) at 8.192 MS/s; `GEN_CLI`/`RECV_CLI` override paths and the generator-dependent CTest tests honor `-DGEN_CLI_BIN=...`; manual harness, not a CTest entry |
 | `test_acq_false_lock` | a noise-only stream must admit none of the 36 channels; the same stream carrying one real carrier must admit exactly that one |
 | `test_half_rate_guard` | a forced one-step (125 Hz) false lock must be restored by the guard, not by the loop filters |
 | `test_acq_residual_ghost` | the admission bar must sit above what a dead replica's residual hump measures |

@@ -926,6 +926,7 @@ void e1b_live_opts_default(e1b_live_opts_t *opts, gnss_rxcap_v1_backend_t backen
     opts->enable_tropo = true;
     /* NeQuick-G SFU->TECU conversion fixed in libgnss-util@6dd44a7 (matches e1c_live_engine.c). */
     opts->enable_iono = true;
+    opts->enable_hatch = true;
     opts->max_coast_s = 0.25;
     opts->max_pos_error_m = 30.0;
 }
@@ -1781,12 +1782,14 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
                         obs[num_obs].has_carrier_phase = true;
                         obs[num_obs].has_doppler = isfinite(c->meas.doppler_hz);
 
-                        double sigma_c = e1b_carrier_std_from_cn0(
-                            c->meas.cn0, 5.0, E1B_E1_CODE_PERIOD, obs[num_obs].wavelength_m);
-                        if (sigma_c > 0.0) {
-                            gnss_hatch_filter_t *hf = gnss_hatch_bank_get(
-                                &hatch_bank, obs[num_obs].prn, obs[num_obs].wavelength_m);
-                            if (hf) gnss_hatch_filter_set_carrier_std(hf, sigma_c);
+                        if (opts->enable_hatch) {
+                            double sigma_c = e1b_carrier_std_from_cn0(
+                                c->meas.cn0, 5.0, E1B_E1_CODE_PERIOD, obs[num_obs].wavelength_m);
+                            if (sigma_c > 0.0) {
+                                gnss_hatch_filter_t *hf = gnss_hatch_bank_get(
+                                    &hatch_bank, obs[num_obs].prn, obs[num_obs].wavelength_m);
+                                if (hf) gnss_hatch_filter_set_carrier_std(hf, sigma_c);
+                            }
                         }
                         obs_ch_idx[num_obs] = i;
                         num_obs++;
@@ -1859,7 +1862,7 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
                         pvt_cfg.enable_raim = opts->enable_raim;
                         pvt_cfg.enable_alt_constraint = opts->enable_alt;
                         pvt_cfg.target_alt_m = opts->target_alt;
-                        pvt_cfg.hatch_bank = &hatch_bank;
+                        pvt_cfg.hatch_bank = opts->enable_hatch ? &hatch_bank : NULL;
                         if (pvt_wls_solve_v2(obs, num_obs, &pvt_cfg, &sol, &det) == 0 && sol.valid) {
                             last_sol_xyz[0] = sol.x;
                             last_sol_xyz[1] = sol.y;
