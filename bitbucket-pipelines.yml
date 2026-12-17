@@ -99,17 +99,19 @@ definitions:
             ssh-keyscan -T 10 -H gitlab.com github.com >> "$HOME/.ssh/known_hosts" 2>/dev/null || true
           - |
             set -euo pipefail
-            git submodule sync --recursive
-            if ! git submodule update --init --recursive --force; then
+            # The nested tests/GNSS-matlab submodule under libgnss-codes is a
+            # private fixture the build does not use; top-level pins are enough.
+            git submodule sync
+            if ! git submodule update --init --force; then
               echo "Submodule checkout failed. Configure the Bitbucket Pipelines SSH key (Repository settings -> Pipelines -> SSH keys) as a deploy key on the private GitLab submodules, or set secured variables gitlab_submodule_{codes,coding,ephemeris,util}_key." >&2
               exit 1
             fi
-            if git submodule status --recursive | grep -Eq '^[+-]'; then
+            if git submodule status | grep -Eq '^[+-]'; then
               echo "Submodule working tree does not match recorded pins:" >&2
-              git submodule status --recursive >&2
+              git submodule status >&2
               exit 1
             fi
-            git submodule status --recursive
+            git submodule status
           - |
             set -euo pipefail
             cmake -B build -DENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Release
