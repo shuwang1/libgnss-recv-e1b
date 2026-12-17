@@ -1,5 +1,22 @@
 # Changelog — libgnss-recv-e1b
 
+## 2026-12-16 — Bitbucket Pipelines CI
+
+- **When:** 2026-12-16
+- **Where:** `libgnss-recv-e1b` branch `qualify/deps-e1b-integration`
+  - `bitbucket-pipelines.yml`
+  - `CHANGELOG.md`
+- **Who:** Shu Wang
+- **What:** Added Bitbucket Pipelines for pull requests and `main`: an Ubuntu
+  24.04 build with `ENABLE_COVERAGE=ON`, the same CTest registration/floor/label
+  checks as `.github/workflows/ci.yml` (`MIN_TESTS=23` on a standalone checkout),
+  and Cobertura XML artifact generation. Private GitLab submodules authenticate
+  via the repository Bitbucket Pipelines SSH key or secured
+  `gitlab_submodule_{codes,coding,ephemeris,util}_key` variables.
+- **Verification:** YAML parses cleanly, every script block passes `bash -n`,
+  and the submodule credential setup was exercised in an isolated `HOME` with a
+  generated key.
+
 ## 2026-12-16 — Qualification remediation: CI floor, solver flags, NeQuick-G parity, E2E harness
 
 - **When:** 2026-12-16
