@@ -215,7 +215,10 @@ jobs:
         # the gtest binaries exit 0 when a filter matches no test, so exit status
         # alone cannot tell "all passed" from "nothing ran". Keep CTEST_ARGS in
         # sync with the ctest -N probe below: both must see the same selection.
-        # set -e is deliberately absent: ctest's status is inspected by hand.
+        # The runner invokes this step with bash -e. Clear it explicitly: a
+        # failing ctest must be captured and printed, not exit before the
+        # output and status handling below can report it.
+        set +e
         set -uo pipefail
         cd build
         CTEST_ARGS=''

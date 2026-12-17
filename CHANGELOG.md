@@ -52,6 +52,12 @@
     stay absent (SH-INT-01), adds `--cboc` with `--force-cboc` at `8.192 MS/s`,
     honors `GEN_CLI`/`RECV_CLI` and the CMake `GEN_CLI_BIN` cache override, and
     asserts the `--no-tropo --no-iono` pass is materially distinct.
+  - **CI test timeout:** the `Run Unit Tests` step now clears the runner's
+    injected `bash -e` so a failing `ctest` is captured and printed instead of
+    aborting the step before its output; `ENABLE_COVERAGE` compiles at `-O2`
+    with a `900 s` false-lock timeout so instrumented acquisition tests stay
+    within the gate; `test_acq_false_lock` builds each deterministic noise
+    stream once instead of regenerating it for every PRN.
   - **Unit and docs:** added regressions for explicit solver flags, init/free
     and failed-init global restoration, live Hatch default, and the `8.192
     MS/s` rate classification/warning; cleaned the rate-warning text and README
@@ -77,6 +83,10 @@
     `--no-tropo --no-iono` pass `108.3253 m` (`108.623 m` mean shift).
   - `--no-raim --no-hatch` CLI smoke: `25` fixes, `6/6`, gate PASS at
     `1000 m` limit with `4.1652 m` 3D error.
+  - CI timeout fix verified on Release (`27/27` CTest), coverage Release
+    (`-O2`: `22/22` remaining CTest tests plus `test_acq_false_lock` PASS in
+    `214.6 s`), and sanitizer (`test_acq_false_lock` PASS in `315.2 s` wall,
+    `252.8 s` user).
 
 ## 2026-12-16 — E1-B generator/receiver integration and dependency alignment
 

@@ -34,9 +34,11 @@ if(ENABLE_COVERAGE)
     if(NOT CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         message(FATAL_ERROR "ENABLE_COVERAGE=ON needs GCC or Clang; C compiler id is '${CMAKE_C_COMPILER_ID}'")
     endif()
-    add_compile_options(--coverage -O0 -g)
+    # Keep instrumented code at -O2: at -O0 the acquisition test suite exceeds
+    # its CTest timeouts on CI without improving coverage.
+    add_compile_options(--coverage -O2 -g)
     add_link_options(--coverage)
-    message(STATUS "Coverage instrumentation enabled for ${CMAKE_C_COMPILER_ID}: --coverage -O0 -g")
+    message(STATUS "Coverage instrumentation enabled for ${CMAKE_C_COMPILER_ID}: --coverage -O2 -g")
 
     # Fail the configure rather than ship an uninstrumented "coverage" build, which
     # is exactly how this went unnoticed.
@@ -397,7 +399,7 @@ add_test(NAME test_half_rate_guard COMMAND test_half_rate_guard)
 add_executable(test_acq_false_lock tests/validation/test_acq_false_lock.c)
 target_link_libraries(test_acq_false_lock PRIVATE libgnss-recv-e1b-core)
 add_test(NAME test_acq_false_lock COMMAND test_acq_false_lock)
-set_tests_properties(test_acq_false_lock PROPERTIES TIMEOUT 600)
+set_tests_properties(test_acq_false_lock PROPERTIES TIMEOUT 900)
 
 # --- Integration Test (galileo-sdr-sim → receiver, requires pre-generated ishort) ---
 add_executable(test_sdr_sim_recv tests/validation/test_sdr_sim_recv.c)
