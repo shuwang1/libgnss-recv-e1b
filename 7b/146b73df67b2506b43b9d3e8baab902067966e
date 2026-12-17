@@ -1,0 +1,14 @@
+source/e1b_statemachine.c
+  h_7460ec9263103f 690-729
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7b146b73df67b2506b43b9d3e8baab902067966e",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
