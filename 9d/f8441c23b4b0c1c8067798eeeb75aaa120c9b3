@@ -1,0 +1,14 @@
+bitbucket-pipelines.yml
+  h_7460ec9263103f 179-182
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9df8441c23b4b0c1c8067798eeeb75aaa120c9b3",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
