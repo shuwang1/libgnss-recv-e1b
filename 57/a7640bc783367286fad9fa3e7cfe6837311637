@@ -1,0 +1,34 @@
+.github/workflows/ci.yml
+  h_7460ec9263103f 222-226,246,250,252,261-264,274
+CHANGELOG.md
+  h_7460ec9263103f 3-80
+CMakeLists.txt
+  h_7460ec9263103f 165-167,353-354,358,376
+README.md
+  h_7460ec9263103f 74-81,93,139,240,245,247-251,258
+examples/main-cli.c
+  h_7460ec9263103f 229,308-323
+include/e1b_live_engine.h
+  h_7460ec9263103f 71
+include/receiver.h
+  h_7460ec9263103f 44-53,101-106
+source/e1b_live_engine.c
+  h_7460ec9263103f 929,1785-1792,1865
+source/e1b_statemachine.c
+  h_7460ec9263103f 19-20,60-64,67,70-78,83,88-89,91,108,114,118,121,149,156-159,164,184-193,293-327,362-367,408,453-457,467,478-485,538,587-608,610-667,669-678,681,688-693,859-860
+tests/unit/test_receiver.c
+  h_7460ec9263103f 3,77-79,83-85,88-91,93-171,325-326,346,365-367
+tests/validation/validate_e1b_gen_to_recv_e2e.py
+  h_7460ec9263103f 4-8,16,28-31,33-34,38-41,45-46,64-98,101-104,113-114,125,129-130,134-137,153,167-208
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "57a7640bc783367286fad9fa3e7cfe6837311637",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
