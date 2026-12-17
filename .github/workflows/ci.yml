@@ -281,7 +281,7 @@ jobs:
         export PATH="$HOME/.local/bin:$PATH"
         GCOV_IGNORE=""
         if gcovr --help 2>&1 | grep -q -- '--gcov-ignore-parse-errors' || python3 -m gcovr --help 2>&1 | grep -q -- '--gcov-ignore-parse-errors'; then
-          GCOV_IGNORE="--gcov-ignore-parse-errors=negative_hits.warn"
+          GCOV_IGNORE="--gcov-ignore-parse-errors=negative_hits.warn --gcov-ignore-parse-errors=suspicious_hits.warn"
         fi
         if command -v gcovr >/dev/null 2>&1; then
           gcovr --xml-pretty --exclude-unreachable-branches $GCOV_IGNORE \

@@ -83,6 +83,11 @@
     `--no-tropo --no-iono` pass `108.3253 m` (`108.623 m` mean shift).
   - `--no-raim --no-hatch` CLI smoke: `25` fixes, `6/6`, gate PASS at
     `1000 m` limit with `4.1652 m` 3D error.
+  - **Coverage report parsing:** with `-O2` instrumentation gcov can emit a
+    suspicious hit count at a loop line (GCC bug 68080), so the gcovr
+    invocation now passes `suspicious_hits.warn` in addition to
+    `negative_hits.warn`; the report still generates instead of failing the
+    build.
   - CI timeout fix verified on Release (`27/27` CTest), coverage Release
     (`-O2`: `22/22` remaining CTest tests plus `test_acq_false_lock` PASS in
     `214.6 s`), and sanitizer (`test_acq_false_lock` PASS in `315.2 s` wall,
