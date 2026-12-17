@@ -1,0 +1,23 @@
+.github/workflows/ci.yml
+  s_a3db2638615331::t_4d534c5aa10c9c 218-221
+CMakeLists.txt
+  s_a3db2638615331::t_c90a3bffbaea2f 37-39,41,402
+tests/validation/test_acq_false_lock.c
+  s_a3db2638615331::t_042af6c7abfd5a 71-72,74-93,95-96,106-107,111-112,122,159-162,164,166,186,188,204
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "543b4d4fcf4e3a568795fea04c5db30882b39ac3",
+  "prompts": {},
+  "sessions": {
+    "s_a3db2638615331": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22f49-563c-7dc3-819e-8e7706605506",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
