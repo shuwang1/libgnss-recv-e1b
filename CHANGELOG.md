@@ -3,7 +3,7 @@
 ## 2026-12-16 — E1-B generator/receiver integration and dependency alignment
 
 - **When:** 2026-12-16
-- **Where:** `libgnss-recv-e1b` branch `qualify/deps-e1b-integration`
+- **Where:** `libgnss-recv-e1b` branch `qualify/deps-e1b-integration`, commit `1d37daf`
   - `lib/libgnss-codes` gitlink `42510bad8b9e8972d79ff9a8fb262a8197f39da1` -> `8f7c32782be8eeef4c4de7682466818a047fffcf`
   - `lib/libgnss-ephemeris` gitlink `a0627226e79be2a6d576cc08248af5c6d240ec43` -> `ab3110547d25f8d99e3d9b72854eebaf34ad83af`
   - `lib/libgnss-util` gitlink `188a2a67fa4efbd874f32e1800cf98574d2f61a9` -> `cbb70c3f6548cbb093f5a05a360eeb41765a3448`
