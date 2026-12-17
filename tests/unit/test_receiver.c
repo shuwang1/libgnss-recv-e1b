@@ -1,5 +1,6 @@
 #include "unity.h"
 #include "receiver.h"
+#include "e1b_live_engine.h"
 #include "pvt_solver.h"
 #include <string.h>
 #include <stdio.h>
@@ -73,13 +74,101 @@ void test_receiver_init_enables_tropo_correction(void) {
     cfg.n_prns = 1;
 
     pvt_solver_set_enable_tropo(false);
+    pvt_solver_set_enable_iono(false);
+    pvt_solver_set_enable_tgd(false);
+    pvt_solver_set_disable_atmos(true);
     e1b_receiver_t rx;
     TEST_ASSERT_EQUAL_INT(0, e1b_receiver_init(&rx, &cfg));
     TEST_ASSERT_TRUE(pvt_solver_get_enable_tropo());
+    TEST_ASSERT_TRUE(pvt_solver_get_enable_iono());
+    TEST_ASSERT_TRUE(pvt_solver_get_enable_tgd());
+    TEST_ASSERT_FALSE(pvt_solver_get_disable_atmos());
 
     e1b_receiver_free(&rx);
-    pvt_solver_set_enable_tropo(false);
+    TEST_ASSERT_FALSE(pvt_solver_get_enable_tropo());
+    TEST_ASSERT_FALSE(pvt_solver_get_enable_iono());
+    TEST_ASSERT_FALSE(pvt_solver_get_enable_tgd());
+    TEST_ASSERT_TRUE(pvt_solver_get_disable_atmos());
     remove(path);
+
+    pvt_solver_set_enable_tropo(true);
+    pvt_solver_set_enable_iono(true);
+    pvt_solver_set_enable_tgd(true);
+    pvt_solver_set_disable_atmos(false);
+}
+
+void test_receiver_explicit_solver_flags_override_defaults(void) {
+    const char *path = make_temp_ishort(100000);
+    TEST_ASSERT_NOT_NULL(path);
+
+    e1b_receiver_config_t cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.path = path;
+    cfg.fmt = E1B_IQ_2XI16;
+    cfg.fs = 4092000.0;
+    cfg.prns[0] = 12;
+    cfg.n_prns = 1;
+    cfg.tropo_set = true;
+    cfg.tropo_enabled = false;
+    cfg.iono_set = true;
+    cfg.iono_enabled = false;
+    cfg.raim_set = true;
+    cfg.raim_enabled = false;
+    cfg.hatch_set = true;
+    cfg.hatch_enabled = false;
+
+    e1b_receiver_t rx;
+    TEST_ASSERT_EQUAL_INT(0, e1b_receiver_init(&rx, &cfg));
+    TEST_ASSERT_FALSE(pvt_solver_get_enable_tropo());
+    TEST_ASSERT_FALSE(pvt_solver_get_enable_iono());
+    TEST_ASSERT_TRUE(rx.cfg.tropo_set);
+    TEST_ASSERT_FALSE(rx.cfg.tropo_enabled);
+    TEST_ASSERT_TRUE(rx.cfg.iono_set);
+    TEST_ASSERT_FALSE(rx.cfg.iono_enabled);
+    TEST_ASSERT_TRUE(rx.cfg.raim_set);
+    TEST_ASSERT_FALSE(rx.cfg.raim_enabled);
+    TEST_ASSERT_TRUE(rx.cfg.hatch_set);
+    TEST_ASSERT_FALSE(rx.cfg.hatch_enabled);
+    e1b_receiver_free(&rx);
+    TEST_ASSERT_TRUE(pvt_solver_get_enable_tropo());
+    TEST_ASSERT_TRUE(pvt_solver_get_enable_iono());
+    remove(path);
+}
+
+void test_receiver_failed_init_restores_solver_globals(void) {
+    pvt_solver_set_enable_tropo(false);
+    pvt_solver_set_enable_iono(false);
+    pvt_solver_set_enable_tgd(false);
+    pvt_solver_set_disable_atmos(true);
+
+    e1b_receiver_config_t cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.path = "/tmp/no_such_recording_xyz.ishort";
+    cfg.fmt = E1B_IQ_2XI16;
+    cfg.fs = 4092000.0;
+    cfg.prns[0] = 1;
+    cfg.n_prns = 1;
+
+    e1b_receiver_t rx;
+    TEST_ASSERT_EQUAL_INT(-1, e1b_receiver_init(&rx, &cfg));
+    TEST_ASSERT_FALSE(pvt_solver_get_enable_tropo());
+    TEST_ASSERT_FALSE(pvt_solver_get_enable_iono());
+    TEST_ASSERT_FALSE(pvt_solver_get_enable_tgd());
+    TEST_ASSERT_TRUE(pvt_solver_get_disable_atmos());
+
+    pvt_solver_set_enable_tropo(true);
+    pvt_solver_set_enable_iono(true);
+    pvt_solver_set_enable_tgd(true);
+    pvt_solver_set_disable_atmos(false);
+}
+
+void test_live_opts_default_enables_hatch(void) {
+    e1b_live_opts_t opts;
+    memset(&opts, 0x5a, sizeof(opts));
+    e1b_live_opts_default(&opts, GNSS_RXCAP_V1_BACKEND_FAKE);
+    TEST_ASSERT_TRUE(opts.enable_hatch);
+    TEST_ASSERT_TRUE(opts.enable_tropo);
+    TEST_ASSERT_TRUE(opts.enable_iono);
 }
 
 void test_receiver_init_multi_prn(void) {
@@ -233,6 +322,8 @@ void test_receiver_fs_decode_status_matches_measurements(void) {
     TEST_ASSERT_EQUAL_INT(E1B_FS_DECODE_VALIDATED, st);
     init_with_captured_stderr(6138000.0, &st);
     TEST_ASSERT_EQUAL_INT(E1B_FS_DECODE_VALIDATED, st);
+    init_with_captured_stderr(8192000.0, &st);
+    TEST_ASSERT_EQUAL_INT(E1B_FS_DECODE_VALIDATED, st);
     init_with_captured_stderr(2046000.0, &st);
     TEST_ASSERT_EQUAL_INT(E1B_FS_DECODE_PARTIAL, st);
     init_with_captured_stderr(2560000.0, &st);
@@ -252,6 +343,7 @@ void test_receiver_warns_when_decode_not_validated(void) {
     TEST_ASSERT_NOT_NULL(strstr(out, "3069000"));
     TEST_ASSERT_NOT_NULL(strstr(out, "NOT to decode I/NAV"));
     TEST_ASSERT_NOT_NULL(strstr(out, "almanac PVT path is unaffected"));
+    TEST_ASSERT_NOT_NULL(strstr(out, "8.192 MS/s"));
 }
 
 void test_receiver_silent_when_decode_validated(void) {
@@ -270,6 +362,9 @@ int main(void) {
     RUN_TEST(test_receiver_init_valid);
     RUN_TEST(test_receiver_init_nonexistent_file);
     RUN_TEST(test_receiver_init_enables_tropo_correction);
+    RUN_TEST(test_receiver_explicit_solver_flags_override_defaults);
+    RUN_TEST(test_receiver_failed_init_restores_solver_globals);
+    RUN_TEST(test_live_opts_default_enables_hatch);
     RUN_TEST(test_receiver_init_multi_prn);
     RUN_TEST(test_receiver_config_copied);
     RUN_TEST(test_receiver_code_sp);

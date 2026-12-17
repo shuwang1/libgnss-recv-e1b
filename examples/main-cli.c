@@ -226,6 +226,7 @@ int main(int argc, char **argv)
         if (args.raim_set) lopts.enable_raim = args.raim_enabled;
         if (args.tropo_set) lopts.enable_tropo = args.tropo_enabled;
         if (args.iono_set) lopts.enable_iono = args.iono_enabled;
+        if (args.hatch_set) lopts.enable_hatch = args.hatch_enabled;
         if (args.truth_set && args.truth[0] != '\0') {
             double tlat = 0, tlon = 0, talt = 0;
             if (gnss_cli_parse_lla(args.truth, &tlat, &tlon, &talt) == 0) {
@@ -304,6 +305,22 @@ int main(int argc, char **argv)
         cfg.truth = args.truth;
     if (args.max_pos_error_set && args.max_pos_error > 0.0)
         cfg.max_pos_error = args.max_pos_error;
+    if (args.raim_set) {
+        cfg.raim_set = true;
+        cfg.raim_enabled = args.raim_enabled;
+    }
+    if (args.tropo_set) {
+        cfg.tropo_set = true;
+        cfg.tropo_enabled = args.tropo_enabled;
+    }
+    if (args.iono_set) {
+        cfg.iono_set = true;
+        cfg.iono_enabled = args.iono_enabled;
+    }
+    if (args.hatch_set) {
+        cfg.hatch_set = true;
+        cfg.hatch_enabled = args.hatch_enabled;
+    }
 
     cfg.has_rtk_bridge = gnss_rtk_config_init(
         &cfg.rtk_cfg,

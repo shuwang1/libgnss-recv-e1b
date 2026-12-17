@@ -16,6 +16,8 @@
 #include "range.h"
 #include "coordinates.h"
 #include "date_time.h"
+#include "ephemeris.h"
+#include "ionospheric_delays.h"
 #include "logger.h"
 #include "gnss_rt_ring.h"
 #include "gnss_recv_json.h"
@@ -55,21 +57,38 @@ static e1b_fs_decode_status_t e1b_fs_decode_status(double fs)
     return E1B_FS_DECODE_UNMEASURED;
 }
 
+static bool e1b_effective_flag(bool set, bool enabled)
+{
+    return set ? enabled : true;
+}
+
 int e1b_receiver_init(e1b_receiver_t *rx, const e1b_receiver_config_t *cfg)
 {
+    if (!rx || !cfg) return -1;
     memset(rx, 0, sizeof(*rx));
     rx->cfg = *cfg;
+    bool eff_tropo = e1b_effective_flag(cfg->tropo_set, cfg->tropo_enabled);
+    bool eff_iono = e1b_effective_flag(cfg->iono_set, cfg->iono_enabled);
+
+    rx->saved_disable_atmos = pvt_solver_get_disable_atmos();
+    rx->saved_enable_tropo = pvt_solver_get_enable_tropo();
+    rx->saved_enable_iono = pvt_solver_get_enable_iono();
+    rx->saved_enable_tgd = pvt_solver_get_enable_tgd();
+    rx->solver_globals_saved = true;
+
     /* Enable the shared solver TGD path once at init. Galileo OS SIS ICD v2.1
      * §5.1.5 requires single-frequency E1-B I/NAV to subtract BGD(E1,E5b) =
      * eph.tgd[1] (already applied by predict_galileo_satellite_position() in
      * satpos.clock_corr, so obs.sv_tgd = 0.0 avoids double subtraction). */
+    pvt_solver_set_disable_atmos(false);
     pvt_solver_set_enable_tgd(true);
     /* Match the generator's NeQuick-G + simplified Saastamoinen ensemble and
      * the live engine; file-replay PVT otherwise leaves up to ~5 m of
      * elevation-dependent tropospheric bias that trips RAIM at low elevation. */
-    pvt_solver_set_enable_tropo(true);
+    pvt_solver_set_enable_tropo(eff_tropo);
+    pvt_solver_set_enable_iono(eff_iono);
     if (e1b_recording_open(&rx->rec, cfg->path, cfg->fmt, cfg->fs) != 0)
-        return -1;
+        goto fail;
 
     rx->code_sp = (int)llround(cfg->fs * E1B_E1_CODE_PERIOD);
 
@@ -86,20 +105,20 @@ int e1b_receiver_init(e1b_receiver_t *rx, const e1b_receiver_config_t *cfg)
         fprintf(stderr,
                 "WARNING: fs=%.0f Hz %s. Acquisition and tracking still work and the "
                 "almanac PVT path is unaffected, but decoded ephemerides should be "
-                "expected to be absent. Decode-validated rates: 4.092, 5.115, 6.138 MS/s.\n",
+                "expected to be absent. Decode-validated rates: 2.560, 4.092, 5.115, 6.138, 8.192 MS/s.\n",
                 cfg->fs, why);
     }
 
     rx->n_chans = cfg->n_prns;
     rx->chans = (E1B_Channel_t *)calloc((size_t)rx->n_chans, sizeof(E1B_Channel_t));
-    if (!rx->chans) return -1;
+    if (!rx->chans) goto fail;
     for (int i = 0; i < rx->n_chans; i++) {
         if (e1b_channel_init(&rx->chans[i], cfg->prns[i], cfg->fs, cfg->fi,
                             cfg->invert_spectrum, cfg->verbose, cfg->loop_filter) != 0)
-            return -1;
+            goto fail;
     }
     rx->window = (Complex_f_t *)malloc((size_t)2 * rx->code_sp * sizeof(Complex_f_t));
-    if (!rx->window) return -1;
+    if (!rx->window) goto fail;
     rx->off_samples = (long)llround(cfg->skip_sec * cfg->fs);
     /* align the start offset to a code period so the window cadence is clean */
     rx->off_samples -= rx->off_samples % rx->code_sp;
@@ -127,18 +146,22 @@ int e1b_receiver_init(e1b_receiver_t *rx, const e1b_receiver_config_t *cfg)
         rx->s3_exporter = gnss_recv_json_v2_create(cfg->s3_jsonl_path, 512);
         if (!rx->s3_exporter) {
             rx->s3_receipt_complete = false;
-            e1b_receiver_free(rx);
-            return -1;
+            goto fail;
         }
         gnss_recv_json_v2_set_run_id(rx->s3_exporter,
             (cfg->mode == GNSS_RECV_MODE_REALTIME) ? "e1b-file-realtime" : "e1b-file-replay");
     }
 
     return 0;
+
+fail:
+    e1b_receiver_free(rx);
+    return -1;
 }
 
 void e1b_receiver_free(e1b_receiver_t *rx)
 {
+    if (!rx) return;
     if (rx->s3_exporter) {
         gnss_recv_json_v2_stats_t s3_st;
         memset(&s3_st, 0, sizeof(s3_st));
@@ -158,6 +181,16 @@ void e1b_receiver_free(e1b_receiver_t *rx)
     }
     free(rx->window);
     e1b_recording_close(&rx->rec);
+    if (rx->solver_globals_saved) {
+        /* RFC-2026-UTIL-01 permanently latches manual iono control once
+         * set_enable_iono() has been called; restore observable getters here
+         * without touching the frozen submodule API. */
+        pvt_solver_set_disable_atmos(rx->saved_disable_atmos);
+        pvt_solver_set_enable_tropo(rx->saved_enable_tropo);
+        pvt_solver_set_enable_iono(rx->saved_enable_iono);
+        pvt_solver_set_enable_tgd(rx->saved_enable_tgd);
+        rx->solver_globals_saved = false;
+    }
 }
 
 static bool all_eph_complete(const e1b_receiver_t *rx)
@@ -257,6 +290,41 @@ static void *e1b_realtime_producer_thread(void *arg)
     return NULL;
 }
 
+static bool e1b_file_exact_iono_delays(const pvt_obs_t *obs, int num_obs,
+                                       const double seed_xyz[3],
+                                       const Ionoutc_t *ion, galtime_t g,
+                                       double delays_out[MAX_SATS])
+{
+    if (!obs || num_obs <= 0 || num_obs > MAX_SATS || !seed_xyz || !ion || !delays_out)
+        return false;
+    if (!isfinite(seed_xyz[0]) || !isfinite(seed_xyz[1]) || !isfinite(seed_xyz[2]))
+        return false;
+    double rx_llh[3];
+    xyz2llh(rx_llh, seed_xyz);
+    double t[3][3];
+    ltcmat(t, rx_llh);
+    for (int i = 0; i < num_obs; i++) {
+        double sat_xyz[3] = { obs[i].sv_x, obs[i].sv_y, obs[i].sv_z };
+        if (!isfinite(sat_xyz[0]) || !isfinite(sat_xyz[1]) || !isfinite(sat_xyz[2]))
+            return false;
+        double sat_llh[3];
+        xyz2llh(sat_llh, sat_xyz);
+        double rel[3] = {
+            sat_xyz[0] - seed_xyz[0],
+            sat_xyz[1] - seed_xyz[1],
+            sat_xyz[2] - seed_xyz[2]
+        };
+        double neu[3], azel[2];
+        ecef2neu(neu, rel, &t[0][0]);
+        neu2azel(azel, neu);
+        double delay = calc_galileo_nequick_delay(ion, g, rx_llh, sat_llh,
+                                                  azel, 1575.42e6);
+        if (!isfinite(delay)) return false;
+        delays_out[i] = delay;
+    }
+    return true;
+}
+
 void e1b_receiver_run(e1b_receiver_t *rx)
 {
     int n = rx->code_sp;
@@ -291,6 +359,12 @@ void e1b_receiver_run(e1b_receiver_t *rx)
     gnss_hatch_bank_init(&eph_hatch_bank, 25, 2.5);
     bool rx_clock_anchored = false;
     double rx_clock_offset_s = 0.0;
+    bool have_last_sol_xyz = false;
+    double last_sol_xyz[3] = { 0.0, 0.0, 0.0 };
+    const bool eff_tropo = e1b_effective_flag(rx->cfg.tropo_set, rx->cfg.tropo_enabled);
+    const bool eff_iono = e1b_effective_flag(rx->cfg.iono_set, rx->cfg.iono_enabled);
+    const bool eff_raim = e1b_effective_flag(rx->cfg.raim_set, rx->cfg.raim_enabled);
+    const bool eff_hatch = e1b_effective_flag(rx->cfg.hatch_set, rx->cfg.hatch_enabled);
 
     gnss_rtk_ctx_t *rtk_ctx = rx->cfg.has_rtk_bridge ? gnss_rtk_create(&rx->cfg.rtk_cfg) : NULL;
     int32_t eph_pushed_iode[64];
@@ -331,6 +405,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                     e1b_channel_coast(&rx->chans[i], overrun_samples);
                 }
                 gnss_hatch_bank_reset(&eph_hatch_bank);
+                have_last_sol_xyz = false;
                 uint64_t skipped_periods = (overrun_samples + (uint64_t)n / 2u) / (uint64_t)n;
                 total_periods += skipped_periods + 1u;
                 memcpy(rx->window, rx->window + n, (size_t)n * sizeof(Complex_f_t));
@@ -375,7 +450,11 @@ void e1b_receiver_run(e1b_receiver_t *rx)
             memset(obs, 0, sizeof(obs));
             int num_obs = 0;
             double tow_ref = 0.0;
-            bool nequick_set = false;
+            bool nequick_found = false;
+            double nequick_ai[4] = { 0.0, 0.0, 0.0, 0.0 };
+            int nequick_month = 1;
+            double nequick_tow = 0.0;
+            uint32_t nequick_week = 0;
             /* F12: GST week anchored from decoded I/NAV WN (word 5) — never
              * hardcode a week number. Captured below from sv_t_tx(). */
             uint32_t gst_week_anchor = 0;
@@ -385,7 +464,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                 double t_tx = 0.0; uint32_t week = 0;
                 if (!sv_t_tx(c, &t_tx, &week)) continue;
                 if (gst_week_anchor == 0 && week != 0) gst_week_anchor = week;
-                if (!nequick_set && c->nav.eph.gal_iono_valid) {
+                if (!nequick_found && c->nav.eph.gal_iono_valid) {
                     double ai[3] = { c->nav.eph.ai0, c->nav.eph.ai1, c->nav.eph.ai2 };
                     if (ai[0] != 0.0 || ai[1] != 0.0 || ai[2] != 0.0) {
                         int mon = 1;
@@ -396,9 +475,14 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                                 mon = tm_utc.tm_mon + 1;
                             }
                         }
-                        pvt_solver_set_nequick_params(ai, mon, t_tx);
-                        pvt_solver_set_enable_iono(true);
-                        nequick_set = true;
+                        nequick_ai[0] = ai[0];
+                        nequick_ai[1] = ai[1];
+                        nequick_ai[2] = ai[2];
+                        nequick_ai[3] = (double)c->nav.eph.iono_storm;
+                        nequick_month = mon;
+                        nequick_tow = t_tx;
+                        nequick_week = week;
+                        nequick_found = true;
                     }
                 }
                 if (num_obs == 0 || t_tx > tow_ref) tow_ref = t_tx;
@@ -451,7 +535,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                      * carrier noise from tracking C/N0. Locked PLL B_n=5 Hz
                      * (B_PLL_NARROW), T_coh = E1B code period (4 ms). When
                      * C/N0 is out of range the bank default (3 mm) stays. */
-                    {
+                    if (eff_hatch) {
                         double sigma_c = e1b_carrier_std_from_cn0(
                             c->meas.cn0, 5.0, E1B_E1_CODE_PERIOD,
                             obs[num_obs].wavelength_m);
@@ -500,33 +584,113 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                     }
                     /* Autonomous Earth-surface sub-satellite centroid seed to avoid
                      * origin (0,0,0) -> h=-6378 km -> exp(+739.9)=+Inf in tropo model. */
-                    double init_xyz[3] = { 0.0, 0.0, 0.0 };
-                    double cx = 0.0, cy = 0.0, cz = 0.0;
-                    for (int oi = 0; oi < num_obs; oi++) {
-                        cx += obs[oi].sv_x;
-                        cy += obs[oi].sv_y;
-                        cz += obs[oi].sv_z;
+                    double seed_xyz[3] = { 0.0, 0.0, 0.0 };
+                    bool have_seed = false;
+                    if (have_last_sol_xyz) {
+                        seed_xyz[0] = last_sol_xyz[0];
+                        seed_xyz[1] = last_sol_xyz[1];
+                        seed_xyz[2] = last_sol_xyz[2];
+                        have_seed = true;
+                    } else {
+                        double cx = 0.0, cy = 0.0, cz = 0.0;
+                        for (int oi = 0; oi < num_obs; oi++) {
+                            cx += obs[oi].sv_x;
+                            cy += obs[oi].sv_y;
+                            cz += obs[oi].sv_z;
+                        }
+                        double cn = sqrt(cx * cx + cy * cy + cz * cz);
+                        if (cn > 1e3) {
+                            const double r_earth = 6371000.0;
+                            seed_xyz[0] = (cx / cn) * r_earth;
+                            seed_xyz[1] = (cy / cn) * r_earth;
+                            seed_xyz[2] = (cz / cn) * r_earth;
+                            have_seed = true;
+                        }
                     }
-                    double cn = sqrt(cx * cx + cy * cy + cz * cz);
+
+                    /* Stage 1: vacuum geometric pre-solve (no Hatch mutation). */
+                    pvt_solver_set_disable_atmos(false);
+                    pvt_solver_set_enable_tropo(false);
+                    pvt_solver_set_enable_iono(false);
+                    pvt_config_t pre_cfg = PVT_CONFIG_DEFAULT;
+                    pre_cfg.init_xyz = have_seed ? seed_xyz : NULL;
+                    pre_cfg.max_iterations = 20;
+                    pre_cfg.enable_raim = false;
+                    pre_cfg.enable_alt_constraint = rx->cfg.alt_constraint;
+                    pre_cfg.target_alt_m = rx->cfg.target_alt;
+                    pre_cfg.hatch_bank = NULL;
+                    pvt_solution_t pre_sol;
+                    memset(&pre_sol, 0, sizeof(pre_sol));
+                    if (pvt_wls_solve_v2(obs, num_obs, &pre_cfg, &pre_sol, NULL) == 0 &&
+                        pre_sol.valid) {
+                        seed_xyz[0] = pre_sol.x;
+                        seed_xyz[1] = pre_sol.y;
+                        seed_xyz[2] = pre_sol.z;
+                        have_seed = true;
+                    }
+
+                    /* Stage 2 works on a copy so exact NeQuick-G corrections
+                     * apply consistently to code and carrier without changing
+                     * the Stage-1 geometry input or S3 observation indices. */
+                    pvt_obs_t stage2_obs[MAX_SATS];
+                    memcpy(stage2_obs, obs, (size_t)num_obs * sizeof(stage2_obs[0]));
+                    bool exact_iono_applied = false;
+                    if (eff_iono && nequick_found && have_seed) {
+                        uint32_t iono_week = nequick_week ? nequick_week : gst_week_anchor;
+                        if (iono_week != 0u) {
+                            Ionoutc_t ion;
+                            memset(&ion, 0, sizeof(ion));
+                            ion.enable = 1;
+                            ion.vflag = 1;
+                            for (int k = 0; k < 4; k++) ion.ai[k] = nequick_ai[k];
+                            double g_sec = fmod(t_rx, 604800.0);
+                            if (g_sec < 0.0) g_sec += 604800.0;
+                            int32_t g_week = (int32_t)iono_week + (int32_t)floor(t_rx / 604800.0);
+                            galtime_t g = {
+                                .week = g_week,
+                                .sec = g_sec,
+                                .millisec = 0,
+                                .sub_millisec = 0.0
+                            };
+                            double iono_delay_m[MAX_SATS];
+                            if (e1b_file_exact_iono_delays(obs, num_obs, seed_xyz,
+                                                           &ion, g, iono_delay_m)) {
+                                for (int oi = 0; oi < num_obs; oi++) {
+                                    stage2_obs[oi].pr -= iono_delay_m[oi];
+                                    double wl = stage2_obs[oi].wavelength_m > 0.0
+                                              ? stage2_obs[oi].wavelength_m
+                                              : 299792458.0 / 1575.42e6;
+                                    stage2_obs[oi].carrier_phase_cycles += iono_delay_m[oi] / wl;
+                                }
+                                exact_iono_applied = true;
+                            }
+                        }
+                    }
+
+                    if (eff_iono && nequick_found)
+                        pvt_solver_set_nequick_params(nequick_ai, nequick_month, nequick_tow);
+                    pvt_solver_set_disable_atmos(false);
+                    pvt_solver_set_enable_tropo(eff_tropo);
+                    pvt_solver_set_enable_iono(eff_iono && nequick_found && !exact_iono_applied);
                     pvt_config_t pvt_cfg = PVT_CONFIG_DEFAULT;
-                    if (cn > 1e3) {
-                        const double r_earth = 6371000.0;
-                        init_xyz[0] = (cx / cn) * r_earth;
-                        init_xyz[1] = (cy / cn) * r_earth;
-                        init_xyz[2] = (cz / cn) * r_earth;
-                        pvt_cfg.init_xyz = init_xyz;
-                    }
-                    pvt_cfg.enable_raim = true;
+                    if (have_seed) pvt_cfg.init_xyz = seed_xyz;
+                    pvt_cfg.max_iterations = 20;
+                    pvt_cfg.enable_raim = eff_raim;
                     pvt_cfg.enable_alt_constraint = rx->cfg.alt_constraint;
                     pvt_cfg.target_alt_m = rx->cfg.target_alt;
-                    pvt_cfg.hatch_bank = &eph_hatch_bank;
+                    pvt_cfg.hatch_bank = eff_hatch ? &eph_hatch_bank : NULL;
                     pvt_solution_t sol;
                     memset(&sol, 0, sizeof(sol));
                     pvt_solve_details_v2_t det;
                     memset(&det, 0, sizeof(det));
                     det.struct_size = (uint32_t)sizeof(det);
                     det.abi_version = PVT_SOLVE_DETAILS_V2_ABI_VERSION;
-                    if (pvt_wls_solve_v2(obs, num_obs, &pvt_cfg, &sol, &det) == 0 && sol.valid) {
+                    if (pvt_wls_solve_v2(stage2_obs, num_obs, &pvt_cfg, &sol, &det) == 0 &&
+                        sol.valid) {
+                        last_sol_xyz[0] = sol.x;
+                        last_sol_xyz[1] = sol.y;
+                        last_sol_xyz[2] = sol.z;
+                        have_last_sol_xyz = true;
                         e1b_output_nmea(&sol, t_rx, stdout);
                         if (have_truth_xyz) {
                             double dx = sol.x - truth_xyz_run[0];
@@ -692,6 +856,8 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                             gnss_geo_exporter_push_epoch((gnss_geo_exporter_t *)rx->cfg.geo_exporter, &geo_ep);
                         }
                     }
+                    pvt_solver_set_enable_tropo(eff_tropo);
+                    pvt_solver_set_enable_iono(eff_iono);
                 }
             }
         }

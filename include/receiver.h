@@ -41,6 +41,16 @@ typedef struct {
     const char *truth;         /* Ground truth LLA string lat,lon,alt */
     double max_pos_error;      /* Accuracy gate threshold in meters (default 100.0) */
     const char *s3_jsonl_path; /* Optional S3 provenance JSONL output path (--s3-jsonl) */
+    /* Solver corrections; *_set distinguishes an explicit CLI/SigMF choice
+     * from zero-initialized storage, where the historical default is true. */
+    bool tropo_set;
+    bool tropo_enabled;
+    bool iono_set;
+    bool iono_enabled;
+    bool raim_set;
+    bool raim_enabled;
+    bool hatch_set;
+    bool hatch_enabled;
     bool has_rtk_bridge;
     gnss_rtk_config_t rtk_cfg;
     void *geo_exporter;
@@ -88,6 +98,12 @@ typedef struct {
     double truth_3d_error;
     bool truth_pass;
     bool truth_evaluated;
+    /* Pre-init shared-solver state restored by e1b_receiver_free(). */
+    bool solver_globals_saved;
+    bool saved_enable_tropo;
+    bool saved_enable_iono;
+    bool saved_enable_tgd;
+    bool saved_disable_atmos;
 } e1b_receiver_t;
 
 /* Set up channels + open the recording. Returns 0 on success, -1 on error. */
