@@ -1,0 +1,16 @@
+.github/workflows/ci.yml
+  h_7460ec9263103f 284
+CHANGELOG.md
+  h_7460ec9263103f 86-90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8141a9d939e55509e256f7c23ee08e3be43811ba",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
