@@ -12,13 +12,22 @@
 #      (uppercase GITLAB_SUBMODULE_*_KEY names are also accepted), stored either
 #      as base64 of an unencrypted private key or as the PEM text itself.
 # pffft is public and is fetched over HTTPS.
+#
+# Runner selection:
+#   - Pull-request and main-branch pipelines use a self-hosted Linux Docker
+#     runner labeled self.hosted + linux.
+#   - Bitbucket Pipelines has no automatic failover when a self-hosted runner
+#     is offline: a step whose runs-on labels have no matching online runner
+#     fails. If that happens, manually run the "hosted-fallback" custom
+#     pipeline to execute the identical build on Bitbucket-hosted
+#     infrastructure.
 
 definitions:
   steps:
-    - step: &build-test
-        name: Build, CTest, and coverage
+    - step: &build-test-hosted
+        name: Build, CTest, and coverage (Bitbucket-hosted)
         image: ubuntu:24.04
-        script:
+        script: &build-script
           - export DEBIAN_FRONTEND=noninteractive
           - apt-get update -qq
           - apt-get install -y -qq --no-install-recommends build-essential cmake pkg-config gcovr openssh-client ca-certificates git
@@ -183,13 +192,24 @@ definitions:
             fi
             gcovr --xml-pretty --exclude-unreachable-branches $GCOV_IGNORE \
                   --print-summary -o coverage.xml --root .
-        artifacts:
+        artifacts: &build-artifacts
           - coverage.xml
+    - step: &build-test-self-hosted
+        name: Build, CTest, and coverage (self-hosted)
+        runs-on:
+          - 'self.hosted'
+          - 'linux'
+        image: ubuntu:24.04
+        script: *build-script
+        artifacts: *build-artifacts
 
 pipelines:
+  custom:
+    hosted-fallback:
+      - step: *build-test-hosted
   pull-requests:
     "**":
-      - step: *build-test
+      - step: *build-test-self-hosted
   branches:
     main:
-      - step: *build-test
+      - step: *build-test-self-hosted
