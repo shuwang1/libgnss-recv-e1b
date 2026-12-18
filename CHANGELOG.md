@@ -1,5 +1,16 @@
 # Changelog — libgnss-recv-e1b
 
+## 2026-12-17 — Remove Bitbucket Pipelines from main
+
+- **When:** 2026-12-17
+- **Where:** `libgnss-recv-e1b` branch `main`
+  - `bitbucket-pipelines.yml` (removed)
+  - `CHANGELOG.md`
+- **Who:** Shu Wang
+- **What:** Removed `bitbucket-pipelines.yml` from `main` so Bitbucket no
+  longer runs its own pipeline configuration; CI remains on the self-hosted
+  GitHub Actions runner.
+
 ## 2026-12-16 — Bitbucket Pipelines CI
 
 - **When:** 2026-12-16
