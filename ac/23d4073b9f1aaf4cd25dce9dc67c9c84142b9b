@@ -1,0 +1,14 @@
+CHANGELOG.md
+  h_7460ec9263103f 3-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ac23d4073b9f1aaf4cd25dce9dc67c9c84142b9b",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
