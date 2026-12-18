@@ -36,6 +36,7 @@ jobs:
         git config --global --unset-all url."git@gitlab-submodule-util:cloud-gnss/github-submodules/libgnss-util.git".insteadOf || true
         git config --global --unset-all url."git@gitlab-submodule-ephemeris:cloud-gnss/github-submodules/libgnss-ephemeris.git".insteadOf || true
         git config --global --unset-all url."https://github.com/marton78/pffft.git".insteadOf || true
+        git config --global --unset-all url."git@gitlab.com:".insteadOf || true
 
         # Wipe cached submodule state so a stale checkout cannot satisfy a pin.
         git submodule deinit -f --all || true
@@ -172,6 +173,7 @@ jobs:
         git config --global --unset-all url."git@gitlab-submodule-util:cloud-gnss/github-submodules/libgnss-util.git".insteadOf || true
         git config --global --unset-all url."git@gitlab-submodule-ephemeris:cloud-gnss/github-submodules/libgnss-ephemeris.git".insteadOf || true
         git config --global --unset-all url."https://github.com/marton78/pffft.git".insteadOf || true
+        git config --global --unset-all url."git@gitlab.com:".insteadOf || true
 
     - name: Install dependencies (Linux)
       if: runner.os == 'Linux'

@@ -98,6 +98,7 @@ add_library(libgnss-recv-e1b-core STATIC
     source/receiver_output.c
     source/e1b_statemachine.c
     source/e1b_live_engine.c
+    source/e1b_pvt_fallback.c
     source/recording.c
     source/channel.c
     source/pseudorange.c

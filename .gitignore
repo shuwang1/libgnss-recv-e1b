@@ -9,3 +9,9 @@
 .qwen/*
 !.qwen/skills/
 build-tsan/
+build_pffft/
+build_qual/
+build-*/
+build_e2e_tmp/
+__pycache__/
+*.pyc

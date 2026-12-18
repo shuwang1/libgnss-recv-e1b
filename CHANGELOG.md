@@ -1,5 +1,21 @@
 # Changelog — libgnss-recv-e1b
 
+## 2026-12-17 — Phase 0-4 E1B live-engine and qualification parity
+
+- **When:** 2026-12-17
+- **Where:** `libgnss-recv-e1b` branch `qualify/deps-e1b-integration`
+  - Pins frozen: `libgnss-codes` `8f7c3278`, `libgnss-coding` `ee9010ba`, `libgnss-ephemeris` `ab311054`, `libgnss-util` `cbb70c3f`, `pffft` `fbe9c2b9`; `libgnss-channels` frozen at `35dda006`; sibling `libgnss-gen-e1b` untouched at `81a457db`.
+  - `source/e1b_pvt_fallback.c`, `source/e1b_pvt_fallback.h`: shared degraded-PDOP RAIM full-set fallback without a second Hatch pass.
+  - `source/e1b_live_engine.c`: solver-global save/restore on every exit/failure, exact Annex-F NeQuick-G corrections applied consistently to code and carrier on the Stage-2 copy with solver fallback, unconditional vacuum Stage-1 pre-solve, restored effective flags per epoch, and live discontinuity resets.
+  - `source/e1b_statemachine.c`: shared RAIM fallback use and lossless realtime file replay pacing (wait for ring space instead of evicting unread blocks).
+  - `tests/unit/test_pvt_solver.c`, `tests/unit/test_receiver.c`, `tests/validation/validate_e1b_gen_to_recv_e2e.py`: RAIM fallback/no-second-Hatch regressions, solver flag and live Hatch/rate-gate tests, `--mode post-proc|realtime`, and explicit S3 provenance assertions.
+  - `.gitignore`, `.github/workflows/ci.yml`: ignore generated build/test directories and unset ephemeris submodule URL override in CI.
+  - `README.md`: full qualification evidence section.
+- **Who:** Shu Wang
+- **What:** Local Phase 0-4 qualification passed; evidence tables are recorded in [README.md](README.md#2026-12-17-phase-0-4-e1b-live-engine-and-qualification-parity-qualifydeps-e1b-integration).
+- **Results:** Receiver Release `27/27` (`293.48 s`), receiver sanitizer `27/27` (`908.31 s`), pinned generator Release `21/21` (`338.53 s`), pinned generator sanitizer `21/21` (`890.73 s`); 40 s E2E matrix `4/4` (BOC(1,1) and CBOC(6,1,1/11), post-proc and realtime) with 1.3163–1.9589 m mean 3D error, 6/6 ephemerides, 104 CRC-valid words, 25 fixes, 25/0 zero-flag S3 provenance records/failures, and 8.8866–10.082 m no-atmos distinct solutions.
+- **Boundary:** No remote push, PR merge, or promotion to `main` was performed; promotion awaits explicit review/authorization.
+
 ## 2026-12-16 — Bitbucket Pipelines CI
 
 - **When:** 2026-12-16

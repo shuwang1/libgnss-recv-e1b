@@ -357,6 +357,37 @@ void test_receiver_silent_when_decode_validated(void) {
     TEST_ASSERT_NULL(strstr(out, "I/NAV"));
 }
 
+
+void test_live_engine_restores_solver_globals(void) {
+    pvt_solver_set_enable_tropo(false);
+    pvt_solver_set_enable_iono(true);
+    pvt_solver_set_enable_tgd(false);
+    pvt_solver_set_disable_atmos(false);
+
+    e1b_live_opts_t opts;
+    e1b_live_opts_default(&opts, GNSS_RXCAP_V1_BACKEND_FAKE);
+    opts.prns[0] = 1;
+    opts.n_prns = 1;
+    opts.duration_s = 0.01;
+    opts.s3_jsonl_out_path = "/tmp"; /* directory path forces exporter creation failure */
+
+    e1b_live_summary_t sum;
+    memset(&sum, 0, sizeof(sum));
+    int rc = e1b_live_run(&opts, &sum);
+    TEST_ASSERT_EQUAL_INT(-11, rc);
+    TEST_ASSERT_TRUE(sum.terminal_rc == -11);
+    TEST_ASSERT_TRUE(sum.s3_receipt_complete == false);
+    TEST_ASSERT_FALSE(pvt_solver_get_enable_tropo());
+    TEST_ASSERT_TRUE(pvt_solver_get_enable_iono());
+    TEST_ASSERT_FALSE(pvt_solver_get_enable_tgd());
+    TEST_ASSERT_FALSE(pvt_solver_get_disable_atmos());
+
+    pvt_solver_set_enable_tropo(true);
+    pvt_solver_set_enable_iono(true);
+    pvt_solver_set_enable_tgd(true);
+    pvt_solver_set_disable_atmos(false);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_receiver_init_valid);
@@ -372,5 +403,6 @@ int main(void) {
     RUN_TEST(test_receiver_fs_decode_status_matches_measurements);
     RUN_TEST(test_receiver_warns_when_decode_not_validated);
     RUN_TEST(test_receiver_silent_when_decode_validated);
+    RUN_TEST(test_live_engine_restores_solver_globals);
     return UNITY_END();
 }
