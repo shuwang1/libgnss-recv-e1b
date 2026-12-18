@@ -1,5 +1,16 @@
 # Changelog — libgnss-recv-e1b
 
+## 2026-12-17 — Remove Bitbucket Pipelines from qualification branch
+
+- **When:** 2026-12-17
+- **Where:** `libgnss-recv-e1b` branch `qualify/deps-e1b-integration`
+  - `bitbucket-pipelines.yml` (removed)
+  - `CHANGELOG.md`
+- **Who:** Shu Wang
+- **What:** Removed `bitbucket-pipelines.yml` from the qualification branch so
+  Bitbucket no longer runs its own pipeline configuration; CI remains on the
+  self-hosted GitHub Actions runner.
+
 ## 2026-12-17 — Phase 0-4 E1B live-engine and qualification parity
 
 - **When:** 2026-12-17
