@@ -206,7 +206,7 @@ examples/            CLI app + hermetic test programs
   e2etest.c          full chain: synth → ephemeris decode
   readtest.c         recording read consistency (needs a file argument)
 tests/
-  unit/              Unity unit tests (12 files)
+  unit/              Unity unit tests (16 files)
   validation/        integration tests (generator → receiver)
 lib/                 vendored dependencies (git submodules)
 ```
@@ -222,7 +222,7 @@ lib/                 vendored dependencies (git submodules)
 | `synthtest` | synthesize one E1-B SV, verify acquire + track + half-rate snap |
 | `e2etest` | synthesize an E1-B SV carrying a real I/NAV ephemeris, verify the full chain decodes a valid ephemeris |
 
-### Unit tests (`tests/unit/`, Unity framework — 12 files)
+### Unit tests (`tests/unit/`, Unity framework — 16 files)
 
 | test | covers |
 |---|---|
@@ -232,17 +232,17 @@ lib/                 vendored dependencies (git submodules)
 | `test_ephemeris` | init, page popcount, is_valid acceptance/rejection paths |
 | `test_inav` | CRC-24Q, conv encoder, interleaver, Viterbi (clean + error correction), encode/decode round-trip |
 | `test_output` | measurement/ephemeris reporting |
-| `test_pvt_solver` | weighted least-squares fix, ISB state, DOP metrics |
+| `test_pvt_solver` | weighted least-squares fix, ISB state, DOP metrics, and RAIM degraded-PDOP full-set fallback without a second Hatch pass |
 | `test_pvt_engine` | GSC-almanac propagation and the altitude-constrained fix against known truth |
 | `test_recording` | format parsing, name round-trip, 2xi16/2xf32 file read, missing-file error |
 | `test_channel` | init/free lifecycle, PRN validation, code_sp rounding, state machine (idle→acq→idle backoff), signal params, nav init |
 | `test_logger` | init, level filtering, sim time, file mirroring, semantic macros, gnss_log callback/level/userdata |
-| `test_receiver` | init/free lifecycle, missing file, solver-flag defaults and save/restore on free or failed init, explicit `--no-tropo`/`--no-iono`/`--no-raim`/`--no-hatch` config propagation, live Hatch default, multi-PRN, config propagation, code_sp consistency, tiny-file run, and the sample-rate decode conformance gate |
+| `test_receiver` | init/free lifecycle, missing file, solver-flag defaults and save/restore on free or failed init, live-engine solver-global restore on setup failure, explicit `--no-tropo`/`--no-iono`/`--no-raim`/`--no-hatch` config propagation, live Hatch default, multi-PRN, config propagation, code_sp consistency, tiny-file run, and the sample-rate decode conformance gate |
 
 Per-binary case counts are printed by each binary's own Unity summary
 (`N Tests 0 Failures`) and are deliberately not duplicated here: a hand-copied count
 column is what let this section document a `test_fft` that has never existed in
-`tests/unit/`, and quote 6 cases for `test_receiver` when it now has 13.
+`tests/unit/`, and quote 6 cases for `test_receiver` when it now has 14.
 
 The rate gate in `test_receiver` classifies every measured `--fs` (including
 `8.192 MS/s`) and asserts the init warning is emitted at unvalidated rates such
@@ -255,7 +255,7 @@ under test rather than only the status field.
 | test | description |
 |---|---|
 | `test_gen_recv` | **libgnss-gen-e1b → receiver**: generator's I/NAV encoder + PHY synthesizer → receiver's full decode chain. Built automatically when `../libgnss-gen-e1b` is present. |
-| `validate_e1b_gen_to_recv_e2e.py` | **full CLI integration**: runs the promoted generator CLI and receiver CLI on a 40 s Tokyo BOC(1,1) scenario (15 m truth gate; 45 m default for shorter cold-start runs), also runs a zero-flag SigMF discovery pass asserting truth keys stay absent and a `--no-tropo --no-iono` pass asserting a distinct solution; `--cboc` selects CBOC(6,1,1/11) at 8.192 MS/s; `GEN_CLI`/`RECV_CLI` override paths and the generator-dependent CTest tests honor `-DGEN_CLI_BIN=...`; manual harness, not a CTest entry |
+| `validate_e1b_gen_to_recv_e2e.py` | **full CLI integration**: runs the promoted generator CLI and receiver CLI on a 40 s Tokyo BOC(1,1) scenario (15 m truth gate; 45 m default for shorter cold-start runs), also runs a zero-flag SigMF discovery pass asserting truth keys stay absent and S3 provenance (`aiding_flags=0`, `autonomous_eligible=true`, `nav_source=same_session_rf`) and a `--no-tropo --no-iono` pass asserting a distinct solution; `--cboc` selects CBOC(6,1,1/11) at 8.192 MS/s and `--mode realtime` selects the ring-replay path; `GEN_CLI`/`RECV_CLI` override paths and the generator-dependent CTest tests honor `-DGEN_CLI_BIN=...`; manual harness, not a CTest entry |
 | `test_acq_false_lock` | a noise-only stream must admit none of the 36 channels; the same stream carrying one real carrier must admit exactly that one |
 | `test_half_rate_guard` | a forced one-step (125 Hz) false lock must be restored by the guard, not by the loop filters |
 | `test_acq_residual_ghost` | the admission bar must sit above what a dead replica's residual hump measures |
@@ -278,3 +278,45 @@ otherwise produces recordings that decode every page and still yield no valid ep
 - **Verified CTest & 8-Location Blind Closed-Loop Accuracy:** **`27 / 27 PASS`**; `libgnss-gen-e1b` -> `libgnss-recv-e1b`: `8/8` converged, `8/8` `<1.0 m` H, mean 3D `0.758 m` (best `0.483 m`), `8/8` S3 autonomous; `libgnss-gen-l1` -> `libgnss-recv-e1b`: `8/8` converged, `8/8` `<1.0 m` H, mean 3D `0.952 m` (best `0.536 m`), `8/8` S3 autonomous.
 - **Live RTL-SDR Blog V4 (`2.560 MS/s`, `60 s`, Receive-Only):** **PASS** — `60 s` zero-cache native `gnss_rxcap_v1` @ `2.560 MS/s`, **`0` host USB drops**, **`0` disk IQ pairs staged**, `6/6` Galileo SVs decoded (`158/158` CRC-24Q clean, peak `46.33 dB-Hz`, service `p99 = 0.621 ms`), **`37 / 37` live autonomous S3 3D fixes** (`TTFF = 23.0 s`, `H = 9.728 m`, `V = 23.436 m`, `3D = 25.375 m`, `aided = 0`). Post-run root-cause audit (`PAT-07-E1B`) traced the ~19 m vertical offset vs `e1c` (`4.75 m` V) to stale `opts->enable_iono = false` in `e1b_live_engine.c:928`, now fixed and unit-tested (`dc372c5`). Active antenna Bias-T unconditionally disabled on exit (`rtl_biast -d 0 -b 0`).
 - **Change Note:** [`docs/changes/2026-11-27/c-integration-campaign-and-s3-verification.md`](docs/changes/2026-11-27/c-integration-campaign-and-s3-verification.md).
+
+---
+
+## 2026-12-17 Phase 0-4 E1B Live-Engine and Qualification Parity (qualify/deps-e1b-integration)
+
+- **Pins and frozen baseline:** Dependency gitlinks remain unchanged from the qualified heads: `libgnss-codes` `8f7c32782be8eeef4c4de7682466818a047fffcf`, `libgnss-coding` `ee9010ba4ee65cd3601f38b1b311952618d50895`, `libgnss-ephemeris` `ab3110547d25f8d99e3d9b72854eebaf34ad83af`, `libgnss-util` `cbb70c3f6548cbb093f5a05a360eeb41765a3448`, and `pffft` `fbe9c2b96530ce274f12e008336a8202e15b859b`. `libgnss-channels` stays frozen at `35dda0066ae97b534178f32c4fa0d16c551abdf8`; sibling `libgnss-gen-e1b` was kept clean at promoted `main` `81a457db17e9ff8b9ed99394b893a24729b1546a` and re-verified only.
+- **Live-engine and solver parity:**
+  - Shared `source/e1b_pvt_fallback.{c,h}` extracts the degraded-PDOP RAIM full-set fallback used by both file replay and the live engine, preserving the existing smoothed observations without a second Hatch pass.
+  - `source/e1b_live_engine.c` now saves/restores all process-global solver controls on every exit and setup failure, runs unconditional vacuum Stage-1 pre-solving before a warm-seeded Stage-2 solve, applies exact Annex-F NeQuick-G delays via `calc_galileo_nequick_delay(..., 1575.42e6)` consistently to code and carrier on the Stage-2 observation copy (with solver-ionosphere fallback), restores effective flags after each epoch, and resets live discontinuity state.
+  - `source/e1b_statemachine.c` uses the shared fallback and makes realtime file replay lossless: the producer waits for ring consumer space instead of evicting unread blocks after a bounded pacing retry, eliminating I/NAV corruption under slow processing periods.
+- **Tests and harness:** added RAIM degraded-PDOP full-set fallback and no-second-Hatch regression coverage (`tests/unit/test_pvt_solver.c`), solver global save/restore and live Hatch/rate-gate coverage (`tests/unit/test_receiver.c`), `--mode post-proc|realtime` and explicit S3 provenance assertions in `tests/validation/validate_e1b_gen_to_recv_e2e.py`, build-output ignores, and GitHub CI submodule override hygiene.
+
+### Release evidence
+
+| Gate | Configuration | Result |
+|---|---|---|
+| Receiver Release CTest | fresh build with sibling generator, all 27 registered tests | **27/27 passed**, 0 failed, 293.48 s |
+| Pinned generator Release CTest | clean `libgnss-gen-e1b@81a457db` fresh build, 21 tests | **21/21 passed**, 0 failed, 338.53 s |
+
+### Sanitizer evidence
+
+| Gate | Configuration | Result |
+|---|---|---|
+| Receiver sanitizer | Debug ASan + LSan + UBSan + `float-cast-overflow`, `-fno-sanitize-recover=all`, all 27 tests | **27/27 passed**, 0 failed, 908.31 s |
+| Pinned generator sanitizer | clean `libgnss-gen-e1b@81a457db` fresh sanitizer build, 21 tests | **21/21 passed**, 0 failed, 890.73 s |
+
+### End-to-end CLI evidence
+
+Harness: `tests/validation/validate_e1b_gen_to_recv_e2e.py` against clean `libgnss-gen-e1b@81a457db` (`build_phase4/galileo-sdr-sim`) and receiver CLI `build/libgnss-recv-e1b-cli`, 40 s Tokyo truth `(35.6674, 139.7917, 100.0)`, start `2022/02/19,22:00:00`, elevation mask 5 deg, truth gate `15.0 m`. Each run also executes the zero-flag SigMF discovery pass (no `-F`, `--fs`, `-m`, or `-M`) with S3 provenance checks and the distinct `--no-tropo --no-iono` override pass. **4/4 cases passed.**
+
+| Case | Mode | Rate / signal | Tracked / eph | CRC words | Fixes | Mean 3D error | Truth gate | Zero-flag S3 records / failures | No-atmos error / mean shift |
+|---|---|---|---:|---:|---:|---:|---|---:|---:|
+| BOC(1,1) post-proc | post-proc | 4.092 MHz 2xi16 | 6 / 6 | 104 | 25 | 1.3163 m | PASS | 25 / 0 | 10.082 m / 9.596 m |
+| BOC(1,1) realtime | realtime | 4.092 MHz 2xi16 | 6 / 6 | 104 | 25 | 1.3163 m | PASS | 25 / 0 | 10.082 m / 9.596 m |
+| CBOC(6,1,1/11) post-proc | post-proc | 8.192 MHz 2xi16 | 6 / 6 | 104 | 25 | 1.9589 m | PASS | 25 / 0 | 8.8866 m / 10.371 m |
+| CBOC(6,1,1/11) realtime | realtime | 8.192 MHz 2xi16 | 6 / 6 | 104 | 25 | 1.9589 m | PASS | 25 / 0 | 8.8866 m / 10.371 m |
+
+Every case tracked and decoded PRNs `[2, 3, 7, 13, 25, 26]`, and every zero-flag pass kept truth keys absent while asserting `aiding_flags == 0`, `ever_aided == false`, `autonomous_eligible == true`, `input_mode == file_replay`, `nav_source == same_session_rf`, and `run_id == e1b-file-replay`.
+
+---
+
+## 2026-11-27 Integration, S3 Truth Isolation & `libgnss-util@188a2a6` Update

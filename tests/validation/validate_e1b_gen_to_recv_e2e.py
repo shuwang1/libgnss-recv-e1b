@@ -44,6 +44,8 @@ def parse_args():
     p.add_argument("--alt", type=float, default=100.0)
     p.add_argument("--max-pos-error", type=float, default=None,
                    help="truth gate in meters (default: 15 m for >=35 s, 45 m shorter)")
+    p.add_argument("--mode", choices=["post-proc", "realtime"], default=None,
+                   help="receiver file mode (-M); default leaves the CLI default")
     p.add_argument("--tmp-root", default=None)
     p.add_argument("--keep", action="store_true")
     return p.parse_args()
@@ -84,6 +86,42 @@ def check_navigation(data, min_words=10):
     return tracked, valid_eph, words, fixes, failures
 
 
+def check_s3_provenance(path, expected_run_id=None, expected_aiding=0):
+    failures = []
+    records = []
+    if not Path(path).is_file():
+        return 0, [f"S3 JSONL missing: {path}"]
+    with open(path, encoding="utf-8") as f:
+        for lineno, line in enumerate(f, 1):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                obj = json.loads(line)
+            except json.JSONDecodeError as exc:
+                failures.append(f"S3 line {lineno} invalid JSON: {exc}")
+                continue
+            if "aiding_flags" in obj:
+                records.append(obj)
+    if len(records) < 5:
+        failures.append(f"S3 fix records {len(records)} < 5")
+    for i, rec in enumerate(records):
+        tag = f"S3 fix[{i}]"
+        if rec.get("aiding_flags") != expected_aiding:
+            failures.append(f"{tag} aiding_flags {rec.get('aiding_flags')} != {expected_aiding}")
+        if rec.get("ever_aided") is not False:
+            failures.append(f"{tag} ever_aided {rec.get('ever_aided')} != false")
+        if rec.get("autonomous_eligible") is not True:
+            failures.append(f"{tag} autonomous_eligible {rec.get('autonomous_eligible')} != true")
+        if rec.get("input_mode") != "file_replay":
+            failures.append(f"{tag} input_mode {rec.get('input_mode')} != file_replay")
+        if rec.get("nav_source") != "same_session_rf":
+            failures.append(f"{tag} nav_source {rec.get('nav_source')} != same_session_rf")
+        if expected_run_id and rec.get("run_id") != expected_run_id:
+            failures.append(f"{tag} run_id {rec.get('run_id')} != {expected_run_id}")
+    return len(records), failures
+
+
 def mean_recent_shift_m(fixes_a, fixes_b, tail=3):
     common = min(len(fixes_a), len(fixes_b), tail)
     if common <= 0:
@@ -111,6 +149,7 @@ def main():
     capture = work / "e1b_tokyo.bin"
     result = work / "result.json"
     zero_result = work / "zero_result.json"
+    zero_s3 = work / "zero_s3.jsonl"
     override_result = work / "override_result.json"
     try:
         fs_arg = f"{args.fs / 1e6:.3f}M"
@@ -135,6 +174,7 @@ def main():
         if not meta.is_file():
             raise RuntimeError(f"missing companion metadata: {meta}")
 
+        mode_args = ["-M", args.mode] if args.mode else []
         recv_cmd = [
             args.recv,
             "-f", str(capture),
@@ -143,7 +183,7 @@ def main():
             "-m", f"{args.lat},{args.lon},{args.alt}",
             "--max-pos-error", str(args.max_pos_error),
             "-o", str(result),
-        ]
+        ] + mode_args
         print("receiver:", " ".join(recv_cmd))
         run(recv_cmd, work / "recv.log", timeout=max(300, args.duration * 10))
 
@@ -166,7 +206,8 @@ def main():
 
         # Zero-flag SigMF discovery pass: no explicit format/rate/truth, and
         # SH-INT-01 keeps companion simulation truth out of the receiver result.
-        zero_cmd = [args.recv, "-f", str(capture), "-o", str(zero_result)]
+        zero_cmd = [args.recv, "-f", str(capture), "-o", str(zero_result),
+                    "--s3-jsonl", str(zero_s3)]
         print("receiver (zero-flag):", " ".join(zero_cmd))
         run(zero_cmd, work / "recv_zero.log", timeout=max(300, args.duration * 10))
         with open(zero_result, encoding="utf-8") as f:
@@ -178,10 +219,23 @@ def main():
         for truth_key in ("truth_3d_error_m", "truth_gate_pass"):
             if truth_key in zero_data:
                 failures.append(f"zero-flag result leaked {truth_key}")
+        s3_count, s3_failures = check_s3_provenance(
+            zero_s3, expected_run_id="e1b-file-replay")
+        print(f"zero-flag S3 provenance records: {s3_count}, "
+              f"failures: {len(s3_failures)}")
+        failures.extend(s3_failures)
 
         # Atmospheric override pass must visibly change the solution; identical
         # output means the --no-tropo/--no-iono flags never reached the solver.
-        override_cmd = recv_cmd[:-2] + ["-o", str(override_result),
+        override_base = [
+            args.recv,
+            "-f", str(capture),
+            "-F", "2xi16",
+            "--fs", fs_arg,
+            "-m", f"{args.lat},{args.lon},{args.alt}",
+            "--max-pos-error", str(args.max_pos_error),
+        ] + mode_args
+        override_cmd = override_base + ["-o", str(override_result),
                                         "--no-tropo", "--no-iono"]
         print("receiver (no-atmos):", " ".join(override_cmd))
         run(override_cmd, work / "recv_override.log",
