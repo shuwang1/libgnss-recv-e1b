@@ -419,7 +419,7 @@ int e1b_pvt_engine_solve_epoch(
         s3_fix.nav_source            = GNSS_NAV_SOURCE_ALMANAC;
         s3_fix.estimator             = det.smoothing_applied ? GNSS_ESTIMATOR_HATCH_WLS : GNSS_ESTIMATOR_WLS;
         s3_fix.smoothing_applied     = det.smoothing_applied ? GNSS_SMOOTHING_HATCH : GNSS_SMOOTHING_NONE;
-        s3_fix.input_mode            = (rx->cfg.path && strcmp(rx->cfg.path, "-") == 0)
+        s3_fix.input_mode            = rx->rec.is_pipe
                                      ? GNSS_INPUT_MODE_PIPE : GNSS_INPUT_MODE_FILE_REPLAY;
         s3_fix.aiding_flags          = aiding_flags;
         s3_fix.ever_aided            = 1u;

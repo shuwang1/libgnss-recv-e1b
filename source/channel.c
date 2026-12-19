@@ -25,7 +25,7 @@ static double dll_tau(double disc_gain) { return 0.25 / (B_DLL * disc_gain); }
 
 static int e1b_channel_init_common(E1B_Channel_t *ch, int prn, double fs, double fi,
                                    bool invert_spectrum, bool verbose, int loop_filter,
-                                   bool alloc_acq)
+                                   bool alloc_acq, e1b_modulation_t modulation)
 {
     memset(ch, 0, sizeof(*ch));
     if (e1b_signal_e1b_init(&ch->sig, prn) != 0)
@@ -35,6 +35,7 @@ static int e1b_channel_init_common(E1B_Channel_t *ch, int prn, double fs, double
     ch->fs = fs;
     ch->fi = fi;
     ch->invert_spectrum = invert_spectrum;
+    ch->modulation = modulation;
     ch->verbose = verbose;
     ch->code_sec = E1B_E1_CODE_PERIOD;
     ch->code_len = E1B_E1_CODE_LEN;
@@ -77,17 +78,46 @@ static int e1b_channel_init_common(E1B_Channel_t *ch, int prn, double fs, double
         free(rc);
     }
 
-    size_t code_words = ((size_t)ch->code_len + 31) / 32;
+    /* The frozen correlator truncates fractional code phases to a bit index.
+     * Use fine replicas (256 bits per BOC(1,1) subchip; 384 for CBOC so
+     * each 1/12-chip BOC(6,1) cell is an integer 64 bits) to keep that
+     * truncation bias well below the carrier wavelength. */
+    int oversample = (modulation == E1B_MOD_CBOC) ? 384 : 256;
+    size_t replica_len = (size_t)ch->code_len * (size_t)oversample;
+    size_t code_words = (replica_len + 31) / 32;
     ch->trk.prn_code_bits = (uint32_t *)calloc(code_words, sizeof(uint32_t));
     if (!ch->trk.prn_code_bits)
         goto fail;
-    /* Bit-pack the ±1 BOC replica for the libgnss-util correlator
-     * (bit=1 -> +1, bit=0 -> -1, same convention as mix_bit_code). */
-    for (int i = 0; i < ch->code_len; i++)
-        if (ch->sig.code[i] > 0)
-            ch->trk.prn_code_bits[i >> 5] |= 1u << (i & 31);
+    for (int i = 0; i < ch->code_len; i++) {
+        if (ch->sig.code[i] > 0) {
+            for (int k = 0; k < oversample; k++) {
+                size_t b = (size_t)i * (size_t)oversample + (size_t)k;
+                ch->trk.prn_code_bits[b >> 5] |= 1u << (b & 31);
+            }
+        }
+    }
+    if (modulation == E1B_MOD_CBOC) {
+        ch->trk.prn_code_bits_61 = (uint32_t *)calloc(code_words, sizeof(uint32_t));
+        if (!ch->trk.prn_code_bits_61)
+            goto fail;
+        const int bits_per_chip = 2 * oversample;
+        const int bits_per_sub = bits_per_chip / 12;
+        for (int chip = 0; chip < E1B_E1_PRIMARY_LEN; chip++) {
+            int c = ch->sig.code[2 * chip];
+            for (int sub = 0; sub < 12; sub++) {
+                if ((sub & 1) ? (-c < 0) : (c < 0))
+                    continue;
+                size_t b0 = (size_t)chip * (size_t)bits_per_chip +
+                            (size_t)sub * (size_t)bits_per_sub;
+                for (int k = 0; k < bits_per_sub; k++) {
+                    size_t b = b0 + (size_t)k;
+                    ch->trk.prn_code_bits_61[b >> 5] |= 1u << (b & 31);
+                }
+            }
+        }
+    }
 
-    ch->trk.corr.code_len_chip = ch->code_len;
+    ch->trk.corr.code_len_chip = (int)replica_len;
     ch->trk.corr.code = ch->trk.prn_code_bits;
 
     e1b_inav_init(&ch->nav, prn);
@@ -103,13 +133,31 @@ fail:
 int e1b_channel_init(E1B_Channel_t *ch, int prn, double fs, double fi,
                     bool invert_spectrum, bool verbose, int loop_filter)
 {
-    return e1b_channel_init_common(ch, prn, fs, fi, invert_spectrum, verbose, loop_filter, true);
+    return e1b_channel_init_common(ch, prn, fs, fi, invert_spectrum, verbose,
+                                   loop_filter, true, E1B_MOD_BOC11);
+}
+
+int e1b_channel_init_ex(E1B_Channel_t *ch, int prn, double fs, double fi,
+                        bool invert_spectrum, bool verbose, int loop_filter,
+                        e1b_modulation_t modulation)
+{
+    return e1b_channel_init_common(ch, prn, fs, fi, invert_spectrum, verbose,
+                                   loop_filter, true, modulation);
 }
 
 int e1b_channel_init_tracking_only(E1B_Channel_t *ch, int prn, double fs, double fi,
                                    bool invert_spectrum, bool verbose, int loop_filter)
 {
-    return e1b_channel_init_common(ch, prn, fs, fi, invert_spectrum, verbose, loop_filter, false);
+    return e1b_channel_init_common(ch, prn, fs, fi, invert_spectrum, verbose,
+                                   loop_filter, false, E1B_MOD_BOC11);
+}
+
+int e1b_channel_init_tracking_only_ex(E1B_Channel_t *ch, int prn, double fs, double fi,
+                                      bool invert_spectrum, bool verbose, int loop_filter,
+                                      e1b_modulation_t modulation)
+{
+    return e1b_channel_init_common(ch, prn, fs, fi, invert_spectrum, verbose,
+                                   loop_filter, false, modulation);
 }
 
 void e1b_channel_free(E1B_Channel_t *ch)
@@ -120,6 +168,8 @@ void e1b_channel_free(E1B_Channel_t *ch)
     }
     free(ch->trk.prn_code_bits);
     ch->trk.prn_code_bits = NULL;
+    free(ch->trk.prn_code_bits_61);
+    ch->trk.prn_code_bits_61 = NULL;
 }
 
 /* === state queries === */

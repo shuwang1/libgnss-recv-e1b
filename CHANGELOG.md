@@ -1,5 +1,20 @@
 # Changelog — libgnss-recv-e1b
 
+## 2026-12-18 — Phase 4-5 E1-B closed-loop qualification
+
+- **When:** 2026-12-18
+- **Where:** `libgnss-recv-e1b` branch `qualify/deps-e1b-integration`
+  - Pins unchanged and frozen: `libgnss-codes` `8f7c3278`, `libgnss-coding` `ee9010ba`, `libgnss-ephemeris` `ab311054`, `libgnss-util` `cbb70c3f`, `pffft` `fbe9c2b9`; `libgnss-channels` remains `35dda006`.
+  - `source/channel.c`, `include/channel.h`: CBOC data replica split into BOC(1,1) and BOC(6,1) tables with 384-bit/subchip resolution, modulation-aware initialization, and cleanup.
+  - `source/phy/tracking.c`: composite alpha/beta CBOC correlation, scaled early/late spacing, nominal-rate correlator with epoch code-phase extrapolation (`measurement_clock_from_tracker`), weak-prompt PLL hold with sustained 12-period deep-fade coasting, E/L symbol recovery on sampled BOC(1,1) prompt nulls, low-rate CBOC fade-loss suppression, and early half-rate consistency correction that invalidates an affected I/NAV page part.
+  - `source/e1b_statemachine.c`, `source/pvt_engine.c`, `source/receiver_output.c`, `include/inav.h`, `source/mac/inav.c`: cold-start high-PDOP deferral, 2x code-variance weighting, `crc_fail_after_ok`, and true pipe-mode provenance.
+  - `examples/main-cli.c`, `include/receiver.h`, `include/recording.h`, `source/recording.c`: `--modulation`, SigMF auto-detection, and non-seekable pipe handling.
+  - `tests/unit/test_inav.c`, `tests/unit/test_pvt_engine.c`, `tests/unit/test_recording.c`, `tests/validation/validate_e1b_gen_to_recv_e2e.py`: regressions for the new counters, pipe provenance, FIFO streaming, and `--mode`/S3 validation.
+- **Who:** Shu Wang
+- **What:** Qualified the upgraded receiver against `libgnss-gen-l1` across the Phase 4 nine-case matrix, fixed early half-rate false-lock and sustained-fade tracking regressions, and recorded Phase 5 Release/sanitizer evidence in `README.md`.
+- **Results:** Phase 4 nine-case matrix `9/9` passed with `0.1654–0.9644 m` per-epoch mean 3D error and `0.1209–0.9384 m` mean-ECEF error, 5–9 tracked/decoded PRNs, 28–30 fixes, `0` CRC failures after first valid word, and clean zero-flag S3 provenance; Feb-2022 atmospheric override shifted the converged solution by `12.1204 m` (`17.3441 m` 3D error vs `0.7680 m` normal). Receiver-side harness `4/4` passed (`0.7539–6.7353 m`, 23 fixes each, S3 failures `0`). Receiver Release CTest `27/27` (`287.68 s`); generator Release CTest `69/69` (`1611.83 s`); receiver sanitizer CTest `27/27` (`789.39 s`); generator sanitizer full run `67/69` (`3605.58 s`, tests 59–60 stale-preflight rerun `208.32 s` passed); direct sanitizer E2E `0.6666 m` per-epoch / `0.6112 m` mean-ECEF (`409.85 s`).
+- **Boundary:** Local commit only; no remote push, merge, or promotion to `main`.
+
 ## 2026-12-17 — Remove Bitbucket Pipelines from qualification branch
 
 - **When:** 2026-12-17

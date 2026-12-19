@@ -23,6 +23,7 @@ typedef struct {
     e1b_iq_format_t fmt;
     double fs;
     double fi;
+    e1b_modulation_t modulation;
     bool invert_spectrum;
     int prns[64];
     int n_prns;

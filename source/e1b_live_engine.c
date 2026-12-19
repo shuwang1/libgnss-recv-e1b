@@ -1085,12 +1085,12 @@ static void write_live_json_summary(
         double t_tx = 0.0; uint32_t wk = 0;
         bool has_tx = sv_t_tx(c, &t_tx, &wk);
         fprintf(jf, "    {\"prn\": %d, \"tracking\": %s, \"locks\": %lu, \"cn0\": %.1f, \"peak_cn0\": %.1f, "
-                    "\"doppler_hz\": %.1f, \"words_ok\": %lu, \"crc_ok\": %lu, \"crc_fail\": %lu, "
+                    "\"doppler_hz\": %.1f, \"words_ok\": %lu, \"crc_ok\": %lu, \"crc_fail\": %lu, \"crc_fail_after_ok\": %lu, "
                     "\"eph_valid\": %s, \"healthy\": %s, \"iodnav\": %u, \"week\": %u, \"tow\": %u, "
                     "\"svhlth\": %u, \"dvs\": %u, \"bgd_e5b\": %.6e, \"has_anchor\": %s, \"t_tx_week\": %u, \"t_tx_tow\": %.6f}",
                 c->prn, e1b_channel_is_tracking(c) ? "true" : "false",
                 c->locks, c->trk.cn0, c->peak_cn0, c->trk.doppler_hz,
-                c->nav.words_ok, c->nav.crc_ok, c->nav.crc_fail,
+                c->nav.words_ok, c->nav.crc_ok, c->nav.crc_fail, c->nav.crc_fail_after_ok,
                 e1b_ephemeris_is_valid(e) ? "true" : "false",
                 e1b_channel_is_healthy_for_pvt(c) ? "true" : "false",
                 (unsigned)e->iode, (unsigned)e->toe.week, (unsigned)e->tow,
