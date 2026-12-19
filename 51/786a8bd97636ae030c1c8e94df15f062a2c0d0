@@ -1,0 +1,21 @@
+source/mac/inav.c
+  s_a3db2638615331::t_1eae0ea355efc2 292-293
+source/phy/tracking.c
+  s_a3db2638615331::t_5b0966f3eddb45 24,35-38,90-91,166-199,202-203,220-231,236-240,246-260,339-340,384-389,391-392,396,398,434,443,450,453,479-480,482,484,503-504,531-536,543-569,573,576-578,581-582,586-613,616-618,625-626,640,676-682
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "51786a8bd97636ae030c1c8e94df15f062a2c0d0",
+  "prompts": {},
+  "sessions": {
+    "s_a3db2638615331": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22f49-563c-7dc3-819e-8e7706605506",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
