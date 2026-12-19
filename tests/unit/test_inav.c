@@ -209,6 +209,7 @@ void test_nav_health_counters_on_a_valid_page(void) {
     TEST_ASSERT_EQUAL_UINT(1, nav.crc_attempts);
     TEST_ASSERT_EQUAL_UINT(1, nav.crc_ok);
     TEST_ASSERT_EQUAL_UINT(0, nav.crc_fail);
+    TEST_ASSERT_EQUAL_UINT(0, nav.crc_fail_after_ok);
     TEST_ASSERT_EQUAL_UINT(nav.words_ok, nav.crc_ok); /* documented invariant */
 }
 
@@ -236,6 +237,26 @@ void test_nav_health_counters_explain_a_corrupted_page(void) {
     TEST_ASSERT_TRUE(nav.preamble_hits > 0);
     /* the counters must name the stage that failed, not just record nothing */
     TEST_ASSERT_TRUE(nav.crc_fail > 0 || nav.parts_odd_orphan > 0);
+}
+
+void test_nav_health_crc_failure_after_valid_word(void) {
+    e1b_inav_t nav;
+    uint8_t page[500];
+    nav_health_fixture(&nav, page);
+
+    for (int i = 0; i < 500; i++)
+        e1b_inav_feed(&nav, page[i] ? 1.0 : -1.0, 1.0 + i * 4e-3, 0.0);
+    TEST_ASSERT_EQUAL_UINT(1, nav.crc_ok);
+
+    for (int part = 0; part < 2; part++)
+        for (int k = 12; k < 250; k += 3)
+            page[part * 250 + k] ^= 1;
+    for (int i = 0; i < 500; i++)
+        e1b_inav_feed(&nav, page[i] ? 1.0 : -1.0, 3.0 + i * 4e-3, 0.0);
+
+    TEST_ASSERT_EQUAL_UINT(1, nav.crc_ok);
+    TEST_ASSERT_TRUE(nav.crc_fail > 0);
+    TEST_ASSERT_EQUAL_UINT(nav.crc_fail, nav.crc_fail_after_ok);
 }
 
 /* Control arm for the spacing statistic. A stream with no I/NAV in it still
@@ -279,5 +300,6 @@ int main(void) {
     RUN_TEST(test_encode_decode_word_roundtrip);
     RUN_TEST(test_nav_health_counters_on_a_valid_page);
     RUN_TEST(test_nav_health_counters_explain_a_corrupted_page);
+    RUN_TEST(test_nav_health_crc_failure_after_valid_word);
     return UNITY_END();
 }

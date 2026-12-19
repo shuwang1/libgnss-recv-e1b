@@ -319,4 +319,32 @@ Every case tracked and decoded PRNs `[2, 3, 7, 13, 25, 26]`, and every zero-flag
 
 ---
 
+## 2026-12-18 Phase 4-5 E1-B Closed-Loop Qualification (gen-l1 -> recv-e1b)
+
+- **Receiver parity changes:**
+  - Added CBOC(6,1,1/11) composite data correlation (`alpha BOC(1,1) + beta BOC(6,1)`), fine bit-packed replicas (256 bits per BOC subchip; 384 per CBOC subchip), and SigMF modulation auto-detection with explicit `--modulation boc11|cboc|auto`.
+  - Preserved the nominal per-sample code rate in the correlator so the sampled square-wave replica retains a sub-sample timing slope at low samples-per-chip; measurement code phase is extrapolated from the integration midpoint to the epoch with `measurement_clock_from_tracker()`.
+  - Kept the PLL through deep prompt fades with a settled prompt-power guard, recovered sampled BOC(1,1) symbols from the stronger E/L tap during prompt nulls, suppressed low-rate CBOC fade-loss drops, and extended sustained deep-fade coasting to 12 code periods.
+  - Added early half-rate false-lock detection (`HALF_RATE_EARLY_WINDOW = 1.0 s`) with Doppler correction and I/NAV partial-page invalidation, kept `crc_fail_after_ok`, made FIFO/stdin replays non-seekable pipe streams reporting `input_mode=pipe`, and deferred up to two cold-start high-PDOP epochs until healthy channels finish Word 5.
+  - Added the dedicated nine-case qualification harness `../libgnss-gen-l1/validations/validate_gen_l1_to_recv_e1b_e2e.py` covering BOC(1,1)/CBOC, ci16/ci8/cu8, post-proc/realtime/VITA-49 UDP-to-FIFO, truth/blind, atmospheric override, and noiseless `< 0.50 m` cases.
+- **Receiver-side harness:** `tests/validation/validate_e1b_gen_to_recv_e2e.py` passed **4/4** combinations against `libgnss-gen-l1` and the promoted sibling `libgnss-gen-e1b`: gen-l1 BOC(1,1) `1.2521 m` (7 tracked / 8 eph, 131 CRC words), gen-e1b BOC(1,1) `4.6902 m` (6 / 6, 104 words), gen-l1 CBOC `0.7539 m` (7 / 8, 130 words), and gen-e1b CBOC `6.7353 m` under its default `15.0 m` gate (6 / 6, 104 words). Each run produced 23 fixes, 23/0 zero-flag S3 provenance records/failures, and a distinct no-atmosphere solution (mean shift `9.765–15.802 m`).
+- **Phase 4 nine-case matrix:** `validations/validate_gen_l1_to_recv_e1b_e2e.py` passed **9/9** cases (45 s, 30/30 fixes except 28/28 for the 2.560 MS/s and Feb-2022 cases; all `crc_fail_after_ok == 0`, all `aiding_flags == 0`, `ever_aided == false`, `autonomous_eligible == true`, `nav_source == same_session_rf`). The Feb-2022 atmospheric-override control shifted the converged solution by `12.1204 m` (`17.3441 m` 3D error vs `0.7680 m` normal); the noiseless case achieved `0.1654 m` per-epoch / `0.1209 m` mean-ECEF.
+
+| Matrix case | Mode / modulation / format | Tracked / eph | CRC after ok | Fixes | Per-epoch / mean-ECEF 3D | Truth gate | S3 rows / failures |
+|---|---|---|---:|---:|---:|---|---:|
+| `postproc_4092_boc11_ci16_true` | post-proc / BOC(1,1) / ci16 | 9 / 9 | 0 | 30 | 0.6666 m / 0.6112 m | PASS | 30 / 0 |
+| `realtime_4092_boc11_ci8_blind` | realtime / BOC(1,1) / ci8 | 9 / 9 | 0 | 30 | 0.6298 m / 0.4781 m | blind | 30 / 0 |
+| `postproc_8192_cboc_ci16_true` | post-proc / CBOC / ci16 | 9 / 9 | 0 | 30 | 0.4924 m / 0.4773 m | PASS | 30 / 0 |
+| `realtime_8192_cboc_ci8_blind` | realtime / CBOC / ci8 | 9 / 9 | 0 | 30 | 0.4893 m / 0.4731 m | blind | 30 / 0 |
+| `realtime_2560_boc11_cu8_blind` | realtime / BOC(1,1) / cu8 | 9 / 9 | 0 | 28 | 0.6717 m / 0.6337 m | blind | 28 / 0 |
+| `realtime_4092_cboc_sfo_true` | realtime / CBOC / ci8, San Francisco | 5 / 5 | 0 | 30 | 0.9644 m / 0.9384 m | PASS | 30 / 0 |
+| `postproc_8192_cboc_feb2022_true` | post-proc / CBOC / ci16, Feb-2022 | 7 / 8 | 0 | 28 | 0.7680 m / 0.7513 m | PASS | 28 / 0 |
+| `postproc_4092_cboc_noiseless_true` | post-proc / CBOC / ci16, `-n 0` | 9 / 9 | 0 | 30 | 0.1654 m / 0.1209 m | PASS | 30 / 0 |
+| `vita49_udp_4092_cboc_pipe_blind` | realtime / VITA-49 UDP-to-FIFO / ci8 | 9 / 9 | 0 | 30 | 0.5615 m / 0.5470 m | blind | 30 / 0 |
+
+- **Release evidence:** receiver Release CTest **27/27 passed** (`0` failed, `287.68 s`). Generator Release CTest **69/69 passed** (`0` failed, `1611.83 s`), including `l1c_pvt_e2e_qualification` (`502.31 s`) and `e1b_pvt_e2e_qualification` (`853.88 s`).
+- **Sanitizer and direct sanitizer E2E evidence:** receiver sanitizer CTest **27/27 passed** (Debug ASan + LSan + UBSan + `float-cast-overflow`, `-fno-sanitize-recover=all -g -O1`, `0` failed, `789.39 s`). Generator sanitizer CTest passed all 69 tests: the full run passed 67/69 in `3605.58 s` with both slow E2E matrices green (`l1c_pvt_e2e_qualification` `868.80 s`, `e1b_pvt_e2e_qualification` `2458.92 s`), while tests 59 and 60 failed only their stale-Release-binary preflight after the mid-run Release rebuild and passed on rerun (`208.32 s`). Direct sanitizer `gen-l1-signals -> libgnss-recv-e1b-cli` E2E: `postproc_4092_boc11_ci16_true` PASS, `0.6666 m` per-epoch / `0.6112 m` mean-ECEF, 30 fixes, 9/9 ephemerides, `crc_fail_after_ok == 0`, `409.85 s`.
+
+---
+
 ## 2026-11-27 Integration, S3 Truth Isolation & `libgnss-util@188a2a6` Update

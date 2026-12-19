@@ -83,6 +83,7 @@ typedef struct {
     unsigned long crc_attempts;     /* 228-bit pages formed and CRC-checked   */
     unsigned long crc_ok;           /* CRC matched                            */
     unsigned long crc_fail;         /* CRC mismatched                         */
+    unsigned long crc_fail_after_ok;/* CRC failed after first CRC-valid word  */
 
     /* Symbol index (n_seen) at each preamble hit, in order. A 10-symbol match
      * has a ~4 x 2^-10 false-alarm rate per tested window position, so a hit

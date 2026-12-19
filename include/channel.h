@@ -22,6 +22,11 @@
 
 typedef enum { E1B_ST_IDLE = 0, E1B_ST_ACQ, E1B_ST_TRACK } e1b_state_t;
 
+typedef enum {
+    E1B_MOD_BOC11 = 0,
+    E1B_MOD_CBOC = 1
+} e1b_modulation_t;
+
 /** @brief Loop filter type selection for E1B tracking loops. */
 typedef enum {
     E1B_LOOP_FILTER_DEFAULT = 0, /**< Current implementation (K&H PLL + custom PI rate-trim DLL) */
@@ -83,6 +88,7 @@ typedef struct {
 typedef struct {
     
     uint32_t *prn_code_bits;   /* bit-packed ±1 BOC replica (code_len bits) */
+    uint32_t *prn_code_bits_61;/* bit-packed ±1 BOC(6,1) replica for CBOC   */
     Correlator_t corr;         /* fused carrier+code P/E/L/noise correlator */
     double doppler_hz;
     double code_off_sec;
@@ -92,6 +98,8 @@ typedef struct {
     double accum_doppler_cyc;
     double phi;
     double err_phase;
+    double mean_prompt_pwr;
+    unsigned weak_prompt_streak;
     double err_code_prev_kh;   /* F05: previous KH DLL code error [s] — the
                                 * dll_2nd_order_nco() filter needs [prev, curr]
                                 * history; reset in e1b_tracking_init(). */
@@ -119,6 +127,7 @@ typedef struct {
     e1b_signal_e1b_t sig;
     double fc, fs, fi;
     bool invert_spectrum;
+    e1b_modulation_t modulation;
 
     double code_sec;       /* 4e-3                                          */
     int code_len;          /* 8184 BOC sub-chips                            */
@@ -162,11 +171,18 @@ typedef struct {
 /* Initialize a channel for `prn` at the given front-end params. Returns 0/-1. */
 int e1b_channel_init(E1B_Channel_t *ch, int prn, double fs, double fi,
                     bool invert_spectrum, bool verbose, int loop_filter);
+/* Same as e1b_channel_init with an explicit E1-B modulation type. */
+int e1b_channel_init_ex(E1B_Channel_t *ch, int prn, double fs, double fi,
+                        bool invert_spectrum, bool verbose, int loop_filter,
+                        e1b_modulation_t modulation);
 /* Initialize a lightweight tracking+I/NAV channel without allocating the
  * 18.75 MiB per-channel 480-bin acquisition workspace (used by decoupled live
  * acquisition engines). Returns 0/-1. */
 int e1b_channel_init_tracking_only(E1B_Channel_t *ch, int prn, double fs, double fi,
                                    bool invert_spectrum, bool verbose, int loop_filter);
+int e1b_channel_init_tracking_only_ex(E1B_Channel_t *ch, int prn, double fs, double fi,
+                                      bool invert_spectrum, bool verbose, int loop_filter,
+                                      e1b_modulation_t modulation);
 void e1b_channel_free(E1B_Channel_t *ch);
 
 /* Process one 2-code-period window (2*code_sp samples) at stream time ts_sec. */

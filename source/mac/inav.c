@@ -289,6 +289,8 @@ static int assemble(e1b_inav_t *nav, const uint8_t *frame114, e1b_inav_word_t *o
     nav->crc_attempts++;
     if (crc24_calcq_bits(page, 196) != bits_to_u32(&page[196], 24)) {
         nav->crc_fail++;
+        if (nav->crc_ok > 0)
+            nav->crc_fail_after_ok++;
         return 0;
     }
     nav->crc_ok++;

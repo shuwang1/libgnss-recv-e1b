@@ -31,6 +31,9 @@ def parse_args():
         "RECV_CLI", str(repo / "build/libgnss-recv-e1b-cli"))
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--gen", default=default_gen)
+    p.add_argument("--generator-kind", choices=["auto", "gen-l1", "gen-e1b"],
+                   default="auto",
+                   help="Generator CLI flavor; auto infers gen-l1-signals as gen-l1")
     p.add_argument("--recv", default=default_recv)
     p.add_argument("--rinex", default=str(
         gnss_root / "libgnss-gen-e1b/data/rinex_files/20feb2022.rnx"))
@@ -42,6 +45,9 @@ def parse_args():
     p.add_argument("--lat", type=float, default=35.6674)
     p.add_argument("--lon", type=float, default=139.7917)
     p.add_argument("--alt", type=float, default=100.0)
+    p.add_argument("--start-time", default="2022/02/19,22:00:00")
+    p.add_argument("--cn0", type=float, default=45.0,
+                   help="gen-l1-signals calibrated C/N0 in dB-Hz (passed as -n)")
     p.add_argument("--max-pos-error", type=float, default=None,
                    help="truth gate in meters (default: 15 m for >=35 s, 45 m shorter)")
     p.add_argument("--mode", choices=["post-proc", "realtime"], default=None,
@@ -83,6 +89,12 @@ def check_navigation(data, min_words=10):
         failures.append(f"CRC-valid words {words} < {min_words}")
     if len(fixes) < 5:
         failures.append(f"PVT fixes {len(fixes)} < 5")
+    crc_after_ok = 0
+    for s in data.get("sats", []):
+        nh = s.get("nav_health") or {}
+        crc_after_ok += int(nh.get("crc_fail_after_ok", 0))
+    if crc_after_ok != 0:
+        failures.append(f"CRC failures after first valid word {crc_after_ok} != 0")
     return tracked, valid_eph, words, fixes, failures
 
 
@@ -138,6 +150,13 @@ def main():
     args = parse_args()
     if args.fs is None:
         args.fs = 8192000 if args.cboc else 4092000
+    generator_kind = args.generator_kind
+    if generator_kind == "auto":
+        generator_kind = "gen-l1" if Path(args.gen).name == "gen-l1-signals" else "gen-e1b"
+    if args.tmp_root is None:
+        repo_build = Path(__file__).resolve().parents[2] / "build"
+        if repo_build.is_dir():
+            args.tmp_root = str(repo_build)
     if args.max_pos_error is None:
         args.max_pos_error = 15.0 if args.duration >= 35 else 45.0
     for path in (args.gen, args.recv, args.rinex):
@@ -160,11 +179,15 @@ def main():
             "-d", str(args.duration),
             "-s", str(args.fs),
             "-l", f"{args.lat},{args.lon},{args.alt}",
-            "-t", "2022/02/19,22:00:00",
+            "-t", args.start_time,
             "--cboc" if args.cboc else "--boc11",
             "-b", "16",
             "-E", "5",
         ]
+        if generator_kind == "gen-l1":
+            gen_cmd += ["--e1b", "--format", "ci16",
+                        "--cn0-ref", "composite",
+                        "-n", f"{args.cn0:g}"]
         if args.cboc:
             gen_cmd.append("--force-cboc")
         print("generator:", " ".join(gen_cmd))

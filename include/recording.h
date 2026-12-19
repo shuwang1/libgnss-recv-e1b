@@ -33,8 +33,9 @@ typedef struct {
     FILE *fp;
     e1b_iq_format_t fmt;
     double fs;             /* sample rate (Hz)                          */
-    double total_sec;      /* recording duration                        */
+    double total_sec;      /* recording duration (0 for non-seekable streams) */
     long pos_samples;      /* current read position, in samples (-1 = unknown) */
+    bool is_pipe;          /* stdin/FIFO/non-seekable stream, not a regular file */
     uint8_t *read_buf;     /* reusable byte read buffer */
     size_t read_buf_cap;   /* capacity of read_buf in bytes */
     bool remove_dc;        /* enable DC offset removal */
