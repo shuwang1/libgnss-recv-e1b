@@ -121,8 +121,11 @@ void e1b_receiver_report_json(const e1b_receiver_t *rx, FILE *out)
             fprintf(out, "        \"cuc\": %.6e, \"cus\": %.6e, \"crc\": %.4f, \"crs\": %.4f, "
                          "\"cic\": %.6e, \"cis\": %.6e,\n",
                     e->cuc, e->cus, e->crc, e->crs, e->cic, e->cis);
-            fprintf(out, "        \"af0\": %.12e, \"af1\": %.12e, \"af2\": %.6e, \"bgd\": %.6e, \"bgd_e5a\": %.6e, \"bgd_e5b\": %.6e }",
+            fprintf(out, "        \"af0\": %.12e, \"af1\": %.12e, \"af2\": %.6e, \"bgd\": %.6e, \"bgd_e5a\": %.6e, \"bgd_e5b\": %.6e,\n",
                     e->af[0], e->af[1], e->af[2], e->tgd[1], e->tgd[0], e->tgd[1]);
+            fprintf(out, "        \"gal_iono_valid\": %s, \"ai0\": %.12e, \"ai1\": %.12e, \"ai2\": %.12e, \"iono_storm\": %u }",
+                    e->gal_iono_valid ? "true" : "false",
+                    e->ai0, e->ai1, e->ai2, (unsigned)e->iono_storm);
         } else {
             fprintf(out, ",\n      \"ephemeris\": { \"valid\": false }");
         }
