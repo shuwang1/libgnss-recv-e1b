@@ -1,0 +1,42 @@
+CMakeLists.txt
+  h_7460ec9263103f 103
+examples/main-cli.c
+  h_7460ec9263103f 20,349
+include/ephemeris.h
+  h_7460ec9263103f 21-31
+include/sigmf_meta.h
+  h_7460ec9263103f 1-11
+include/tracking.h
+  h_7460ec9263103f 24-29
+source/e1b_live_engine.c
+  h_7460ec9263103f 1805,1851
+source/e1b_statemachine.c
+  h_7460ec9263103f 545,590,650
+source/mac/ephemeris.c
+  h_7460ec9263103f 2,31-51
+source/phy/tracking.c
+  h_7460ec9263103f 487-496,558-560,563,568-570
+source/receiver_output.c
+  h_7460ec9263103f 70-71
+source/sigmf_meta.c
+  h_7460ec9263103f 1-90
+tests/unit/test_ephemeris.c
+  h_7460ec9263103f 97-133,145
+tests/unit/test_recording.c
+  h_7460ec9263103f 152-192,202
+tests/unit/test_sigmf_meta.c
+  h_7460ec9263103f 1-82
+tests/unit/test_tracking_kh_dll.c
+  h_7460ec9263103f 254-266,274
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d344ad5d68245bee8692794bcb18ecece55838c0",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
