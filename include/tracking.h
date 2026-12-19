@@ -21,4 +21,10 @@ void e1b_tracking_process(
 /* Coast carrier and code NCOs across dropped sample blocks in realtime mode */
 void e1b_tracking_coast( E1B_Channel_t *ch, uint64_t dropped_samples );
 
+/* True when at least one correlator tap (prompt, or E/L for sampled BOC(1,1))
+ * retains power above the deep-fade floor relative to mean_prompt_pwr. */
+bool e1b_tracking_fade_tap_holds_power(bool cboc, double prompt_pwr,
+                                       double e_pwr, double l_pwr,
+                                       double mean_prompt_pwr);
+
 #endif /* E1B_TRACKING_H */

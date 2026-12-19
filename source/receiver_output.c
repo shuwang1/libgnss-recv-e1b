@@ -67,6 +67,8 @@ void e1b_receiver_report_json(const e1b_receiver_t *rx, FILE *out)
         fprintf(out, "  \"truth_3d_error_m\": %.4f,\n  \"truth_gate_pass\": %s,\n",
                 rx->truth_3d_error, rx->truth_pass ? "true" : "false");
     }
+    fprintf(out, "  \"s3_receipt_complete\": %s,\n",
+            rx->s3_receipt_complete ? "true" : "false");
     fprintf(out, "  \"data_sec\": %.3f,\n  \"sats\": [\n", rx->data_sec);
     bool first = true;
     for (int i = 0; i < rx->n_chans; i++) {

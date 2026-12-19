@@ -1802,6 +1802,7 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
                     if (!e1b_channel_is_tracking(c) || !e1b_channel_is_healthy_for_pvt(c)) continue;
                     double t_tx = 0.0; uint32_t wk = 0;
                     if (!sv_t_tx(c, &t_tx, &wk)) continue;
+                    if (!e1b_ephemeris_age_acceptable(&c->nav.eph, wk, t_tx)) continue;
                     if (gst_week_anchor == 0 && wk != 0) gst_week_anchor = wk;
                     if (!nequick_found && c->nav.eph.gal_iono_valid) {
                         double ai[3] = { c->nav.eph.ai0, c->nav.eph.ai1, c->nav.eph.ai2 };
@@ -1847,6 +1848,7 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
                         if (!e1b_channel_is_tracking(c) || !e1b_channel_is_healthy_for_pvt(c)) continue;
                         double t_tx = 0.0; uint32_t wk = 0;
                         if (!sv_t_tx(c, &t_tx, &wk)) continue;
+                        if (!e1b_ephemeris_age_acceptable(&c->nav.eph, wk, t_tx)) continue;
 
                         gal_satpos_t satpos;
                         if (predict_galileo_satellite_position(t_tx, c->prn, &c->nav.eph, &satpos) != 0) continue;

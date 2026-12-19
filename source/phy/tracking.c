@@ -484,6 +484,16 @@ static bool monitor_code_carrier_consistency (
     return false;
 }
 
+bool e1b_tracking_fade_tap_holds_power(bool cboc, double prompt_pwr,
+                                       double e_pwr, double l_pwr,
+                                       double mean_prompt_pwr)
+{
+    double tap_max_pwr = prompt_pwr;
+    if (!cboc)
+        tap_max_pwr = fmax(prompt_pwr, fmax(e_pwr, l_pwr));
+    return tap_max_pwr >= DEEP_FADE_POWER_RATIO * mean_prompt_pwr;
+}
+
 void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
 {
     E1B_Tracking_t *trk = &ch->trk;
@@ -545,16 +555,19 @@ void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
      * smoother. Sampled BOC(1,1) also nulls the prompt for one or two periods
      * when a subcarrier edge crosses the sample grid; one of the one-sample
      * E/L taps still aligns, so recover the I/NAV symbol from it and only
-     * treat a sustained fade as loss. Low-rate CBOC keeps the old continuous
-     * prompt feed and suppresses fade-loss drops so its smoother is not reset
-     * by grid-chatter nulls. */
+     * treat a sustained fade as loss when neither tap retains power. Low-rate
+     * CBOC keeps the old continuous prompt feed and suppresses fade-loss drops
+     * so its smoother is not reset by grid-chatter nulls. */
     bool cboc = ch->modulation == E1B_MOD_CBOC;
     double prompt_pwr = cd_norm_sqr(p);
+    double e_pwr = cd_norm_sqr(e), l_pwr = cd_norm_sqr(l);
     if (trk->mean_prompt_pwr <= 0.0) trk->mean_prompt_pwr = prompt_pwr;
     bool weak_prompt = trk_elapsed(trk, code_sec) >= T_PLL_SETTLE &&
                        prompt_pwr < 0.25 * trk->mean_prompt_pwr;
     bool deep_fade = weak_prompt &&
-                     prompt_pwr < DEEP_FADE_POWER_RATIO * trk->mean_prompt_pwr;
+                     !e1b_tracking_fade_tap_holds_power(cboc, prompt_pwr, e_pwr,
+                                                         l_pwr,
+                                                         trk->mean_prompt_pwr);
     if (deep_fade)
         trk->weak_prompt_streak++;
     else
@@ -597,7 +610,6 @@ void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
         } else {
             double nav_re = creal(p);
             if (weak_prompt) {
-                double e_pwr = cd_norm_sqr(e), l_pwr = cd_norm_sqr(l);
                 double tap_floor = 0.25 * trk->mean_prompt_pwr;
                 if (e_pwr >= l_pwr && e_pwr > tap_floor)
                     nav_re = creal(e);

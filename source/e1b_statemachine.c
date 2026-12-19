@@ -542,6 +542,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                 if (!e1b_channel_is_tracking(c) || !e1b_channel_is_healthy_for_pvt(c)) continue;
                 double t_tx = 0.0; uint32_t week = 0;
                 if (!sv_t_tx(c, &t_tx, &week)) continue;
+                if (!e1b_ephemeris_age_acceptable(&c->nav.eph, week, t_tx)) continue;
                 if (gst_week_anchor == 0 && week != 0) gst_week_anchor = week;
                 if (!nequick_found && c->nav.eph.gal_iono_valid) {
                     double ai[3] = { c->nav.eph.ai0, c->nav.eph.ai1, c->nav.eph.ai2 };
@@ -586,6 +587,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                     if (!e1b_channel_is_tracking(c) || !e1b_channel_is_healthy_for_pvt(c)) continue;
                     double t_tx = 0.0; uint32_t week = 0;
                     if (!sv_t_tx(c, &t_tx, &week)) continue;
+                    if (!e1b_ephemeris_age_acceptable(&c->nav.eph, week, t_tx)) continue;
 
                     gal_satpos_t satpos;
                     if (predict_galileo_satellite_position(t_tx, c->prn, &c->nav.eph, &satpos) != 0) continue;
@@ -645,6 +647,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                             if (!e1b_channel_is_tracking(c) || !e1b_channel_is_healthy_for_pvt(c)) continue;
                             double t_tx = 0.0; uint32_t week = 0;
                             if (!sv_t_tx(c, &t_tx, &week)) continue;
+                            if (!e1b_ephemeris_age_acceptable(&c->nav.eph, week, t_tx)) continue;
                             if (c->prn >= 1 && c->prn < 64 &&
                                 (eph_pushed_iode[c->prn] != (int32_t)c->nav.eph.iode ||
                                  fabs(eph_pushed_toe[c->prn] - c->nav.eph.toe.sec) > 0.5)) {

@@ -17,6 +17,7 @@
 #include "pvt_engine.h"
 #include "gnss_cli_recv.h"
 #include "config_parser.h"
+#include "sigmf_meta.h"
 
 /* Receiver-specific flags not in the universal table */
 static bool s_invert_spectrum = false;
@@ -37,21 +38,6 @@ static double s_filter_bw_hz = 0.0;
 static bool s_modulation_set = false;
 static e1b_modulation_t s_modulation = E1B_MOD_BOC11;
 
-static e1b_modulation_t sigmf_modulation(const char *path)
-{
-    Sigmf_Meta_Config_t meta;
-    memset(&meta, 0, sizeof(meta));
-    if (!path || !path[0] || !parse_simulation_config(path, &meta))
-        return E1B_MOD_BOC11;
-    for (int c = 0; c < meta.num_constellations; c++) {
-        for (int s = 0; s < meta.constellations[c].num_signals; s++) {
-            const char *sig = meta.constellations[c].signals[s];
-            if (strstr(sig, "CBOC") || strstr(sig, "cboc"))
-                return E1B_MOD_CBOC;
-        }
-    }
-    return E1B_MOD_BOC11;
-}
 
 static int e1b_custom_handler(int flag, const char *long_name,
                               const char *value, void *user_data)
@@ -360,7 +346,7 @@ int main(int argc, char **argv)
     if (s_modulation_set)
         cfg.modulation = s_modulation;
     else if (args.sigmf_loaded && args.sigmf_path[0])
-        cfg.modulation = sigmf_modulation(args.sigmf_path);
+        cfg.modulation = e1b_sigmf_detect_modulation(args.sigmf_path);
 
     cfg.has_rtk_bridge = gnss_rtk_config_init(
         &cfg.rtk_cfg,

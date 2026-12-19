@@ -149,6 +149,47 @@ void test_recording_named_fifo_stream(void) {
     remove(path);
 }
 
+
+void test_recording_read_cu8_and_meta(void) {
+    const char *path = "/tmp/test_rec_cu8.bin";
+    const char *meta = "/tmp/test_rec_cu8.sigmf-meta";
+    const int N = 16;
+    uint8_t raw[N * 2];
+    for (int i = 0; i < N * 2; i++)
+        raw[i] = (uint8_t)(i * 7 + 3);
+
+    FILE *fp = fopen(path, "wb");
+    TEST_ASSERT_NOT_NULL(fp);
+    fwrite(raw, 1, sizeof(raw), fp);
+    fclose(fp);
+
+    e1b_recording_t rec;
+    TEST_ASSERT_EQUAL_INT(0, e1b_recording_open(&rec, path, E1B_IQ_RTLSDR, 2e6));
+    Complex_f_t out[N];
+    TEST_ASSERT_EQUAL_INT(0, e1b_recording_read(&rec, 0, N, out));
+    for (int i = 0; i < N; i++) {
+        TEST_ASSERT_FLOAT_WITHIN(1e-4f, ((float)raw[2*i] - 127.3f) / 128.0f,
+                                 crealf(out[i]));
+        TEST_ASSERT_FLOAT_WITHIN(1e-4f, ((float)raw[2*i+1] - 127.3f) / 128.0f,
+                                 cimagf(out[i]));
+    }
+    e1b_recording_close(&rec);
+    remove(path);
+
+    TEST_ASSERT_EQUAL_INT(0, e1b_recording_write_sigmf_meta(meta, path,
+                                                            E1B_IQ_RTLSDR,
+                                                            4092000.0,
+                                                            1575420000.0));
+    FILE *mf = fopen(meta, "rb");
+    TEST_ASSERT_NOT_NULL(mf);
+    char buf[512] = {0};
+    size_t nr = fread(buf, 1, sizeof(buf) - 1, mf);
+    fclose(mf);
+    TEST_ASSERT_GREATER_THAN(0, (int)nr);
+    TEST_ASSERT_NOT_NULL(strstr(buf, "\"core:datatype\": \"cu8\""));
+    remove(meta);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_format_from_str);
@@ -158,5 +199,6 @@ int main(void) {
     RUN_TEST(test_recording_read_2xf32);
     RUN_TEST(test_recording_open_nonexistent);
     RUN_TEST(test_recording_named_fifo_stream);
+    RUN_TEST(test_recording_read_cu8_and_meta);
     return UNITY_END();
 }
