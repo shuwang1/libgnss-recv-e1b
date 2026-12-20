@@ -11,6 +11,48 @@
   longer runs its own pipeline configuration; CI remains on the self-hosted
   GitHub Actions runner.
 
+## 2026-12-18 — Phase 4-5 E1-B closed-loop qualification
+
+- **When:** 2026-12-18
+- **Where:** `libgnss-recv-e1b` branch `qualify/deps-e1b-integration`
+  - Pins unchanged and frozen: `libgnss-codes` `8f7c3278`, `libgnss-coding` `ee9010ba`, `libgnss-ephemeris` `ab311054`, `libgnss-util` `cbb70c3f`, `pffft` `fbe9c2b9`; `libgnss-channels` remains `35dda006`.
+  - `source/channel.c`, `include/channel.h`: CBOC data replica split into BOC(1,1) and BOC(6,1) tables with 384-bit/subchip resolution, modulation-aware initialization, and cleanup.
+  - `source/phy/tracking.c`: composite alpha/beta CBOC correlation, scaled early/late spacing, nominal-rate correlator with epoch code-phase extrapolation (`measurement_clock_from_tracker`), weak-prompt PLL hold with sustained 12-period deep-fade coasting, E/L symbol recovery on sampled BOC(1,1) prompt nulls, low-rate CBOC fade-loss suppression, and early half-rate consistency correction that invalidates an affected I/NAV page part.
+  - `source/e1b_statemachine.c`, `source/pvt_engine.c`, `source/receiver_output.c`, `include/inav.h`, `source/mac/inav.c`: cold-start high-PDOP deferral, 2x code-variance weighting, `crc_fail_after_ok`, and true pipe-mode provenance.
+  - `examples/main-cli.c`, `include/receiver.h`, `include/recording.h`, `source/recording.c`: `--modulation`, SigMF auto-detection, and non-seekable pipe handling.
+  - `tests/unit/test_inav.c`, `tests/unit/test_pvt_engine.c`, `tests/unit/test_recording.c`, `tests/validation/validate_e1b_gen_to_recv_e2e.py`: regressions for the new counters, pipe provenance, FIFO streaming, and `--mode`/S3 validation.
+- **Who:** Shu Wang
+- **What:** Qualified the upgraded receiver against `libgnss-gen-l1` across the Phase 4 nine-case matrix, fixed early half-rate false-lock and sustained-fade tracking regressions, and recorded Phase 5 Release/sanitizer evidence in `README.md`.
+- **Results:** Phase 4 nine-case matrix `9/9` passed with `0.1654–0.9644 m` per-epoch mean 3D error and `0.1209–0.9384 m` mean-ECEF error, 5–9 tracked/decoded PRNs, 28–30 fixes, `0` CRC failures after first valid word, and clean zero-flag S3 provenance; Feb-2022 atmospheric override shifted the converged solution by `12.1204 m` (`17.3441 m` 3D error vs `0.7680 m` normal). Receiver-side harness `4/4` passed (`0.7539–6.7353 m`, 23 fixes each, S3 failures `0`). Receiver Release CTest `27/27` (`287.68 s`); generator Release CTest `69/69` (`1611.83 s`); receiver sanitizer CTest `27/27` (`789.39 s`); generator sanitizer full run `67/69` (`3605.58 s`, tests 59–60 stale-preflight rerun `208.32 s` passed); direct sanitizer E2E `0.6666 m` per-epoch / `0.6112 m` mean-ECEF (`409.85 s`).
+- **Boundary:** Local commit only; no remote push, merge, or promotion to `main`.
+
+## 2026-12-17 — Remove Bitbucket Pipelines from qualification branch
+
+- **When:** 2026-12-17
+- **Where:** `libgnss-recv-e1b` branch `qualify/deps-e1b-integration`
+  - `bitbucket-pipelines.yml` (removed)
+  - `CHANGELOG.md`
+- **Who:** Shu Wang
+- **What:** Removed `bitbucket-pipelines.yml` from the qualification branch so
+  Bitbucket no longer runs its own pipeline configuration; CI remains on the
+  self-hosted GitHub Actions runner.
+
+## 2026-12-17 — Phase 0-4 E1B live-engine and qualification parity
+
+- **When:** 2026-12-17
+- **Where:** `libgnss-recv-e1b` branch `qualify/deps-e1b-integration`
+  - Pins frozen: `libgnss-codes` `8f7c3278`, `libgnss-coding` `ee9010ba`, `libgnss-ephemeris` `ab311054`, `libgnss-util` `cbb70c3f`, `pffft` `fbe9c2b9`; `libgnss-channels` frozen at `35dda006`; sibling `libgnss-gen-e1b` untouched at `81a457db`.
+  - `source/e1b_pvt_fallback.c`, `source/e1b_pvt_fallback.h`: shared degraded-PDOP RAIM full-set fallback without a second Hatch pass.
+  - `source/e1b_live_engine.c`: solver-global save/restore on every exit/failure, exact Annex-F NeQuick-G corrections applied consistently to code and carrier on the Stage-2 copy with solver fallback, unconditional vacuum Stage-1 pre-solve, restored effective flags per epoch, and live discontinuity resets.
+  - `source/e1b_statemachine.c`: shared RAIM fallback use and lossless realtime file replay pacing (wait for ring space instead of evicting unread blocks).
+  - `tests/unit/test_pvt_solver.c`, `tests/unit/test_receiver.c`, `tests/validation/validate_e1b_gen_to_recv_e2e.py`: RAIM fallback/no-second-Hatch regressions, solver flag and live Hatch/rate-gate tests, `--mode post-proc|realtime`, and explicit S3 provenance assertions.
+  - `.gitignore`, `.github/workflows/ci.yml`: ignore generated build/test directories and unset ephemeris submodule URL override in CI.
+  - `README.md`: full qualification evidence section.
+- **Who:** Shu Wang
+- **What:** Local Phase 0-4 qualification passed; evidence tables are recorded in [README.md](README.md#2026-12-17-phase-0-4-e1b-live-engine-and-qualification-parity-qualifydeps-e1b-integration).
+- **Results:** Receiver Release `27/27` (`293.48 s`), receiver sanitizer `27/27` (`908.31 s`), pinned generator Release `21/21` (`338.53 s`), pinned generator sanitizer `21/21` (`890.73 s`); 40 s E2E matrix `4/4` (BOC(1,1) and CBOC(6,1,1/11), post-proc and realtime) with 1.3163–1.9589 m mean 3D error, 6/6 ephemerides, 104 CRC-valid words, 25 fixes, 25/0 zero-flag S3 provenance records/failures, and 8.8866–10.082 m no-atmos distinct solutions.
+- **Boundary:** No remote push, PR merge, or promotion to `main` was performed; promotion awaits explicit review/authorization.
+
 ## 2026-12-16 — Bitbucket Pipelines CI
 
 - **When:** 2026-12-16

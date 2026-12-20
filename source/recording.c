@@ -3,6 +3,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 e1b_iq_format_t e1b_iq_format_from_str(const char *s)
 {
@@ -61,23 +63,31 @@ int e1b_recording_open(e1b_recording_t *rec, const char *path,
         rec->fp = stdin;
         rec->pos_samples = 0;
         rec->total_sec = 0.0;
+        rec->is_pipe = true;
     } else {
         rec->fp = fopen(path, "rb");
         if (!rec->fp)
             return -1;
-        rec->pos_samples = -1;
+        struct stat st;
+        bool nonseekable = (fstat(fileno(rec->fp), &st) != 0) || !S_ISREG(st.st_mode);
+        if (nonseekable) {
+            rec->pos_samples = 0;
+            rec->total_sec = 0.0;
+            rec->is_pipe = true;
+        } else {
+            rec->pos_samples = -1;
+            if (fseek(rec->fp, 0, SEEK_END) != 0) { fclose(rec->fp); rec->fp = NULL; return -1; }
+            long file_size = ftell(rec->fp);
+            rewind(rec->fp);
 
-        if (fseek(rec->fp, 0, SEEK_END) != 0) { fclose(rec->fp); rec->fp = NULL; return -1; }
-        long file_size = ftell(rec->fp);
-        rewind(rec->fp);
-
-        switch (fmt) {
-        case E1B_IQ_1BIT: rec->total_sec = (double)(file_size * 8) / fs; break;
-        case E1B_IQ_2BIT: rec->total_sec = (double)(file_size * 4) / fs; break;
-        case E1B_IQ_4BIT: rec->total_sec = (double)(file_size * 2) / fs; break;
-        default:
-            rec->total_sec = (double)file_size / fs / (double)sample_size_bytes(fmt);
-            break;
+            switch (fmt) {
+            case E1B_IQ_1BIT: rec->total_sec = (double)(file_size * 8) / fs; break;
+            case E1B_IQ_2BIT: rec->total_sec = (double)(file_size * 4) / fs; break;
+            case E1B_IQ_4BIT: rec->total_sec = (double)(file_size * 2) / fs; break;
+            default:
+                rec->total_sec = (double)file_size / fs / (double)sample_size_bytes(fmt);
+                break;
+            }
         }
     }
     rec->fmt = fmt;
@@ -161,7 +171,7 @@ static int read_bitpacked(e1b_recording_t *rec, long off_samples,
     long byte_off = off_samples / per_byte;
     size_t nbytes = num_samples / per_byte;
     if (off_samples != rec->pos_samples) {
-        if (fseek(rec->fp, byte_off, SEEK_SET) != 0) return -1;
+        if (rec->is_pipe || fseek(rec->fp, byte_off, SEEK_SET) != 0) return -1;
         rec->pos_samples = off_samples;
     }
     uint8_t *bytes = get_read_buf(rec, nbytes);
@@ -200,11 +210,9 @@ int e1b_recording_read(e1b_recording_t *rec, long off_samples,
     size_t ss = sample_size_bytes(rec->fmt);
     if (ss == 0) return -1;
 
-    if (off_samples != rec->pos_samples) {
-        if (rec->fp != stdin) {
-            if (fseek(rec->fp, off_samples * (long)ss, SEEK_SET) != 0) return -1;
-            rec->pos_samples = off_samples;
-        }
+    if (off_samples != rec->pos_samples && !rec->is_pipe) {
+        if (fseek(rec->fp, off_samples * (long)ss, SEEK_SET) != 0) return -1;
+        rec->pos_samples = off_samples;
     }
     size_t nbytes = ss * num_samples;
     uint8_t *bytes = get_read_buf(rec, nbytes);

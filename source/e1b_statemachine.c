@@ -11,6 +11,7 @@
 #include "output.h"
 #include "satellite_pvt.h"
 #include "pvt_engine.h"
+#include "e1b_pvt_fallback.h"
 #include "carrier_noise.h"
 #include "signal.h"
 #include "range.h"
@@ -60,6 +61,86 @@ static e1b_fs_decode_status_t e1b_fs_decode_status(double fs)
 static bool e1b_effective_flag(bool set, bool enabled)
 {
     return set ? enabled : true;
+}
+
+/* CBOC code tracking at 4.092 MS/s walks the frozen correlator across its
+ * quantized sample-grid cells, leaving a slowly drifting code bias that a
+ * short Hatch window follows too closely. A code-carrier blend tracks the
+ * carrier-derived range while damping the cell chatter; the weight starts at
+ * 1/k so the first epoch's grid-cell quantization bias is averaged out over
+ * the acquisition transient instead of being carried at a 67 s time constant,
+ * then floors at 0.015 to keep damping long-term chatter. The innovation clamp
+ * keeps isolated discriminator spikes from firing into the smoothed range. The
+ * Hatch bank still runs alongside as the slip detector and variance source,
+ * and high-C/N0 observations use its smoothed range directly so a noiseless
+ * capture keeps the frozen Hatch accuracy. */
+#define CBOC_SMOOTH_ALPHA      0.015
+#define CBOC_SMOOTH_CLAMP_M    2.0
+#define CBOC_SMOOTH_MAX_FS     5000000.0
+#define CBOC_SMOOTH_MAX_CN0    46.0
+
+typedef struct {
+    uint32_t prn;
+    bool initialized;
+    double wavelength_m;
+    double last_phase_cycles;
+    double last_time_s;
+    double smoothed_pr;
+    uint32_t epochs;
+} e1b_cboc_smoother_t;
+
+static double e1b_cboc_smooth_update(e1b_cboc_smoother_t *states, int *count,
+                                     uint32_t prn, double raw_pr,
+                                     double phase_cycles, double time_s,
+                                     double wavelength_m, bool reset)
+{
+    if (!isfinite(raw_pr) || !isfinite(phase_cycles) || !isfinite(time_s) ||
+        !(wavelength_m > 0.0))
+        return raw_pr;
+
+    e1b_cboc_smoother_t *st = NULL;
+    for (int i = 0; i < *count; i++) {
+        if (states[i].prn == prn) { st = &states[i]; break; }
+    }
+    if (!st) {
+        if (*count >= MAX_SATS) return raw_pr;
+        st = &states[(*count)++];
+        memset(st, 0, sizeof(*st));
+        st->prn = prn;
+        st->wavelength_m = wavelength_m;
+    }
+
+    double dt = time_s - st->last_time_s;
+    if (reset || !st->initialized || dt < 0.0 || dt > 10.0 ||
+        fabs(st->wavelength_m - wavelength_m) > 1e-9) {
+        st->initialized = true;
+        st->wavelength_m = wavelength_m;
+        st->last_phase_cycles = phase_cycles;
+        st->last_time_s = time_s;
+        st->smoothed_pr = raw_pr;
+        st->epochs = 1;
+        return raw_pr;
+    }
+
+    double projected = st->smoothed_pr +
+                       (phase_cycles - st->last_phase_cycles) * wavelength_m;
+    double innovation = raw_pr - projected;
+    if (!isfinite(projected) || !isfinite(innovation)) {
+        st->last_phase_cycles = phase_cycles;
+        st->last_time_s = time_s;
+        st->smoothed_pr = raw_pr;
+        st->epochs = 1;
+        return raw_pr;
+    }
+    if (innovation > CBOC_SMOOTH_CLAMP_M) innovation = CBOC_SMOOTH_CLAMP_M;
+    else if (innovation < -CBOC_SMOOTH_CLAMP_M) innovation = -CBOC_SMOOTH_CLAMP_M;
+    st->epochs++;
+    double alpha = 1.0 / (double)st->epochs;
+    if (alpha < CBOC_SMOOTH_ALPHA) alpha = CBOC_SMOOTH_ALPHA;
+    st->smoothed_pr = projected + alpha * innovation;
+    st->last_phase_cycles = phase_cycles;
+    st->last_time_s = time_s;
+    return st->smoothed_pr;
 }
 
 int e1b_receiver_init(e1b_receiver_t *rx, const e1b_receiver_config_t *cfg)
@@ -113,8 +194,9 @@ int e1b_receiver_init(e1b_receiver_t *rx, const e1b_receiver_config_t *cfg)
     rx->chans = (E1B_Channel_t *)calloc((size_t)rx->n_chans, sizeof(E1B_Channel_t));
     if (!rx->chans) goto fail;
     for (int i = 0; i < rx->n_chans; i++) {
-        if (e1b_channel_init(&rx->chans[i], cfg->prns[i], cfg->fs, cfg->fi,
-                            cfg->invert_spectrum, cfg->verbose, cfg->loop_filter) != 0)
+        if (e1b_channel_init_ex(&rx->chans[i], cfg->prns[i], cfg->fs, cfg->fi,
+                                cfg->invert_spectrum, cfg->verbose, cfg->loop_filter,
+                                cfg->modulation) != 0)
             goto fail;
     }
     rx->window = (Complex_f_t *)malloc((size_t)2 * rx->code_sp * sizeof(Complex_f_t));
@@ -263,11 +345,10 @@ static void *e1b_realtime_producer_thread(void *arg)
     for (;;) {
         if (atomic_load_explicit(pargs->stop, memory_order_acquire)) break;
 
-        /* Soft-pace disk-file ingestion under drop policies so file I/O does not
-         * outrun real-time test loops; GNSS_OVERFLOW_BLOCK blocks natively in push(). */
+        /* File replay is lossless: wait for consumer space rather than evicting
+         * unread blocks when a slow processing period exceeds the pacing bound. */
         if (ring->overflow_policy != GNSS_OVERFLOW_BLOCK) {
-            for (int retry = 0; retry < 1000; retry++) {
-                if (gnss_rt_ring_occupancy(ring, NULL) + 16 < ring->capacity) break;
+            while (gnss_rt_ring_occupancy(ring, NULL) + 16 >= ring->capacity) {
                 usleep(200);
                 if (atomic_load_explicit(pargs->stop, memory_order_acquire)) break;
             }
@@ -357,6 +438,8 @@ void e1b_receiver_run(e1b_receiver_t *rx)
 
     gnss_hatch_bank_t eph_hatch_bank;
     gnss_hatch_bank_init(&eph_hatch_bank, 25, 2.5);
+    e1b_cboc_smoother_t cboc_smoothers[MAX_SATS];
+    int n_cboc_smoothers = 0;
     bool rx_clock_anchored = false;
     double rx_clock_offset_s = 0.0;
     bool have_last_sol_xyz = false;
@@ -365,6 +448,9 @@ void e1b_receiver_run(e1b_receiver_t *rx)
     const bool eff_iono = e1b_effective_flag(rx->cfg.iono_set, rx->cfg.iono_enabled);
     const bool eff_raim = e1b_effective_flag(rx->cfg.raim_set, rx->cfg.raim_enabled);
     const bool eff_hatch = e1b_effective_flag(rx->cfg.hatch_set, rx->cfg.hatch_enabled);
+    const bool use_cboc_smoother =
+        eff_hatch && rx->cfg.modulation == E1B_MOD_CBOC &&
+        rx->cfg.fs <= CBOC_SMOOTH_MAX_FS;
 
     gnss_rtk_ctx_t *rtk_ctx = rx->cfg.has_rtk_bridge ? gnss_rtk_create(&rx->cfg.rtk_cfg) : NULL;
     int32_t eph_pushed_iode[64];
@@ -388,6 +474,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
     uint64_t total_periods = 1;
     uint64_t last_pvt_sec = 0;
     bool ever_aided_state = false;
+    unsigned cold_start_deferrals = 0;
     for (;;) {
         if (realtime_active) {
             size_t popped_n = 0;
@@ -405,6 +492,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                     e1b_channel_coast(&rx->chans[i], overrun_samples);
                 }
                 gnss_hatch_bank_reset(&eph_hatch_bank);
+                n_cboc_smoothers = 0;
                 have_last_sol_xyz = false;
                 uint64_t skipped_periods = (overrun_samples + (uint64_t)n / 2u) / (uint64_t)n;
                 total_periods += skipped_periods + 1u;
@@ -463,6 +551,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                 if (!e1b_channel_is_tracking(c) || !e1b_channel_is_healthy_for_pvt(c)) continue;
                 double t_tx = 0.0; uint32_t week = 0;
                 if (!sv_t_tx(c, &t_tx, &week)) continue;
+                if (!e1b_ephemeris_age_acceptable(&c->nav.eph, week, t_tx)) continue;
                 if (gst_week_anchor == 0 && week != 0) gst_week_anchor = week;
                 if (!nequick_found && c->nav.eph.gal_iono_valid) {
                     double ai[3] = { c->nav.eph.ai0, c->nav.eph.ai1, c->nav.eph.ai2 };
@@ -500,12 +589,14 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                 }
                 double t_rx = rx_clock_offset_s + ts;
                 int obs_ch_idx[MAX_SATS];
+                double obs_cn0[MAX_SATS];
                 num_obs = 0;
                 for (int i = 0; i < rx->n_chans && num_obs < MAX_SATS; i++) {
                     const E1B_Channel_t *c = &rx->chans[i];
                     if (!e1b_channel_is_tracking(c) || !e1b_channel_is_healthy_for_pvt(c)) continue;
                     double t_tx = 0.0; uint32_t week = 0;
                     if (!sv_t_tx(c, &t_tx, &week)) continue;
+                    if (!e1b_ephemeris_age_acceptable(&c->nav.eph, week, t_tx)) continue;
 
                     gal_satpos_t satpos;
                     if (predict_galileo_satellite_position(t_tx, c->prn, &c->nav.eph, &satpos) != 0) continue;
@@ -521,7 +612,12 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                      * for F/NAV E5a only). predict_galileo_satellite_position()
                      * already subtracts tgd[1] in satpos.clock_corr. */
                     obs[num_obs].sv_tgd = 0.0;
-                    obs[num_obs].var = pow(10.0, -(cn0 - 45.0) / 10.0);
+                    /* The Hatch filter propagates smoothed variance from the
+                     * raw-code variance, but the nominal C/N0 mapping is
+                     * optimistic for 4 ms E1-B tracking: uncalibrated weights
+                     * leave WSSE ~27 over 4 dof and make RAIM FDE reject
+                     * healthy satellites. Use 2x sigma. */
+                    obs[num_obs].var = 4.0 * pow(10.0, -(cn0 - 45.0) / 10.0);
                     obs[num_obs].is_galileo = true;
                     obs[num_obs].sys = GNSS_SYS_GAL;
                     obs[num_obs].prn = (uint32_t)c->prn;
@@ -547,6 +643,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                         }
                     }
                     obs_ch_idx[num_obs] = i;
+                    obs_cn0[num_obs] = cn0;
                     num_obs++;
                 }
 
@@ -559,6 +656,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                             if (!e1b_channel_is_tracking(c) || !e1b_channel_is_healthy_for_pvt(c)) continue;
                             double t_tx = 0.0; uint32_t week = 0;
                             if (!sv_t_tx(c, &t_tx, &week)) continue;
+                            if (!e1b_ephemeris_age_acceptable(&c->nav.eph, week, t_tx)) continue;
                             if (c->prn >= 1 && c->prn < 64 &&
                                 (eph_pushed_iode[c->prn] != (int32_t)c->nav.eph.iode ||
                                  fabs(eph_pushed_toe[c->prn] - c->nav.eph.toe.sec) > 0.5)) {
@@ -667,6 +765,42 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                         }
                     }
 
+                    bool cboc_smoothing_applied = false;
+                    if (use_cboc_smoother) {
+                        for (int oi = 0; oi < num_obs; oi++) {
+                            pvt_obs_t *o = &stage2_obs[oi];
+                            double wl = o->wavelength_m > 0.0
+                                      ? o->wavelength_m
+                                      : 299792458.0 / 1575.42e6;
+                            bool slip = false;
+                            gnss_hatch_filter_t *hf = NULL;
+                            if (o->has_carrier_phase && isfinite(o->carrier_phase_cycles)) {
+                                hf = gnss_hatch_bank_get(&eph_hatch_bank, o->prn, wl);
+                                if (hf) {
+                                    int hrc = gnss_hatch_filter_update_phase(
+                                        hf, o->pr, o->carrier_phase_cycles,
+                                        o->obs_time_s, o->var);
+                                    slip = (hrc == 1);
+                                    if (hf->initialized && hf->smoothed_var > 0.0)
+                                        o->var = hf->smoothed_var;
+                                }
+                            }
+                            double sm = o->pr;
+                            if (obs_cn0[oi] <= CBOC_SMOOTH_MAX_CN0) {
+                                sm = e1b_cboc_smooth_update(
+                                    cboc_smoothers, &n_cboc_smoothers, o->prn,
+                                    o->pr, o->carrier_phase_cycles, o->obs_time_s,
+                                    wl, slip);
+                            } else if (hf && hf->initialized &&
+                                       isfinite(hf->smoothed_pr)) {
+                                sm = hf->smoothed_pr;
+                            }
+                            if (isfinite(sm)) {
+                                o->pr = sm;
+                                cboc_smoothing_applied = true;
+                            }
+                        }
+                    }
                     if (eff_iono && nequick_found)
                         pvt_solver_set_nequick_params(nequick_ai, nequick_month, nequick_tow);
                     pvt_solver_set_disable_atmos(false);
@@ -678,7 +812,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                     pvt_cfg.enable_raim = eff_raim;
                     pvt_cfg.enable_alt_constraint = rx->cfg.alt_constraint;
                     pvt_cfg.target_alt_m = rx->cfg.target_alt;
-                    pvt_cfg.hatch_bank = eff_hatch ? &eph_hatch_bank : NULL;
+                    pvt_cfg.hatch_bank = (eff_hatch && !use_cboc_smoother) ? &eph_hatch_bank : NULL;
                     pvt_solution_t sol;
                     memset(&sol, 0, sizeof(sol));
                     pvt_solve_details_v2_t det;
@@ -687,46 +821,32 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                     det.abi_version = PVT_SOLVE_DETAILS_V2_ABI_VERSION;
                     if (pvt_wls_solve_v2(stage2_obs, num_obs, &pvt_cfg, &sol, &det) == 0 &&
                         sol.valid) {
+                        if (cboc_smoothing_applied)
+                            det.smoothing_applied = 1u;
                         /* Min-WSSE FDE can select an ill-conditioned subset whose
                          * geometry absorbs a code-tracking glitch into a large
                          * position error. Prefer the full solution when the excluded
                          * subset's PDOP is much worse than the all-in-view geometry. */
-                        if (eff_raim && sol.raim_excluded_count > 0 &&
-                            pre_sol.valid && isfinite(pre_sol.pdop) && pre_sol.pdop > 0.0 &&
-                            isfinite(sol.pdop) && sol.pdop > 1.5 * pre_sol.pdop) {
-                            pvt_obs_t fallback_obs[MAX_SATS];
-                            memcpy(fallback_obs, stage2_obs, (size_t)num_obs * sizeof(fallback_obs[0]));
-                            if (pvt_cfg.hatch_bank) {
-                                for (int oi = 0; oi < num_obs; oi++) {
-                                    if (fallback_obs[oi].prn == 0) continue;
-                                    double wl = fallback_obs[oi].wavelength_m > 0.0
-                                              ? fallback_obs[oi].wavelength_m
-                                              : 299792458.0 / 1575.42e6;
-                                    gnss_hatch_filter_t *hf = gnss_hatch_bank_get(
-                                        pvt_cfg.hatch_bank, fallback_obs[oi].prn, wl);
-                                    if (hf && hf->initialized &&
-                                        hf->last_time_s == fallback_obs[oi].obs_time_s) {
-                                        fallback_obs[oi].pr = hf->smoothed_pr;
-                                        fallback_obs[oi].var = hf->smoothed_var;
-                                    }
-                                }
-                            }
-                            pvt_config_t fallback_cfg = pvt_cfg;
-                            fallback_cfg.enable_raim = false;
-                            fallback_cfg.hatch_bank = NULL;
-                            pvt_solution_t full_sol;
-                            memset(&full_sol, 0, sizeof(full_sol));
-                            pvt_solve_details_v2_t full_det;
-                            memset(&full_det, 0, sizeof(full_det));
-                            full_det.struct_size = (uint32_t)sizeof(full_det);
-                            full_det.abi_version = PVT_SOLVE_DETAILS_V2_ABI_VERSION;
-                            if (pvt_wls_solve_v2(fallback_obs, num_obs, &fallback_cfg,
-                                                 &full_sol, &full_det) == 0 && full_sol.valid) {
-                                full_det.smoothing_applied = det.smoothing_applied;
-                                sol = full_sol;
-                                det = full_det;
-                            }
-                        }
+                        e1b_pvt_raim_fallback_solve(stage2_obs, num_obs, &pvt_cfg,
+                                                    &pre_sol, &sol, &det);
+                        /* On a cold start a partial constellation can produce a
+                         * degenerate 4-SV geometry or fewer than six healthy
+                         * observations while the remaining channels are still
+                         * completing their first Word-5 page. Withhold up to two
+                         * such under-constrained/high-PDOP epochs instead of
+                         * seeding the solution history/NMEA/truth stats with them. */
+                        int accepted_count = (det.accepted_count > 0)
+                                           ? det.accepted_count
+                                           : (num_obs - sol.raim_excluded_count);
+                        if (accepted_count < 0)
+                            accepted_count = 0;
+                        bool cold_start_deferred =
+                            rx->n_fixes == 0 && cold_start_deferrals < 2 &&
+                            (accepted_count < 6 ||
+                             (isfinite(sol.pdop) && sol.pdop > 4.0));
+                        if (cold_start_deferred) {
+                            cold_start_deferrals++;
+                        } else {
                         last_sol_xyz[0] = sol.x;
                         last_sol_xyz[1] = sol.y;
                         last_sol_xyz[2] = sol.z;
@@ -841,7 +961,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                             s3_fix.nav_source            = agg_nav_source;
                             s3_fix.estimator             = det.smoothing_applied ? GNSS_ESTIMATOR_HATCH_WLS : GNSS_ESTIMATOR_WLS;
                             s3_fix.smoothing_applied     = det.smoothing_applied ? GNSS_SMOOTHING_HATCH : GNSS_SMOOTHING_NONE;
-                            s3_fix.input_mode            = (rx->cfg.path && strcmp(rx->cfg.path, "-") == 0)
+                            s3_fix.input_mode            = rx->rec.is_pipe
                                                          ? GNSS_INPUT_MODE_PIPE : GNSS_INPUT_MODE_FILE_REPLAY;
                             s3_fix.aiding_flags          = aiding_flags;
                             s3_fix.ever_aided            = ever_aided_state ? 1u : 0u;
@@ -894,6 +1014,7 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                                 geo_ep.sats[oi].sat_ecef_m[2] = obs[oi].sv_z;
                             }
                             gnss_geo_exporter_push_epoch((gnss_geo_exporter_t *)rx->cfg.geo_exporter, &geo_ep);
+                        }
                         }
                     }
                     pvt_solver_set_enable_tropo(eff_tropo);

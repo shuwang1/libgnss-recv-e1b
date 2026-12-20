@@ -16,6 +16,8 @@
 #include "galileo_almanac.h"
 #include "pvt_engine.h"
 #include "gnss_cli_recv.h"
+#include "config_parser.h"
+#include "sigmf_meta.h"
 
 /* Receiver-specific flags not in the universal table */
 static bool s_invert_spectrum = false;
@@ -33,6 +35,9 @@ static int s_ppm = 0;
 static bool s_record_rejected = false;
 static const char *s_s3_jsonl_path = NULL;
 static double s_filter_bw_hz = 0.0;
+static bool s_modulation_set = false;
+static e1b_modulation_t s_modulation = E1B_MOD_BOC11;
+
 
 static int e1b_custom_handler(int flag, const char *long_name,
                               const char *value, void *user_data)
@@ -93,6 +98,22 @@ static int e1b_custom_handler(int flag, const char *long_name,
         s_filter_bw_hz = gnss_cli_parse_hz(value);
         return 0;
     }
+    if (long_name && strcmp(long_name, "modulation") == 0) {
+        if (!value) return 1;
+        if (strcmp(value, "cboc") == 0 || strcmp(value, "CBOC") == 0) {
+            s_modulation = E1B_MOD_CBOC;
+            s_modulation_set = true;
+        } else if (strcmp(value, "boc11") == 0 || strcmp(value, "boc1") == 0 ||
+                   strcmp(value, "BOC11") == 0) {
+            s_modulation = E1B_MOD_BOC11;
+            s_modulation_set = true;
+        } else if (strcmp(value, "auto") == 0) {
+            s_modulation_set = false;
+        } else {
+            return 1;
+        }
+        return 0;
+    }
     return 1; /* reject unknown flags */
 }
 
@@ -111,6 +132,7 @@ static void usage(const char *prog)
         "  --ppm <ppm>        RTL-SDR crystal PPM correction (default 0)\n"
         "  --filter-bw <Hz>   Optional HackRF analog baseband filter bandwidth\n"
         "  --s3-jsonl <path>  Write S3 off-thread provenance JSONL stream (gnss_recv_json_v2)\n"
+        "  --modulation <m>   E1-B modulation: boc11 (default), cboc, or auto\n"
         "\n"
         "Live zero-cache RTL-SDR example:\n"
         "  %s -M realtime -R rtlsdr -U 0 --fs 2560000 --bias-tee --num-sec 90 -o live90s.json\n"
@@ -321,6 +343,10 @@ int main(int argc, char **argv)
         cfg.hatch_set = true;
         cfg.hatch_enabled = args.hatch_enabled;
     }
+    if (s_modulation_set)
+        cfg.modulation = s_modulation;
+    else if (args.sigmf_loaded && args.sigmf_path[0])
+        cfg.modulation = e1b_sigmf_detect_modulation(args.sigmf_path);
 
     cfg.has_rtk_bridge = gnss_rtk_config_init(
         &cfg.rtk_cfg,

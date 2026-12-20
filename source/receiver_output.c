@@ -67,6 +67,8 @@ void e1b_receiver_report_json(const e1b_receiver_t *rx, FILE *out)
         fprintf(out, "  \"truth_3d_error_m\": %.4f,\n  \"truth_gate_pass\": %s,\n",
                 rx->truth_3d_error, rx->truth_pass ? "true" : "false");
     }
+    fprintf(out, "  \"s3_receipt_complete\": %s,\n",
+            rx->s3_receipt_complete ? "true" : "false");
     fprintf(out, "  \"data_sec\": %.3f,\n  \"sats\": [\n", rx->data_sec);
     bool first = true;
     for (int i = 0; i < rx->n_chans; i++) {
@@ -84,10 +86,10 @@ void e1b_receiver_report_json(const e1b_receiver_t *rx, FILE *out)
                 c->locks, c->nav.words_ok, e1b_ephemeris_pages(e));
         fprintf(out, "      \"nav_health\": { \"symbols_fed\": %lu, \"preamble_hits\": %lu, "
                      "\"parts_even\": %lu, \"parts_odd_orphan\": %lu, \"crc_attempts\": %lu, "
-                     "\"crc_ok\": %lu, \"crc_fail\": %lu },\n",
+                     "\"crc_ok\": %lu, \"crc_fail\": %lu, \"crc_fail_after_ok\": %lu },\n",
                 c->nav.symbols_fed, c->nav.preamble_hits, c->nav.parts_even,
                 c->nav.parts_odd_orphan, c->nav.crc_attempts, c->nav.crc_ok,
-                c->nav.crc_fail);
+                c->nav.crc_fail, c->nav.crc_fail_after_ok);
         fprintf(out, "      \"osnma\": { \"active\": %s, \"pages\": %u, \"pages_nonzero\": %u, "
                      "\"subframes\": %u, \"nma_status\": \"%s\", \"cid\": %u, \"cpks\": %u, "
                      "\"dsm_id\": %u, \"bid\": %u, \"authenticated\": %s },\n",
@@ -119,8 +121,11 @@ void e1b_receiver_report_json(const e1b_receiver_t *rx, FILE *out)
             fprintf(out, "        \"cuc\": %.6e, \"cus\": %.6e, \"crc\": %.4f, \"crs\": %.4f, "
                          "\"cic\": %.6e, \"cis\": %.6e,\n",
                     e->cuc, e->cus, e->crc, e->crs, e->cic, e->cis);
-            fprintf(out, "        \"af0\": %.12e, \"af1\": %.12e, \"af2\": %.6e, \"bgd\": %.6e, \"bgd_e5a\": %.6e, \"bgd_e5b\": %.6e }",
+            fprintf(out, "        \"af0\": %.12e, \"af1\": %.12e, \"af2\": %.6e, \"bgd\": %.6e, \"bgd_e5a\": %.6e, \"bgd_e5b\": %.6e,\n",
                     e->af[0], e->af[1], e->af[2], e->tgd[1], e->tgd[0], e->tgd[1]);
+            fprintf(out, "        \"gal_iono_valid\": %s, \"ai0\": %.12e, \"ai1\": %.12e, \"ai2\": %.12e, \"iono_storm\": %u }",
+                    e->gal_iono_valid ? "true" : "false",
+                    e->ai0, e->ai1, e->ai2, (unsigned)e->iono_storm);
         } else {
             fprintf(out, ",\n      \"ephemeris\": { \"valid\": false }");
         }

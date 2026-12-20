@@ -36,6 +36,7 @@ jobs:
         git config --global --unset-all url."git@gitlab-submodule-util:cloud-gnss/github-submodules/libgnss-util.git".insteadOf || true
         git config --global --unset-all url."git@gitlab-submodule-ephemeris:cloud-gnss/github-submodules/libgnss-ephemeris.git".insteadOf || true
         git config --global --unset-all url."https://github.com/marton78/pffft.git".insteadOf || true
+        git config --global --unset-all url."git@gitlab.com:".insteadOf || true
 
         # Wipe cached submodule state so a stale checkout cannot satisfy a pin.
         git submodule deinit -f --all || true
@@ -172,6 +173,7 @@ jobs:
         git config --global --unset-all url."git@gitlab-submodule-util:cloud-gnss/github-submodules/libgnss-util.git".insteadOf || true
         git config --global --unset-all url."git@gitlab-submodule-ephemeris:cloud-gnss/github-submodules/libgnss-ephemeris.git".insteadOf || true
         git config --global --unset-all url."https://github.com/marton78/pffft.git".insteadOf || true
+        git config --global --unset-all url."git@gitlab.com:".insteadOf || true
 
     - name: Install dependencies (Linux)
       if: runner.os == 'Linux'
@@ -222,11 +224,11 @@ jobs:
         set -uo pipefail
         cd build
         CTEST_ARGS=''
-        # Floor = 23, measured by configuring with CI's flags in a tree that has
+        # Floor = 24, measured by configuring with CI's flags in a tree that has
         # no sibling repos: the four generator-dependent tests need
         # ../libgnss-gen-e1b and are not registered on a CI checkout. Locally,
-        # where that sibling exists, the count is 27.
-        MIN_TESTS=23
+        # where that sibling exists, the count is 28.
+        MIN_TESTS=24
 
         out=$(ctest --output-on-failure $CTEST_ARGS 2>&1)
         rc=$?

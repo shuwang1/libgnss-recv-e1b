@@ -3,21 +3,26 @@
 #endif
 
 #include "e1b_live_engine.h"
+#include "e1b_pvt_fallback.h"
 #include "acquisition.h"
 #include "acquisition_compute_1d.h"
 #include "carrier_noise.h"
 #include "channel.h"
 #include "constants.h"
 #include "coordinates.h"
+#include "date_time.h"
+#include "ephemeris.h"
 #include "gnss_recv_json.h"
 #include "hatch_filter.h"
 #include "inav.h"
+#include "ionospheric_delays.h"
 #include "logger.h"
 #include "mixers.h"
 #include "output.h"
 #include "peak_search.h"
 #include "pffft.h"
 #include "pvt_solver.h"
+#include "range.h"
 #include "receiver.h"
 #include "satellite_pvt.h"
 #include "signal.h"
@@ -1080,12 +1085,12 @@ static void write_live_json_summary(
         double t_tx = 0.0; uint32_t wk = 0;
         bool has_tx = sv_t_tx(c, &t_tx, &wk);
         fprintf(jf, "    {\"prn\": %d, \"tracking\": %s, \"locks\": %lu, \"cn0\": %.1f, \"peak_cn0\": %.1f, "
-                    "\"doppler_hz\": %.1f, \"words_ok\": %lu, \"crc_ok\": %lu, \"crc_fail\": %lu, "
+                    "\"doppler_hz\": %.1f, \"words_ok\": %lu, \"crc_ok\": %lu, \"crc_fail\": %lu, \"crc_fail_after_ok\": %lu, "
                     "\"eph_valid\": %s, \"healthy\": %s, \"iodnav\": %u, \"week\": %u, \"tow\": %u, "
                     "\"svhlth\": %u, \"dvs\": %u, \"bgd_e5b\": %.6e, \"has_anchor\": %s, \"t_tx_week\": %u, \"t_tx_tow\": %.6f}",
                 c->prn, e1b_channel_is_tracking(c) ? "true" : "false",
                 c->locks, c->trk.cn0, c->peak_cn0, c->trk.doppler_hz,
-                c->nav.words_ok, c->nav.crc_ok, c->nav.crc_fail,
+                c->nav.words_ok, c->nav.crc_ok, c->nav.crc_fail, c->nav.crc_fail_after_ok,
                 e1b_ephemeris_is_valid(e) ? "true" : "false",
                 e1b_channel_is_healthy_for_pvt(c) ? "true" : "false",
                 (unsigned)e->iode, (unsigned)e->toe.week, (unsigned)e->tow,
@@ -1095,9 +1100,58 @@ static void write_live_json_summary(
     fprintf(jf, "\n  ]\n}\n");
 }
 
+static void e1b_live_restore_solver_globals(bool disable_atmos, bool enable_tropo,
+                                             bool enable_iono, bool enable_tgd)
+{
+    pvt_solver_set_disable_atmos(disable_atmos);
+    pvt_solver_set_enable_tropo(enable_tropo);
+    pvt_solver_set_enable_iono(enable_iono);
+    pvt_solver_set_enable_tgd(enable_tgd);
+}
+
+static bool e1b_live_exact_iono_delays(const pvt_obs_t *obs, int num_obs,
+                                       const double seed_xyz[3],
+                                       const Ionoutc_t *ion, galtime_t g,
+                                       double delays_out[MAX_SATS])
+{
+    if (!obs || num_obs <= 0 || num_obs > MAX_SATS || !seed_xyz || !ion || !delays_out)
+        return false;
+    if (!isfinite(seed_xyz[0]) || !isfinite(seed_xyz[1]) || !isfinite(seed_xyz[2]))
+        return false;
+    double rx_llh[3];
+    xyz2llh(rx_llh, seed_xyz);
+    double t[3][3];
+    ltcmat(t, rx_llh);
+    for (int i = 0; i < num_obs; i++) {
+        double sat_xyz[3] = { obs[i].sv_x, obs[i].sv_y, obs[i].sv_z };
+        if (!isfinite(sat_xyz[0]) || !isfinite(sat_xyz[1]) || !isfinite(sat_xyz[2]))
+            return false;
+        double sat_llh[3];
+        xyz2llh(sat_llh, sat_xyz);
+        double rel[3] = {
+            sat_xyz[0] - seed_xyz[0],
+            sat_xyz[1] - seed_xyz[1],
+            sat_xyz[2] - seed_xyz[2]
+        };
+        double neu[3], azel[2];
+        ecef2neu(neu, rel, &t[0][0]);
+        neu2azel(azel, neu);
+        double delay = calc_galileo_nequick_delay(ion, g, rx_llh, sat_llh,
+                                                  azel, 1575.42e6);
+        if (!isfinite(delay)) return false;
+        delays_out[i] = delay;
+    }
+    return true;
+}
+
 int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
 {
     if (!opts) return -1;
+
+    bool saved_disable_atmos = pvt_solver_get_disable_atmos();
+    bool saved_enable_tropo = pvt_solver_get_enable_tropo();
+    bool saved_enable_iono = pvt_solver_get_enable_iono();
+    bool saved_enable_tgd = pvt_solver_get_enable_tgd();
 
     e1b_live_summary_t sum;
     memset(&sum, 0, sizeof(sum));
@@ -1140,6 +1194,8 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
         if (st != GNSS_RXCAP_V1_OK || !rxcap) {
             fprintf(stderr, "[E1B-LIVE] gnss_rxcap_v1_open failed (%d): %s\n", (int)st, err_buf);
             sum.terminal_rc = -1;
+            e1b_live_restore_solver_globals(saved_disable_atmos, saved_enable_tropo,
+                                            saved_enable_iono, saved_enable_tgd);
             if (out_summary) *out_summary = sum;
             return -1;
         }
@@ -1153,6 +1209,8 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
         fprintf(stderr, "[E1B-LIVE] gnss_rxcap_v1_info failed\n");
         if (owns_rxcap) gnss_rxcap_v1_close(rxcap);
         sum.terminal_rc = -2;
+        e1b_live_restore_solver_globals(saved_disable_atmos, saved_enable_tropo,
+                                        saved_enable_iono, saved_enable_tgd);
         if (out_summary) *out_summary = sum;
         return -2;
     }
@@ -1163,6 +1221,8 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
                 fs, opts->sampling_freq);
         if (owns_rxcap) gnss_rxcap_v1_close(rxcap);
         sum.terminal_rc = -3;
+        e1b_live_restore_solver_globals(saved_disable_atmos, saved_enable_tropo,
+                                        saved_enable_iono, saved_enable_tgd);
         if (out_summary) *out_summary = sum;
         return -3;
     }
@@ -1172,6 +1232,8 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
                 (int)sum.rx_info.wire_format);
         if (owns_rxcap) gnss_rxcap_v1_close(rxcap);
         sum.terminal_rc = -4;
+        e1b_live_restore_solver_globals(saved_disable_atmos, saved_enable_tropo,
+                                        saved_enable_iono, saved_enable_tgd);
         if (out_summary) *out_summary = sum;
         return -4;
     }
@@ -1201,6 +1263,8 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
     if (!chans) {
         if (owns_rxcap) gnss_rxcap_v1_close(rxcap);
         sum.terminal_rc = -5;
+        e1b_live_restore_solver_globals(saved_disable_atmos, saved_enable_tropo,
+                                        saved_enable_iono, saved_enable_tgd);
         if (out_summary) *out_summary = sum;
         return -5;
     }
@@ -1212,6 +1276,8 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
             free(chans);
             if (owns_rxcap) gnss_rxcap_v1_close(rxcap);
             sum.terminal_rc = -6;
+            e1b_live_restore_solver_globals(saved_disable_atmos, saved_enable_tropo,
+                                            saved_enable_iono, saved_enable_tgd);
             if (out_summary) *out_summary = sum;
             return -6;
         }
@@ -1223,6 +1289,8 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
         free(chans);
         if (owns_rxcap) gnss_rxcap_v1_close(rxcap);
         sum.terminal_rc = -7;
+        e1b_live_restore_solver_globals(saved_disable_atmos, saved_enable_tropo,
+                                        saved_enable_iono, saved_enable_tgd);
         if (out_summary) *out_summary = sum;
         return -7;
     }
@@ -1239,6 +1307,8 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
         free(chans);
         if (owns_rxcap) gnss_rxcap_v1_close(rxcap);
         sum.terminal_rc = -8;
+        e1b_live_restore_solver_globals(saved_disable_atmos, saved_enable_tropo,
+                                        saved_enable_iono, saved_enable_tgd);
         if (out_summary) *out_summary = sum;
         return -8;
     }
@@ -1256,6 +1326,8 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
             if (owns_rxcap) gnss_rxcap_v1_close(rxcap);
             sum.s3_receipt_complete = false;
             sum.terminal_rc = -11;
+            e1b_live_restore_solver_globals(saved_disable_atmos, saved_enable_tropo,
+                                            saved_enable_iono, saved_enable_tgd);
             if (out_summary) *out_summary = sum;
             return -11;
         }
@@ -1416,6 +1488,8 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
             snap_collecting = false;
             snap_fill = 0;
             rx_clock_anchored = false;
+            have_last_sol_xyz = false;
+            memset(last_sol_xyz, 0, sizeof(last_sol_xyz));
             gnss_hatch_bank_reset(&hatch_bank);
             for (int i = 0; i < n_prn_list; i++) {
                 if (e1b_channel_is_tracking(&chans[i])) {
@@ -1430,6 +1504,8 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
             carry_primed = false;
             snap_collecting = false;
             snap_fill = 0;
+            have_last_sol_xyz = false;
+            memset(last_sol_xyz, 0, sizeof(last_sol_xyz));
             gnss_hatch_bank_reset(&hatch_bank);
             double gap_sec = (double)meta.gap_before_samples / fs;
             for (int i = 0; i < n_prn_list; i++) {
@@ -1458,6 +1534,9 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
             continuity_gen++;
             snap_collecting = false;
             snap_fill = 0;
+            have_last_sol_xyz = false;
+            memset(last_sol_xyz, 0, sizeof(last_sol_xyz));
+            gnss_hatch_bank_reset(&hatch_bank);
         }
         Complex_f_t *dst = carry_buf + carry_len;
         for (size_t i = 0; i < meta.n_complex; i++) {
@@ -1711,6 +1790,11 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
                 int num_ready = 0;
                 double tow_ref = 0.0;
                 uint32_t gst_week_anchor = 0;
+                bool nequick_found = false;
+                double nequick_ai[4] = { 0.0, 0.0, 0.0, 0.0 };
+                int nequick_month = 1;
+                double nequick_tow = 0.0;
+                uint32_t nequick_week = 0;
                 bool nequick_applied = false;
 
                 for (int i = 0; i < n_prn_list; i++) {
@@ -1718,14 +1802,19 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
                     if (!e1b_channel_is_tracking(c) || !e1b_channel_is_healthy_for_pvt(c)) continue;
                     double t_tx = 0.0; uint32_t wk = 0;
                     if (!sv_t_tx(c, &t_tx, &wk)) continue;
+                    if (!e1b_ephemeris_age_acceptable(&c->nav.eph, wk, t_tx)) continue;
                     if (gst_week_anchor == 0 && wk != 0) gst_week_anchor = wk;
-                    if (opts->enable_iono && !nequick_applied && c->nav.eph.gal_iono_valid) {
+                    if (!nequick_found && c->nav.eph.gal_iono_valid) {
                         double ai[3] = { c->nav.eph.ai0, c->nav.eph.ai1, c->nav.eph.ai2 };
                         if (ai[0] != 0.0 || ai[1] != 0.0 || ai[2] != 0.0) {
-                            int mon = gst_month_from_week_tow(wk, t_tx);
-                            pvt_solver_set_nequick_params(ai, mon, t_tx);
-                            pvt_solver_set_enable_iono(true);
-                            nequick_applied = true;
+                            nequick_ai[0] = ai[0];
+                            nequick_ai[1] = ai[1];
+                            nequick_ai[2] = ai[2];
+                            nequick_ai[3] = (double)c->nav.eph.iono_storm;
+                            nequick_month = gst_month_from_week_tow(wk, t_tx);
+                            nequick_tow = t_tx;
+                            nequick_week = wk;
+                            nequick_found = true;
                         }
                     }
                     if (num_ready == 0 || t_tx > tow_ref) tow_ref = t_tx;
@@ -1759,6 +1848,7 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
                         if (!e1b_channel_is_tracking(c) || !e1b_channel_is_healthy_for_pvt(c)) continue;
                         double t_tx = 0.0; uint32_t wk = 0;
                         if (!sv_t_tx(c, &t_tx, &wk)) continue;
+                        if (!e1b_ephemeris_age_acceptable(&c->nav.eph, wk, t_tx)) continue;
 
                         gal_satpos_t satpos;
                         if (predict_galileo_satellite_position(t_tx, c->prn, &c->nav.eph, &satpos) != 0) continue;
@@ -1798,9 +1888,8 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
                     if (num_obs >= 4) {
                         /* Autonomous 2-stage WLS solve (ZERO truth seeding):
                          * Stage 1 converges geometry in vacuum from the Earth-surface
-                         * sub-satellite centroid (or prior autonomous fix) so that
-                         * Stage 2's Saastamoinen + NeQuick-G slant mapping functions
-                         * never evaluate near el<=0 deg from a distant initial seed. */
+                         * sub-satellite centroid (or prior autonomous fix). Stage 2
+                         * applies Saastamoinen, exact Annex-F NeQuick-G, Hatch and RAIM. */
                         double seed_xyz[3] = { 0.0, 0.0, 0.0 };
                         bool have_seed = false;
                         if (have_last_sol_xyz) {
@@ -1823,39 +1912,83 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
                                 seed_xyz[2] = (cz / cn) * r_earth;
                                 have_seed = true;
                             }
-                            /* Stage 1: vacuum geometric pre-solve (no Hatch mutation) */
-                            pvt_solver_set_enable_tropo(false);
-                            pvt_solver_set_enable_iono(false);
-                            pvt_config_t pre_cfg = PVT_CONFIG_DEFAULT;
-                            pre_cfg.init_xyz = have_seed ? seed_xyz : NULL;
-                            pre_cfg.max_iterations = 20;
-                            pre_cfg.enable_raim = false;
-                            pre_cfg.enable_alt_constraint = opts->enable_alt;
-                            pre_cfg.target_alt_m = opts->target_alt;
-                            pre_cfg.hatch_bank = NULL;
-                            pvt_solution_t pre_sol;
-                            memset(&pre_sol, 0, sizeof(pre_sol));
-                            if (pvt_wls_solve_v2(obs, num_obs, &pre_cfg, &pre_sol, NULL) == 0 && pre_sol.valid) {
-                                seed_xyz[0] = pre_sol.x;
-                                seed_xyz[1] = pre_sol.y;
-                                seed_xyz[2] = pre_sol.z;
-                                have_seed = true;
-                            } else if (!pvt_diag_logged) {
-                                pvt_diag_logged = true;
-                                fprintf(stderr, "[E1B-LIVE] PVT Stage-1 vacuum WLS failed (num_obs=%d t_rx=%.6f):\n",
-                                        num_obs, t_rx);
-                                for (int oi = 0; oi < num_obs; oi++) {
-                                    fprintf(stderr, "  E%02u pr=%.2f sv=(%.1f,%.1f,%.1f) dt=%.6e var=%.3f\n",
-                                            (unsigned)obs[oi].prn, obs[oi].pr,
-                                            obs[oi].sv_x, obs[oi].sv_y, obs[oi].sv_z,
-                                            obs[oi].sv_dt, obs[oi].var);
+                        }
+
+                        /* Stage 1: vacuum geometric pre-solve (no Hatch mutation). */
+                        pvt_solver_set_disable_atmos(false);
+                        pvt_solver_set_enable_tropo(false);
+                        pvt_solver_set_enable_iono(false);
+                        pvt_config_t pre_cfg = PVT_CONFIG_DEFAULT;
+                        pre_cfg.init_xyz = have_seed ? seed_xyz : NULL;
+                        pre_cfg.max_iterations = 20;
+                        pre_cfg.enable_raim = false;
+                        pre_cfg.enable_alt_constraint = opts->enable_alt;
+                        pre_cfg.target_alt_m = opts->target_alt;
+                        pre_cfg.hatch_bank = NULL;
+                        pvt_solution_t pre_sol;
+                        memset(&pre_sol, 0, sizeof(pre_sol));
+                        if (pvt_wls_solve_v2(obs, num_obs, &pre_cfg, &pre_sol, NULL) == 0 &&
+                            pre_sol.valid) {
+                            seed_xyz[0] = pre_sol.x;
+                            seed_xyz[1] = pre_sol.y;
+                            seed_xyz[2] = pre_sol.z;
+                            have_seed = true;
+                        } else if (!pvt_diag_logged) {
+                            pvt_diag_logged = true;
+                            fprintf(stderr, "[E1B-LIVE] PVT Stage-1 vacuum WLS failed (num_obs=%d t_rx=%.6f):\n",
+                                    num_obs, t_rx);
+                            for (int oi = 0; oi < num_obs; oi++) {
+                                fprintf(stderr, "  E%02u pr=%.2f sv=(%.1f,%.1f,%.1f) dt=%.6e var=%.3f\n",
+                                        (unsigned)obs[oi].prn, obs[oi].pr,
+                                        obs[oi].sv_x, obs[oi].sv_y, obs[oi].sv_z,
+                                        obs[oi].sv_dt, obs[oi].var);
+                            }
+                        }
+
+                        /* Stage 2 works on a copy so exact NeQuick-G corrections
+                         * apply consistently to code and carrier without changing
+                         * Stage-1 geometry input or S3 observation indices. */
+                        pvt_obs_t stage2_obs[MAX_SATS];
+                        memcpy(stage2_obs, obs, (size_t)num_obs * sizeof(stage2_obs[0]));
+                        bool exact_iono_applied = false;
+                        if (opts->enable_iono && nequick_found && have_seed) {
+                            uint32_t iono_week = nequick_week ? nequick_week : gst_week_anchor;
+                            if (iono_week != 0u) {
+                                Ionoutc_t ion;
+                                memset(&ion, 0, sizeof(ion));
+                                ion.enable = 1;
+                                ion.vflag = 1;
+                                for (int k = 0; k < 4; k++) ion.ai[k] = nequick_ai[k];
+                                double g_sec = fmod(t_rx, 604800.0);
+                                if (g_sec < 0.0) g_sec += 604800.0;
+                                int32_t g_week = (int32_t)iono_week + (int32_t)floor(t_rx / 604800.0);
+                                galtime_t g = {
+                                    .week = g_week,
+                                    .sec = g_sec,
+                                    .millisec = 0,
+                                    .sub_millisec = 0.0
+                                };
+                                double iono_delay_m[MAX_SATS];
+                                if (e1b_live_exact_iono_delays(obs, num_obs, seed_xyz,
+                                                               &ion, g, iono_delay_m)) {
+                                    for (int oi = 0; oi < num_obs; oi++) {
+                                        stage2_obs[oi].pr -= iono_delay_m[oi];
+                                        double wl = stage2_obs[oi].wavelength_m > 0.0
+                                                  ? stage2_obs[oi].wavelength_m
+                                                  : 299792458.0 / 1575.42e6;
+                                        stage2_obs[oi].carrier_phase_cycles += iono_delay_m[oi] / wl;
+                                    }
+                                    exact_iono_applied = true;
                                 }
                             }
                         }
 
-                        /* Stage 2: full atmospheric + Hatch + RAIM autonomous WLS (S3 v2) */
+                        nequick_applied = opts->enable_iono && nequick_found;
+                        if (opts->enable_iono && nequick_found)
+                            pvt_solver_set_nequick_params(nequick_ai, nequick_month, nequick_tow);
+                        pvt_solver_set_disable_atmos(false);
                         pvt_solver_set_enable_tropo(opts->enable_tropo);
-                        pvt_solver_set_enable_iono(opts->enable_iono && nequick_applied);
+                        pvt_solver_set_enable_iono(opts->enable_iono && nequick_found && !exact_iono_applied);
                         pvt_config_t pvt_cfg = PVT_CONFIG_DEFAULT;
                         if (have_seed) pvt_cfg.init_xyz = seed_xyz;
                         pvt_cfg.max_iterations = 20;
@@ -1863,7 +1996,12 @@ int e1b_live_run(const e1b_live_opts_t *opts, e1b_live_summary_t *out_summary)
                         pvt_cfg.enable_alt_constraint = opts->enable_alt;
                         pvt_cfg.target_alt_m = opts->target_alt;
                         pvt_cfg.hatch_bank = opts->enable_hatch ? &hatch_bank : NULL;
-                        if (pvt_wls_solve_v2(obs, num_obs, &pvt_cfg, &sol, &det) == 0 && sol.valid) {
+                        if (pvt_wls_solve_v2(stage2_obs, num_obs, &pvt_cfg, &sol, &det) == 0 && sol.valid) {
+                            /* Min-WSSE FDE can pick an ill-conditioned subset whose PDOP is far
+                             * worse than the all-in-view geometry. Retry the full set with Hatch
+                             * values already updated by the first solve (no second Hatch pass). */
+                            e1b_pvt_raim_fallback_solve(stage2_obs, num_obs, &pvt_cfg,
+                                                        &pre_sol, &sol, &det);
                             last_sol_xyz[0] = sol.x;
                             last_sol_xyz[1] = sol.y;
                             last_sol_xyz[2] = sol.z;
@@ -2204,6 +2342,9 @@ cleanup:
     free(snap_stage);
     for (int i = 0; i < n_prn_list; i++) e1b_channel_free(&chans[i]);
     free(chans);
+
+    e1b_live_restore_solver_globals(saved_disable_atmos, saved_enable_tropo,
+                                    saved_enable_iono, saved_enable_tgd);
 
     if (out_summary) *out_summary = sum;
     return sum.terminal_rc;

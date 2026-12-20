@@ -251,6 +251,19 @@ void test_kh_dll_receiver_step(void)
     free(win);
 }
 
+void test_fade_tap_holds_power_boc_and_cboc(void)
+{
+    const double mean = 1.0;
+    /* Prompt null from a sampled BOC(1,1) grid crossing; E or L still strong. */
+    TEST_ASSERT_TRUE(e1b_tracking_fade_tap_holds_power(false, 0.01, 0.5, 0.02, mean));
+    TEST_ASSERT_TRUE(e1b_tracking_fade_tap_holds_power(false, 0.01, 0.02, 0.5, mean));
+    /* All taps low is still a real fade. */
+    TEST_ASSERT_FALSE(e1b_tracking_fade_tap_holds_power(false, 0.01, 0.02, 0.03, mean));
+    /* CBOC keeps prompt-only fade semantics (existing threshold). */
+    TEST_ASSERT_FALSE(e1b_tracking_fade_tap_holds_power(true, 0.01, 0.5, 0.5, mean));
+    TEST_ASSERT_TRUE(e1b_tracking_fade_tap_holds_power(true, 0.5, 0.01, 0.01, mean));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -258,5 +271,6 @@ int main(void)
     RUN_TEST(test_kh_dll_step_response);
     RUN_TEST(test_kh_dll_history_reset_on_init);
     RUN_TEST(test_kh_dll_receiver_step);
+    RUN_TEST(test_fade_tap_holds_power_boc_and_cboc);
     return UNITY_END();
 }

@@ -176,6 +176,25 @@ void test_pvt_engine_synthetic_solve(void)
     TEST_ASSERT_NOT_NULL(strstr(line, "\"sys\":\"GAL\""));
     TEST_ASSERT_NOT_NULL(strstr(line, "\"input_mode\":\"file_replay\""));
 
+    /* Pipe/FIFO streams must report input_mode=pipe, not file_replay. */
+    char s3_pipe_path[] = "/tmp/test_pvt_engine_s3_pipe_XXXXXX.jsonl";
+    int s3_pipe_fd = mkstemps(s3_pipe_path, 6);
+    TEST_ASSERT_TRUE(s3_pipe_fd >= 0);
+    close(s3_pipe_fd);
+    rx.rec.is_pipe = true;
+    rx.s3_exporter = gnss_recv_json_v2_create(s3_pipe_path, 16);
+    TEST_ASSERT_NOT_NULL(rx.s3_exporter);
+    TEST_ASSERT_EQUAL_INT(0, e1b_pvt_engine_solve_epoch(&engine, &rx, &fix));
+    TEST_ASSERT_EQUAL_INT(0, gnss_recv_json_v2_close(rx.s3_exporter, &s3_st));
+    rx.s3_exporter = NULL;
+    FILE *s3_pipe_fp = fopen(s3_pipe_path, "r");
+    TEST_ASSERT_NOT_NULL(s3_pipe_fp);
+    memset(line, 0, sizeof(line));
+    TEST_ASSERT_NOT_NULL(fgets(line, sizeof(line), s3_pipe_fp));
+    fclose(s3_pipe_fp);
+    unlink(s3_pipe_path);
+    TEST_ASSERT_NOT_NULL(strstr(line, "\"input_mode\":\"pipe\""));
+
     /* Verify fix coordinates match ground truth within 50 meters (due to 4-SV almanac geometry) */
     TEST_ASSERT_DOUBLE_WITHIN(0.01, 48.137, fix.lat_deg);
     TEST_ASSERT_DOUBLE_WITHIN(0.01, 11.576, fix.lon_deg);

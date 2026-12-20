@@ -4,6 +4,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -105,6 +109,87 @@ void test_recording_open_nonexistent(void) {
                                                  E1B_IQ_2XI16, 1e6));
 }
 
+void test_recording_named_fifo_stream(void) {
+    const char *path = "/tmp/test_rec_fifo_12345.fifo";
+    const int N = 16;
+    int16_t raw[N * 2];
+    for (int i = 0; i < N * 2; i++)
+        raw[i] = (int16_t)(i * 50 - 400);
+
+    unlink(path);
+    TEST_ASSERT_EQUAL_INT(0, mkfifo(path, 0600));
+    pid_t pid = fork();
+    TEST_ASSERT_TRUE(pid >= 0);
+    if (pid == 0) {
+        int fd = open(path, O_WRONLY);
+        if (fd < 0) _exit(1);
+        ssize_t wr = write(fd, raw, sizeof(raw));
+        close(fd);
+        _exit(wr == (ssize_t)sizeof(raw) ? 0 : 1);
+    }
+
+    e1b_recording_t rec;
+    TEST_ASSERT_EQUAL_INT(0, e1b_recording_open(&rec, path, E1B_IQ_2XI16, 1e6));
+    TEST_ASSERT_TRUE(rec.is_pipe);
+    TEST_ASSERT_EQUAL_INT64(0, rec.pos_samples);
+    TEST_ASSERT_EQUAL_DOUBLE(0.0, rec.total_sec);
+
+    Complex_f_t out[N];
+    TEST_ASSERT_EQUAL_INT(0, e1b_recording_read(&rec, 0, 8, out));
+    TEST_ASSERT_EQUAL_INT(0, e1b_recording_read(&rec, 8, 8, out + 8));
+    for (int i = 0; i < N; i++) {
+        TEST_ASSERT_FLOAT_WITHIN(1e-4f, (float)raw[2*i] / 32767.0f, crealf(out[i]));
+        TEST_ASSERT_FLOAT_WITHIN(1e-4f, (float)raw[2*i+1] / 32767.0f, cimagf(out[i]));
+    }
+    e1b_recording_close(&rec);
+    int status = 0;
+    TEST_ASSERT_EQUAL_INT(pid, waitpid(pid, &status, 0));
+    TEST_ASSERT_TRUE(WIFEXITED(status));
+    TEST_ASSERT_EQUAL_INT(0, WEXITSTATUS(status));
+    remove(path);
+}
+
+
+void test_recording_read_cu8_and_meta(void) {
+    const char *path = "/tmp/test_rec_cu8.bin";
+    const char *meta = "/tmp/test_rec_cu8.sigmf-meta";
+    const int N = 16;
+    uint8_t raw[N * 2];
+    for (int i = 0; i < N * 2; i++)
+        raw[i] = (uint8_t)(i * 7 + 3);
+
+    FILE *fp = fopen(path, "wb");
+    TEST_ASSERT_NOT_NULL(fp);
+    fwrite(raw, 1, sizeof(raw), fp);
+    fclose(fp);
+
+    e1b_recording_t rec;
+    TEST_ASSERT_EQUAL_INT(0, e1b_recording_open(&rec, path, E1B_IQ_RTLSDR, 2e6));
+    Complex_f_t out[N];
+    TEST_ASSERT_EQUAL_INT(0, e1b_recording_read(&rec, 0, N, out));
+    for (int i = 0; i < N; i++) {
+        TEST_ASSERT_FLOAT_WITHIN(1e-4f, ((float)raw[2*i] - 127.3f) / 128.0f,
+                                 crealf(out[i]));
+        TEST_ASSERT_FLOAT_WITHIN(1e-4f, ((float)raw[2*i+1] - 127.3f) / 128.0f,
+                                 cimagf(out[i]));
+    }
+    e1b_recording_close(&rec);
+    remove(path);
+
+    TEST_ASSERT_EQUAL_INT(0, e1b_recording_write_sigmf_meta(meta, path,
+                                                            E1B_IQ_RTLSDR,
+                                                            4092000.0,
+                                                            1575420000.0));
+    FILE *mf = fopen(meta, "rb");
+    TEST_ASSERT_NOT_NULL(mf);
+    char buf[512] = {0};
+    size_t nr = fread(buf, 1, sizeof(buf) - 1, mf);
+    fclose(mf);
+    TEST_ASSERT_GREATER_THAN(0, (int)nr);
+    TEST_ASSERT_NOT_NULL(strstr(buf, "\"core:datatype\": \"cu8\""));
+    remove(meta);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_format_from_str);
@@ -113,5 +198,7 @@ int main(void) {
     RUN_TEST(test_recording_read_2xi16);
     RUN_TEST(test_recording_read_2xf32);
     RUN_TEST(test_recording_open_nonexistent);
+    RUN_TEST(test_recording_named_fifo_stream);
+    RUN_TEST(test_recording_read_cu8_and_meta);
     return UNITY_END();
 }
