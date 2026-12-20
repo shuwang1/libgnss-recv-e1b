@@ -1,0 +1,22 @@
+.github/workflows/ci.yml
+  h_7460ec9263103f 227,230-231
+README.md
+  h_7460ec9263103f 75,78,141-143,212,228,232,234,246-248,266-268,332-381
+source/e1b_statemachine.c
+  h_7460ec9263103f 68-76,89,121,132,137-140,833-836,838-842,845-846
+source/phy/tracking.c
+  h_7460ec9263103f 170,180,383-390,396,542,591-593,689
+tests/validation/validate_e1b_gen_to_recv_e2e.py
+  h_7460ec9263103f 161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c985f8c03e46d5212f925693427bbebf001dde7d",
+  "prompts": {},
+  "humans": {
+    "h_7460ec9263103f": {
+      "author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
