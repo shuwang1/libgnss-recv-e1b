@@ -224,11 +224,11 @@ jobs:
         set -uo pipefail
         cd build
         CTEST_ARGS=''
-        # Floor = 23, measured by configuring with CI's flags in a tree that has
+        # Floor = 24, measured by configuring with CI's flags in a tree that has
         # no sibling repos: the four generator-dependent tests need
         # ../libgnss-gen-e1b and are not registered on a CI checkout. Locally,
-        # where that sibling exists, the count is 27.
-        MIN_TESTS=23
+        # where that sibling exists, the count is 28.
+        MIN_TESTS=24
 
         out=$(ctest --output-on-failure $CTEST_ARGS 2>&1)
         rc=$?

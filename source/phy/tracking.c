@@ -167,22 +167,17 @@ static int advance_code_and_carrier_phase(
  * integration window, so its fit is centred on the integration midpoint, not
  * on the epoch. Extrapolate that code phase to the epoch with the
  * carrier-derived code-rate offset, wrapping code phase and integer epoch
- * together. The 4.092 MS/s low-C/N0 CBOC corruption band needs the opposite
- * sign from the other regimes to cancel the frozen correlator's grid-cell
- * quantization bias. */
+ * together. */
 static void measurement_clock_from_tracker(
         const E1B_Tracking_t *trk,
         double code_sec,
         double fc,
         bool invert_spectrum,
-        bool low_rate_chatter,
         double *trk_phase,
         double *code_off_sec )
 {
     double aid = invert_spectrum ? -1.0 : 1.0;
-    double eps = aid * trk->doppler_hz / fc;
-    if (!low_rate_chatter)
-        eps = -eps;
+    double eps = -aid * trk->doppler_hz / fc;
     double x = trk->code_off_sec
              + (0.5 * code_sec - trk->code_off_sec) * eps;
     double phase = *trk_phase;
@@ -385,15 +380,20 @@ static void run_dll (
          * sensitive to the frozen correlator's quantized grid cells. At
          * 4.092 MS/s CBOC and low C/N0, where three BOC(6,1) half-cycles fall
          * inside a sample, an even narrower loop keeps discriminator chatter
-         * from biasing the code phase; carrier phase supplies the dynamics. */
-        const double gain_scale = cboc_low_rate_chatter ? 0.03 : 0.25;
+         * from biasing the code phase; carrier phase supplies the dynamics.
+         * Start at the normal gain so the acquisition offset converges before
+         * the narrow loop takes over, otherwise its ~17 s time constant leaves
+         * metres of code error through the first fix window. */
+        double elapsed = trk_elapsed( trk, code_sec );
+        double gain_scale = cboc_low_rate_chatter
+                          ? (elapsed < 8.0 ? 0.25 : 0.03)
+                          : 0.25;
         bool pull_in = trk->disc_saturated_streak >= 3;
         double gain = (pull_in ? 0.5 * tau_dll / t_u : B_DLL / 0.25) * gain_scale;
-        double elapsed = trk_elapsed( trk, code_sec );
 
         double dclamp = disc < -0.3 ? -0.3 : (disc > 0.3 ? 0.3 : disc);
         double err_learn = dclamp / 2.0 * code_sec / code_len;
-        if (elapsed > T_FPULLIN)
+        if (elapsed > T_FPULLIN && !cboc_low_rate_chatter)
         {
             trk->code_rate_trim -= 0.25 * B_DLL / tau_dll * gain_scale * err_learn * t_u;
         }
@@ -538,11 +538,8 @@ void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
     }
 
     ch->meas.trk_phase    = trk_elapsed( trk, code_sec );
-    bool chatter = ch->modulation == E1B_MOD_CBOC &&
-                   ch->fs <= CBOC_LOW_RATE_MAX_FS &&
-                   trk->cn0 <= CBOC_LOW_CN0_MAX_DBHZ;
     measurement_clock_from_tracker( trk, code_sec, ch->fc, ch->invert_spectrum,
-                                    chatter, &ch->meas.trk_phase,
+                                    &ch->meas.trk_phase,
                                     &ch->meas.code_off_sec );
     ch->meas.ts_sec       = ch->ts_sec;
     ch->meas.carrier_cyc  = trk->accum_doppler_cyc;
@@ -591,6 +588,9 @@ void e1b_tracking_process(E1B_Channel_t *ch, const Complex_f_t *window)
         trk->err_phase = 0.0;
     }
 
+    bool chatter = ch->modulation == E1B_MOD_CBOC &&
+                   ch->fs <= CBOC_LOW_RATE_MAX_FS &&
+                   trk->cn0 <= CBOC_LOW_CN0_MAX_DBHZ;
     run_dll( trk, code_sec, ch->code_len, ch->tau_dll, p, e, l,
              chatter );
     update_cn0( trk, &ch->mean_cn0, code_sec, p, nz );
@@ -685,11 +685,8 @@ void e1b_tracking_coast(E1B_Channel_t *ch, uint64_t dropped_samples)
     /* Update channel-level tracking statistics & transmit time */
     ch->trk_periods += (unsigned long)int_periods;
     ch->meas.trk_phase = trk_elapsed(trk, ch->code_sec);
-    bool chatter = ch->modulation == E1B_MOD_CBOC &&
-                   ch->fs <= CBOC_LOW_RATE_MAX_FS &&
-                   trk->cn0 <= CBOC_LOW_CN0_MAX_DBHZ;
     measurement_clock_from_tracker(trk, ch->code_sec, ch->fc,
-                                   ch->invert_spectrum, chatter,
+                                   ch->invert_spectrum,
                                    &ch->meas.trk_phase,
                                    &ch->meas.code_off_sec);
     ch->meas.carrier_cyc = trk->accum_doppler_cyc;

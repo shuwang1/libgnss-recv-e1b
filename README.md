@@ -72,10 +72,10 @@ cd build && ctest --output-on-failure          # everything registered
 ```
 
 Count them rather than trusting prose — `ctest -N -L e1b | tail -1` prints
-`Total Tests: 23` standalone and `Total Tests: 27` when the sibling
+`Total Tests: 24` standalone and `Total Tests: 28` when the sibling
 `../libgnss-gen-e1b` tree is present (four generator-dependent validation tests).
 The vendored dependency suites are forced off with `BUILD_TESTING=OFF`, so plain
-`ctest -N | tail -1` reports the same 23/27 count. The `e1b` label is applied to
+`ctest -N | tail -1` reports the same 24/28 count. The `e1b` label is applied to
 every test registered in this repo's top-level `CMakeLists.txt`, derived from
 that directory's `TESTS` property instead of a hand-kept list, so the label set
 and the documented count cannot drift apart.
@@ -138,6 +138,9 @@ $$\text{Tier 1: Explicit CLI Flag } (\texttt{*\_set == true}) \succ \text{Tier 2
 
 - **Zero-Flag Execution**: When invoked with only `-f <file>.bin`, the receiver automatically discovers `<file>.bin.sigmf-meta` (primary) or `<stem>.sigmf-meta` (fallback), inferring sample format (`ci8`, `cu8`, `ci16`, `cf32`), sample rate, duration, IF, and solver configuration. Companion simulation metadata never supplies ground truth or aiding coordinates (SH-INT-01); pass `-m/--truth` explicitly to enable truth scoring.
 - **Strict Flag Isolation**: Flag `-m` is strictly reserved for ground truth (`--truth`); flag `-M` is strictly reserved for operating mode (`--mode=[post-proc|realtime]`).
+- **Modulation discovery (`--modulation auto`)**: when metadata does not name the modulation directly, the receiver checks `constellations[].signals[]`, then `gnss_sim:config.modulation`, then `core:description` before defaulting. `cu8` offset-binary I/Q and `ci8`/`ci16` recordings share the same discovery path.
+- **Decode and fade robustness**: broadcast ephemerides are accepted up to `10800 s` old. For sampled BOC(1,1), the deep-fade guard uses the maximum of prompt, early, and late tap power (`tap_max_pwr`) so weak-prompt PLL thresholds and bit recovery stay intact while the prompt null passes through the stronger side tap. Non-seekable FIFO/stdin replays report `input_mode="pipe"`.
+- **S3 provenance**: every emitted fix records `aiding_flags`, `ever_aided`, `autonomous_eligible`, `nav_source`, and receipt completeness for independent autonomy audits.
 
 ---
 
@@ -206,7 +209,7 @@ examples/            CLI app + hermetic test programs
   e2etest.c          full chain: synth → ephemeris decode
   readtest.c         recording read consistency (needs a file argument)
 tests/
-  unit/              Unity unit tests (16 files)
+  unit/              Unity unit tests (17 files)
   validation/        integration tests (generator → receiver)
 lib/                 vendored dependencies (git submodules)
 ```
@@ -222,11 +225,13 @@ lib/                 vendored dependencies (git submodules)
 | `synthtest` | synthesize one E1-B SV, verify acquire + track + half-rate snap |
 | `e2etest` | synthesize an E1-B SV carrying a real I/NAV ephemeris, verify the full chain decodes a valid ephemeris |
 
-### Unit tests (`tests/unit/`, Unity framework — 16 files)
+### Unit tests (`tests/unit/`, Unity framework — 17 files)
 
 | test | covers |
 |---|---|
+| `test_bgd_workaround` | broadcast group-delay / timing-parity handling |
 | `test_bits` | `e1b_getbitu`, `e1b_getbits`, `e1b_getbitu2`, `e1b_getbits2`, `e1b_setbitu`, `e1b_xor_bits` |
+| `test_carrier_noise` | carrier/noise handling and phase noise behavior |
 | `test_signal` | BOC(1,1) code bipolarity, DC balance, autocorrelation peak |
 | `test_dsp` | complex arithmetic, norm, correlate, max_with_idx, doppler_shift |
 | `test_ephemeris` | init, page popcount, is_valid acceptance/rejection paths |
@@ -238,6 +243,9 @@ lib/                 vendored dependencies (git submodules)
 | `test_channel` | init/free lifecycle, PRN validation, code_sp rounding, state machine (idle→acq→idle backoff), signal params, nav init |
 | `test_logger` | init, level filtering, sim time, file mirroring, semantic macros, gnss_log callback/level/userdata |
 | `test_receiver` | init/free lifecycle, missing file, solver-flag defaults and save/restore on free or failed init, live-engine solver-global restore on setup failure, explicit `--no-tropo`/`--no-iono`/`--no-raim`/`--no-hatch` config propagation, live Hatch default, multi-PRN, config propagation, code_sp consistency, tiny-file run, and the sample-rate decode conformance gate |
+| `test_rxcap_e1b` | E1-B realtime capture (`gnss_rxcap_v1`) loader path |
+| `test_sigmf_meta` | SigMF datatype, constellation signal, and modulation fallback discovery metadata |
+| `test_tracking_kh_dll` | Kaplan-Hegarty / Tustin tracking loop formulations and DLL behavior |
 
 Per-binary case counts are printed by each binary's own Unity summary
 (`N Tests 0 Failures`) and are deliberately not duplicated here: a hand-copied count
@@ -255,7 +263,9 @@ under test rather than only the status field.
 | test | description |
 |---|---|
 | `test_gen_recv` | **libgnss-gen-e1b → receiver**: generator's I/NAV encoder + PHY synthesizer → receiver's full decode chain. Built automatically when `../libgnss-gen-e1b` is present. |
-| `validate_e1b_gen_to_recv_e2e.py` | **full CLI integration**: runs the promoted generator CLI and receiver CLI on a 40 s Tokyo BOC(1,1) scenario (15 m truth gate; 45 m default for shorter cold-start runs), also runs a zero-flag SigMF discovery pass asserting truth keys stay absent and S3 provenance (`aiding_flags=0`, `autonomous_eligible=true`, `nav_source=same_session_rf`) and a `--no-tropo --no-iono` pass asserting a distinct solution; `--cboc` selects CBOC(6,1,1/11) at 8.192 MS/s and `--mode realtime` selects the ring-replay path; `GEN_CLI`/`RECV_CLI` override paths and the generator-dependent CTest tests honor `-DGEN_CLI_BIN=...`; manual harness, not a CTest entry |
+| `validate_e1b_gen_to_recv_e2e.py` | **full CLI integration**: runs the promoted generator CLI and receiver CLI on a 40 s Tokyo BOC(1,1) scenario (`1.0 m` truth gate for `>= 40 s`; `45 m` default for shorter cold-start runs), also runs a zero-flag SigMF discovery pass asserting truth keys stay absent and S3 provenance (`aiding_flags=0`, `autonomous_eligible=true`, `nav_source=same_session_rf`) and a `--no-tropo --no-iono` pass asserting a distinct solution; `--cboc` selects CBOC(6,1,1/11) at 8.192 MS/s and `--mode realtime` selects the ring-replay path; `GEN_CLI`/`RECV_CLI` override paths and the generator-dependent CTest tests honor `-DGEN_CLI_BIN=...`; manual harness, not a CTest entry |
+| `test_l1_gen_to_recv_e2e` | **libgnss-gen-l1 → receiver** closed-loop validation when the sibling L1 generator is present |
+| `validate_rtlsdr_live_pvt_e1b_2560k.py` | manual live RTL-SDR capture and PVT validation harness |
 | `test_acq_false_lock` | a noise-only stream must admit none of the 36 channels; the same stream carrying one real carrier must admit exactly that one |
 | `test_half_rate_guard` | a forced one-step (125 Hz) false lock must be restored by the guard, not by the loop filters |
 | `test_acq_residual_ghost` | the admission bar must sit above what a dead replica's residual hump measures |
@@ -319,6 +329,56 @@ Every case tracked and decoded PRNs `[2, 3, 7, 13, 25, 26]`, and every zero-flag
 
 ---
 
+## 2026-12-19 Sub-Meter Qualification with libgnss-gen-e1b
+
+Fresh matching generator/receiver builds passed the corrected E1-B nine-case
+qualification, covering BOC(1,1)/CBOC, ci16/ci8/cu8, post-proc/realtime, blind
+SigMF discovery, and VITA-49 UDP-to-FIFO ingestion. This is separate from the
+older gen-l1 campaign below.
+
+| Gate | Passed / registered | Wall time |
+|---|---:|---:|
+| Receiver Release CTest | 28 / 28 | 229.480 s |
+| Receiver sanitizer CTest | 28 / 28 | 778.108 s |
+| Matching generator Release CTest | 24 / 24 | 904.622 s |
+| Matching generator sanitizer CTest, corrected permanent harness | 24 / 24 | 5160.450 s |
+
+All tests executed without skips. ASan, LSan, UBSan, and `float-cast-overflow`
+remained enabled with non-recovering sanitizer errors and leak detection; no
+sanitizer diagnostics were reported. The generator's permanent harness is
+`../libgnss-gen-e1b/validations/validate_gen_e1b_to_recv_e1b_e2e.py`.
+
+- **Accuracy:** all nine corrected full-suite sanitizer cases passed independent
+  per-epoch mean and mean-ECEF 3D truth errors strictly below `1.0 m`. The
+  noiseless case passed its stricter
+  `0.50 m` gate at `0.1971 / 0.1955 m`. Each case produced at least 27 fixes and
+  at least seven decoded ephemerides; the full sanitizer matrix is documented
+  in the generator README.
+- **Navigation/provenance:** zero CRC failures after acquisition, complete S3
+  receipts, at least 20 distinct 1 Hz epochs, and S3/JSON mean-ECEF agreement
+  within `0.10 m`. All epochs were valid, unaided, autonomously eligible, and
+  sourced from same-session RF; every observation passed CRC/navigation checks.
+  Blind receiver outputs omitted truth-gate fields, including pipe ingestion.
+- **Receiver-only atmosphere control:** one unchanged atmosphere-on capture
+  was replayed with and without receiver corrections. The sub-meter baseline
+  was retained while `--no-tropo --no-iono` shifted the final five matched
+  epochs by `11.0207 m` in sanitizer and `10.8587 m` in Release. Both comparisons
+  had 27 common epochs and seven shared SVs with unchanged nonzero NeQuick
+  coefficients; the biased control retained all navigation/provenance gates.
+- **VITA-49:** the corrected permanent harness's `1245 s` collection budget and
+  actual generator-exit reporting allow the complete 45-second sanitizer stream
+  without weakening validation. Case 9 passed at `0.1960 / 0.1579 m`, with 30
+  fixes, seven decoded SVs, and all `184140000` samples in `512099` packets.
+- **Tracking:** low-rate CBOC DLL pull-in uses normal gain for the first eight
+  seconds before narrowing; the code/carrier smoother averages acquisition
+  transients before flooring its weight at `0.015`. Up to two under-constrained
+  cold-start epochs are withheld until at least six observations are available.
+- **Frozen dependency:** `libgnss-channels` remains at
+  `35dda0066ae97b534178f32c4fa0d16c551abdf8` (ABI v2, `.so.2`); dependency gitlinks
+  and original local binaries were preserved throughout qualification.
+
+---
+
 ## 2026-12-18 Phase 4-5 E1-B Closed-Loop Qualification (gen-l1 -> recv-e1b)
 
 - **Receiver parity changes:**
@@ -344,7 +404,3 @@ Every case tracked and decoded PRNs `[2, 3, 7, 13, 25, 26]`, and every zero-flag
 
 - **Release evidence:** receiver Release CTest **27/27 passed** (`0` failed, `287.68 s`). Generator Release CTest **69/69 passed** (`0` failed, `1611.83 s`), including `l1c_pvt_e2e_qualification` (`502.31 s`) and `e1b_pvt_e2e_qualification` (`853.88 s`).
 - **Sanitizer and direct sanitizer E2E evidence:** receiver sanitizer CTest **27/27 passed** (Debug ASan + LSan + UBSan + `float-cast-overflow`, `-fno-sanitize-recover=all -g -O1`, `0` failed, `789.39 s`). Generator sanitizer CTest passed all 69 tests: the full run passed 67/69 in `3605.58 s` with both slow E2E matrices green (`l1c_pvt_e2e_qualification` `868.80 s`, `e1b_pvt_e2e_qualification` `2458.92 s`), while tests 59 and 60 failed only their stale-Release-binary preflight after the mid-run Release rebuild and passed on rerun (`208.32 s`). Direct sanitizer `gen-l1-signals -> libgnss-recv-e1b-cli` E2E: `postproc_4092_boc11_ci16_true` PASS, `0.6666 m` per-epoch / `0.6112 m` mean-ECEF, 30 fixes, 9/9 ephemerides, `crc_fail_after_ok == 0`, `409.85 s`.
-
----
-
-## 2026-11-27 Integration, S3 Truth Isolation & `libgnss-util@188a2a6` Update

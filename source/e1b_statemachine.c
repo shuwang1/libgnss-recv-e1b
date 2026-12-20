@@ -65,12 +65,15 @@ static bool e1b_effective_flag(bool set, bool enabled)
 
 /* CBOC code tracking at 4.092 MS/s walks the frozen correlator across its
  * quantized sample-grid cells, leaving a slowly drifting code bias that a
- * short Hatch window follows too closely. A fixed 0.015 code-carrier blend
- * tracks the carrier-derived range while damping the cell chatter; the
- * innovation clamp keeps isolated discriminator spikes from firing into the
- * smoothed range. The Hatch bank still runs alongside as the slip detector
- * and variance source, and high-C/N0 observations use its smoothed range
- * directly so a noiseless capture keeps the frozen Hatch accuracy. */
+ * short Hatch window follows too closely. A code-carrier blend tracks the
+ * carrier-derived range while damping the cell chatter; the weight starts at
+ * 1/k so the first epoch's grid-cell quantization bias is averaged out over
+ * the acquisition transient instead of being carried at a 67 s time constant,
+ * then floors at 0.015 to keep damping long-term chatter. The innovation clamp
+ * keeps isolated discriminator spikes from firing into the smoothed range. The
+ * Hatch bank still runs alongside as the slip detector and variance source,
+ * and high-C/N0 observations use its smoothed range directly so a noiseless
+ * capture keeps the frozen Hatch accuracy. */
 #define CBOC_SMOOTH_ALPHA      0.015
 #define CBOC_SMOOTH_CLAMP_M    2.0
 #define CBOC_SMOOTH_MAX_FS     5000000.0
@@ -83,6 +86,7 @@ typedef struct {
     double last_phase_cycles;
     double last_time_s;
     double smoothed_pr;
+    uint32_t epochs;
 } e1b_cboc_smoother_t;
 
 static double e1b_cboc_smooth_update(e1b_cboc_smoother_t *states, int *count,
@@ -114,6 +118,7 @@ static double e1b_cboc_smooth_update(e1b_cboc_smoother_t *states, int *count,
         st->last_phase_cycles = phase_cycles;
         st->last_time_s = time_s;
         st->smoothed_pr = raw_pr;
+        st->epochs = 1;
         return raw_pr;
     }
 
@@ -124,11 +129,15 @@ static double e1b_cboc_smooth_update(e1b_cboc_smoother_t *states, int *count,
         st->last_phase_cycles = phase_cycles;
         st->last_time_s = time_s;
         st->smoothed_pr = raw_pr;
+        st->epochs = 1;
         return raw_pr;
     }
     if (innovation > CBOC_SMOOTH_CLAMP_M) innovation = CBOC_SMOOTH_CLAMP_M;
     else if (innovation < -CBOC_SMOOTH_CLAMP_M) innovation = -CBOC_SMOOTH_CLAMP_M;
-    st->smoothed_pr = projected + CBOC_SMOOTH_ALPHA * innovation;
+    st->epochs++;
+    double alpha = 1.0 / (double)st->epochs;
+    if (alpha < CBOC_SMOOTH_ALPHA) alpha = CBOC_SMOOTH_ALPHA;
+    st->smoothed_pr = projected + alpha * innovation;
     st->last_phase_cycles = phase_cycles;
     st->last_time_s = time_s;
     return st->smoothed_pr;
@@ -821,13 +830,20 @@ void e1b_receiver_run(e1b_receiver_t *rx)
                         e1b_pvt_raim_fallback_solve(stage2_obs, num_obs, &pvt_cfg,
                                                     &pre_sol, &sol, &det);
                         /* On a cold start a partial constellation can produce a
-                         * degenerate 4-SV geometry while the remaining healthy
-                         * channels are still completing their first Word-5 page.
-                         * Withhold up to two such high-PDOP epochs instead of
+                         * degenerate 4-SV geometry or fewer than six healthy
+                         * observations while the remaining channels are still
+                         * completing their first Word-5 page. Withhold up to two
+                         * such under-constrained/high-PDOP epochs instead of
                          * seeding the solution history/NMEA/truth stats with them. */
+                        int accepted_count = (det.accepted_count > 0)
+                                           ? det.accepted_count
+                                           : (num_obs - sol.raim_excluded_count);
+                        if (accepted_count < 0)
+                            accepted_count = 0;
                         bool cold_start_deferred =
                             rx->n_fixes == 0 && cold_start_deferrals < 2 &&
-                            isfinite(sol.pdop) && sol.pdop > 4.0;
+                            (accepted_count < 6 ||
+                             (isfinite(sol.pdop) && sol.pdop > 4.0));
                         if (cold_start_deferred) {
                             cold_start_deferrals++;
                         } else {

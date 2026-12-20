@@ -158,7 +158,7 @@ def main():
         if repo_build.is_dir():
             args.tmp_root = str(repo_build)
     if args.max_pos_error is None:
-        args.max_pos_error = 15.0 if args.duration >= 35 else 45.0
+        args.max_pos_error = 1.0 if args.duration >= 40 else 45.0
     for path in (args.gen, args.recv, args.rinex):
         if not Path(path).is_file():
             print(f"FAIL: missing required file: {path}", file=sys.stderr)
