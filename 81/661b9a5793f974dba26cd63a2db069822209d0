@@ -1,0 +1,83 @@
+.github/workflows/ci.yml
+  s_a3db2638615331::t_c5a78a466baf3d 39,176,227,230-231
+.gitignore
+  s_a3db2638615331::t_a7a04d4fea5839 12-17
+CMakeLists.txt
+  s_a3db2638615331::t_4e95c45cdf42d8 101,103
+README.md
+  s_a3db2638615331::t_5bd5967b2bd030 75,78,141-143,212,228,232,234,240,245-248,253,266-268,291-406
+examples/main-cli.c
+  s_a3db2638615331::t_5986e3ec41f9dd 19-20,38-40,101-116,135,346-349
+include/channel.h
+  s_a3db2638615331::t_1bf3b900d48886 25-29,91,101-102,130,174-177,183-185
+include/ephemeris.h
+  s_a3db2638615331::t_7aaa043930b5d8 21-31
+include/inav.h
+  s_a3db2638615331::t_8c74d72dffa9fd 86
+include/receiver.h
+  s_a3db2638615331::t_669bab3d9cf4dc 26
+include/recording.h
+  s_a3db2638615331::t_f8d242767ccaf4 36,38
+include/sigmf_meta.h
+  s_a3db2638615331::t_f5d0918245f91d 1-11
+include/tracking.h
+  s_a3db2638615331::t_d4dec3e6d7643e 24-29
+source/channel.c
+  s_a3db2638615331::t_c8317687bd368f 28,38,81-87,91-118,120,136-145,151-160,171-172
+source/e1b_live_engine.c
+  s_a3db2638615331::t_e24568c9e0955c 6,13-14,18,25,1088,1093,1103-1146,1151-1155,1197-1198,1212-1213,1224-1225,1235-1236,1266-1267,1279-1280,1292-1293,1310-1311,1329-1330,1491-1492,1507-1508,1537-1539,1793-1797,1805,1807,1810-1817,1851,1891-1892,1915-1981,1986-1989,1991,1999-2004,2346-2348
+source/e1b_pvt_fallback.c
+  s_a3db2638615331::t_ef6c0f5e3daa2d 1-62
+source/e1b_pvt_fallback.h
+  s_a3db2638615331::t_2eb52574fb5858 1-29
+source/e1b_statemachine.c
+  s_a3db2638615331::t_0be5867dc22f1f 14,66-145,197-199,348-349,351,441-442,451-453,477,495,554,592,599,615-620,646,659,768-803,815,824-825,830-849,964,1018
+source/mac/ephemeris.c
+  s_a3db2638615331::t_e4982f4d6789d0 2,31-51
+source/mac/inav.c
+  s_a3db2638615331::t_e4b6f2331fa67e 292-293
+source/phy/tracking.c
+  s_a3db2638615331::t_e080c421e96cea 24,35-38,90-91,166-194,197-198,215-226,231-235,241-255,334-335,379-390,392,396,398,434,443,450,453,479-480,482,484-494,513-514,541-543,550-579,583,586-588,591-595,599-625,628-630,637-638,652,688-691
+source/pvt_engine.c
+  s_a3db2638615331::t_73584231608dc0 422
+source/receiver_output.c
+  s_a3db2638615331::t_3c9beaf6c3cf84 70-71,89,92,124,126-128
+source/recording.c
+  s_a3db2638615331::t_72256c1aba69a9 6-7,66,71-90,174,213-215
+source/sigmf_meta.c
+  s_a3db2638615331::t_e44d5f09d3c4ef 1-90
+tests/unit/test_ephemeris.c
+  s_a3db2638615331::t_174e3c99b07dcb 97-133,145
+tests/unit/test_inav.c
+  s_a3db2638615331::t_0e4f54b438c286 212,242-261,303
+tests/unit/test_pvt_engine.c
+  s_a3db2638615331::t_e0b85e4ab98c21 179-197
+tests/unit/test_pvt_solver.c
+  s_a3db2638615331::t_d3dbd885cbdcd9 3-4,123-191,197
+tests/unit/test_receiver.c
+  s_a3db2638615331::t_0487015c39b6ba 360-390,406
+tests/unit/test_recording.c
+  s_a3db2638615331::t_51a0de531ae58d 7-10,112-192,201-202
+tests/unit/test_sigmf_meta.c
+  s_a3db2638615331::t_31d1f48a530ec3 1-82
+tests/unit/test_tracking_kh_dll.c
+  s_a3db2638615331::t_46f7aee23c7d11 254-266,274
+tests/validation/validate_e1b_gen_to_recv_e2e.py
+  s_a3db2638615331::t_cfe3e4624c1214 34-36,48-50,53-54,92-97,101-136,153-159,161,171,182,187-190,200,209,232-233,245-249,253-261
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "81661b9a5793f974dba26cd63a2db069822209d0",
+  "prompts": {},
+  "sessions": {
+    "s_a3db2638615331": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22f49-563c-7dc3-819e-8e7706605506",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Shu Wang <shu@orientable.ubuntu>"
+    }
+  }
+}
