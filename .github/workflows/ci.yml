@@ -328,4 +328,11 @@ jobs:
         git -C "$GEN_SIB" log --oneline -1
         cmake -S "$GEN_SIB" -B "$GEN_SIB/build" -DCMAKE_BUILD_TYPE=Release
         cmake --build "$GEN_SIB/build" --parallel "$(nproc)"
-        python3 tests/validation/validate_e1b_gen_to_recv_e2e.py
+        # The job's main build is coverage-instrumented (-DENABLE_COVERAGE=ON);
+        # gcov overhead slows a 40 s receiver pass past the harness's 900 s
+        # per-pass timeout (observed: dispatched run 51096719528 failed exactly
+        # here). Build a plain Release receiver for the harness instead.
+        cmake -S . -B build-e2e -DCMAKE_BUILD_TYPE=Release
+        cmake --build build-e2e --parallel "$(nproc)"
+        python3 tests/validation/validate_e1b_gen_to_recv_e2e.py \
+          --recv "$PWD/build-e2e/libgnss-recv-e1b-cli"
