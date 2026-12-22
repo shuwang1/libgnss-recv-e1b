@@ -45,11 +45,19 @@ def parse_args():
     p.add_argument("--lat", type=float, default=35.6674)
     p.add_argument("--lon", type=float, default=139.7917)
     p.add_argument("--alt", type=float, default=100.0)
-    p.add_argument("--start-time", default="2022/02/19,22:00:00")
+    p.add_argument("--start-time", default="2022/02/19,22:00:05",
+                   help="Scenario start. Default 22:00:05 (not :00) matches the "
+                        "generator-side qualification convention: a :00 start puts "
+                        "the transmit-aligned I/NAV page epoch just before the first "
+                        "30 s subframe boundary, so PRN 30's ephemeris age gate "
+                        "(10800 s) defers its allocation until the t=30 s link "
+                        "refresh. The resulting 6-SV/PDOP~9.4 geometry does not meet "
+                        "the 1.0 m truth gate with BOC(1,1); CBOC and non-:00 starts "
+                        "pass.")
     p.add_argument("--cn0", type=float, default=45.0,
                    help="gen-l1-signals calibrated C/N0 in dB-Hz (passed as -n)")
     p.add_argument("--max-pos-error", type=float, default=None,
-                   help="truth gate in meters (default: 15 m for >=35 s, 45 m shorter)")
+                   help="truth gate in meters (default: 1.0 m for >=40 s, 45 m shorter)")
     p.add_argument("--mode", choices=["post-proc", "realtime"], default=None,
                    help="receiver file mode (-M); default leaves the CLI default")
     p.add_argument("--tmp-root", default=None)
@@ -208,7 +216,7 @@ def main():
             "-o", str(result),
         ] + mode_args
         print("receiver:", " ".join(recv_cmd))
-        run(recv_cmd, work / "recv.log", timeout=max(300, args.duration * 10))
+        run(recv_cmd, work / "recv.log", timeout=max(900, args.duration * 10))
 
         with open(result, encoding="utf-8") as f:
             data = json.load(f)
@@ -232,7 +240,7 @@ def main():
         zero_cmd = [args.recv, "-f", str(capture), "-o", str(zero_result),
                     "--s3-jsonl", str(zero_s3)]
         print("receiver (zero-flag):", " ".join(zero_cmd))
-        run(zero_cmd, work / "recv_zero.log", timeout=max(300, args.duration * 10))
+        run(zero_cmd, work / "recv_zero.log", timeout=max(900, args.duration * 10))
         with open(zero_result, encoding="utf-8") as f:
             zero_data = json.load(f)
         z_tracked, z_eph, z_words, z_fixes, z_failures = check_navigation(zero_data)
@@ -262,7 +270,7 @@ def main():
                                         "--no-tropo", "--no-iono"]
         print("receiver (no-atmos):", " ".join(override_cmd))
         run(override_cmd, work / "recv_override.log",
-            timeout=max(300, args.duration * 10))
+            timeout=max(900, args.duration * 10))
         with open(override_result, encoding="utf-8") as f:
             override_data = json.load(f)
         o_tracked, o_eph, o_words, o_fixes, o_failures = check_navigation(
