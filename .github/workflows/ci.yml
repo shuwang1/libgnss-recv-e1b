@@ -300,3 +300,32 @@ jobs:
       with:
         token: ${{ secrets.CODECOV_TOKEN || secrets.CODECOV_SHUWANG1_LIBGNSS_RECV_GPS_TOKEN }}
         fail_ci_if_error: false
+
+    - name: Run E1-B Generator to Receiver E2E Harness
+      # End-to-end gate: build the generator sibling repo and run
+      # validate_e1b_gen_to_recv_e2e.py against the receiver CLI built above.
+      # The sibling must sit at <workspace>/../libgnss-gen-e1b so the harness's
+      # default gen/rinex paths resolve without flags. The generator repo is
+      # private with GitLab submodule deps; the runner's native SSH credentials
+      # cover both hosts, but the action-provided ssh-agent only holds the
+      # receiver's submodule deploy keys, so drop it here. Placed last so
+      # coverage reporting is unaffected by harness outcome.
+      run: |
+        set -euo pipefail
+        unset SSH_AUTH_SOCK || true
+        export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new"
+        GEN_PARENT="$(cd .. && pwd)"
+        GEN_SIB="$GEN_PARENT/libgnss-gen-e1b"
+        if [ -d "$GEN_SIB/.git" ]; then
+          git -C "$GEN_SIB" fetch --depth 1 origin main
+          git -C "$GEN_SIB" checkout -f FETCH_HEAD
+          git -C "$GEN_SIB" submodule sync --recursive
+          git -C "$GEN_SIB" submodule update --init --recursive --force
+        else
+          git clone --depth 1 git@github.com:shuwang1/libgnss-gen-e1b.git "$GEN_SIB"
+          git -C "$GEN_SIB" submodule update --init --recursive
+        fi
+        git -C "$GEN_SIB" log --oneline -1
+        cmake -S "$GEN_SIB" -B "$GEN_SIB/build" -DCMAKE_BUILD_TYPE=Release
+        cmake --build "$GEN_SIB/build" --parallel "$(nproc)"
+        python3 tests/validation/validate_e1b_gen_to_recv_e2e.py
