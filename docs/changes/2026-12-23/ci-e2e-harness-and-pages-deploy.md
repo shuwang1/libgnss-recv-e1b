@@ -1,8 +1,8 @@
 # E2E Harness in CI + Pages Artifact Deploy & Live-Site Recovery (`2026-12-23`)
 
 - **Date:** `2026-12-23`
-- **Code Commit(s):** `d3b10b2` (harness defaults, prior session), `1832ccb` (CI harness step), `284f06e` (Release `build-e2e` receiver), merges `7951d2b` / `cb92a94` / `f72c5b7`, docs deploy patch `99a9ad1`
-- **Branches:** `qualify/deps-e1b-integration` @ `99a9ad1`; `main` @ `f72c5b7` (GitHub + GitLab; Bitbucket `origin` untouched)
+- **Code Commit(s):** `d3b10b2` (harness defaults, prior session), `1832ccb` (CI harness step), `284f06e` (Release `build-e2e` receiver), merges `7951d2b` / `cb92a94` / `f72c5b7`, docs deploy patch `99a9ad1`, changelog `cb6a80d` (merge `9369417`)
+- **Branches:** `qualify/deps-e1b-integration` @ `99a9ad1`; `main` @ `9369417` (GitHub + GitLab; Bitbucket `origin` untouched)
 
 ## Summary of Changes
 
@@ -33,7 +33,7 @@
 | Item | State |
 |---|---|
 | Repo visibility | **public** (GitHub `shuwang1/libgnss-recv-e1b`) |
-| `main` | `f72c5b7` — GitHub + GitLab in sync; Bitbucket `origin` untouched |
+| `main` | `9369417` — GitHub + GitLab in sync; Bitbucket `origin` untouched |
 | CI | `ci.yml` includes the E2E harness step; `MIN_TESTS=24` floor; self-hosted runner `pavilion` |
 | Docs deploy | `docs.yml` → `upload-pages-artifact` + `deploy-pages` job (`github-pages` environment) |
 | Pages config | `build_type: workflow`, `source: main@/` (inert), `public: true`, HTTPS enforced |
