@@ -207,6 +207,7 @@ jobs:
         [ -f GEMINI.md ] && cp -f GEMINI.md docs/GEMINI.md || true
         [ -f INSTALL.md ] && cp -f INSTALL.md docs/INSTALL.md || true
         [ -f SECURITY.md ] && cp -f SECURITY.md docs/SECURITY.md || true
+        [ -f CHANGELOG.md ] && cp -f CHANGELOG.md docs/CHANGELOG.md || true
 
     # This repo's Pages site is build_type=workflow: GitHub serves the site
     # only from deploy-pages artifacts, so the old `mkdocs gh-deploy --force`

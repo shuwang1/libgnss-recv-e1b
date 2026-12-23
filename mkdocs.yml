@@ -17,6 +17,7 @@ nav:
     - Implementation Plan: implementation_plan_replace.md
     - I/NAV Consolidation: inav_consolidation_plan.md
     - Security Policy: SECURITY.md
+    - Changelog: CHANGELOG.md
 
 markdown_extensions:
   - pymdownx.highlight:
