@@ -12,7 +12,9 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
 
 jobs:
   build-and-deploy:
@@ -206,11 +208,25 @@ jobs:
         [ -f INSTALL.md ] && cp -f INSTALL.md docs/INSTALL.md || true
         [ -f SECURITY.md ] && cp -f SECURITY.md docs/SECURITY.md || true
 
-    - name: Build and Deploy MkDocs to GitHub Pages
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
-        git config --global user.name "github-actions[bot]"
-        git config --global user.email "github-actions[bot]@users.noreply.github.com"
-        git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git"
-        mkdocs gh-deploy --force
+    # This repo's Pages site is build_type=workflow: GitHub serves the site
+    # only from deploy-pages artifacts, so the old `mkdocs gh-deploy --force`
+    # push to the gh-pages branch never updated the live site. Build locally
+    # and hand the site directory to the Pages artifact flow instead.
+    - name: Build MkDocs Site
+      run: mkdocs build
+
+    - name: Upload Pages Artifact
+      uses: actions/upload-pages-artifact@v3
+      with:
+        path: site
+
+  deploy-pages:
+    needs: build-and-deploy
+    runs-on: self-hosted
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+    - name: Deploy to GitHub Pages
+      id: deployment
+      uses: actions/deploy-pages@v4
