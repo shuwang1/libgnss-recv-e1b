@@ -1,5 +1,38 @@
 # Changelog — libgnss-recv-e1b
 
+## 2026-12-23 — Record RAIM FDE fallback promotion and main reconciliation
+
+- **When:** 2026-12-23 (documents events from 2026-12-16 through 2026-12-22)
+- **Where:** `libgnss-recv-e1b` branch `qualify/deps-e1b-integration`
+  - `CHANGELOG.md` (documentation only; no source, CI, or pin changes)
+- **Who:** Shu Wang
+- **What:** Closes the CHANGELOG gap around commit `7b146b73`
+  (`fix(e1b): fall back when RAIM FDE selects degraded geometry`, 2026-12-16)
+  and records the multi-remote reconciliation that followed.
+  - `7b146b73` (`source/e1b_statemachine.c`, +40 lines): when Min-WSSE RAIM FDE
+    excludes satellites and the excluded subset's PDOP is worse than
+    `1.5x` the all-in-view solve, re-solve without exclusions on the
+    Hatch-smoothed observations (reusing each channel's `smoothed_pr`/
+    `smoothed_var` at the same epoch — no second Hatch pass, `enable_raim=false`,
+    detached hatch bank). The inline fallback was later refactored into
+    `source/e1b_pvt_fallback.c` (2026-12-17 entry) and is regression-tested in
+    `tests/unit/test_pvt_solver.c` (degraded-PDOP full-set fallback and
+    no-second-Hatch assertions).
+  - Promotion: `9df8441c` was merged into Bitbucket `origin/main` (`c9fd2c32`)
+    and GitHub `main` (`0862f4fb`) mid-remediation; `7b146b73` was subsequently
+    promoted to main via `81661b9a` ("Merge qualified E1-B sub-meter
+    integration into main", 2026-12-19).
+  - Reconciliation: the earlier three-way split (Bitbucket `c9fd2c32` /
+    GitHub `0862f4fb` / GitLab `f944f337`) is resolved — all mains now form a
+    single fast-forward lineage ending at `4bdcdd4` (local, GitHub, GitLab),
+    which additionally carries the E2E harness CI step and the Pages artifact
+    deploy (see `docs/changes/2026-12-23/ci-e2e-harness-and-pages-deploy.md`).
+  - The CI standalone-test floor is now `MIN_TESTS=24` (raised from 23: the four
+    generator-dependent tests require the `libgnss-gen-e1b` sibling and are not
+    registered on a standalone CI checkout).
+- **Boundary:** Local commit only; no remote push or promotion performed with
+  this entry.
+
 ## 2026-12-17 — Remove Bitbucket Pipelines from main
 
 - **When:** 2026-12-17
