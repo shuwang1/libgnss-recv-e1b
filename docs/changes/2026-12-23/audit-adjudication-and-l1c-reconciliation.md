@@ -29,6 +29,6 @@ This entry records the disposition of the cross-repo "Architectural & Implementa
 |---|---|---|---|---|---|
 | `libgnss-gen-l1c` | `5161883` | `5161883` | n/a | `5161883` | ✅ (ISCL1CP, docs, `channels@833d0c1`) |
 | `libgnss-recv-l1c` | `315d2c5e` | `315d2c5e` | `315d2c5e` | `315d2c5e` | ✅ (ancestor of `315d2c5e`) |
-| `libgnss-recv-e1b` | `f411fd8` → `29a50e3` | `f411fd8` → `29a50e3` | `81661b9a` (untouched) | `29a50e3` (worktree) | ✅ (incl. RAIM FDE changelog entry, published on site, this docs entry) |
+| `libgnss-recv-e1b` | `f411fd8` → `29a50e3` | `f411fd8` → `29a50e3` | `81661b9a` → `edfc096` (ff) | `29a50e3` (worktree) | ✅ (incl. RAIM FDE changelog entry, published on site, this docs entry) |
 
-Remaining known gap (out of scope, pre-existing): `libgnss-recv-e1b` Bitbucket `origin/main` still sits at `81661b9a`, an ancestor of `f411fd8` — untouched per the session's standing rule for that remote.
+The previously-noted Bitbucket gap was closed later the same day: `origin/main` (Bitbucket) was fast-forwarded `81661b9a → edfc096` — a pure 28-commit fast-forward, no merge commit, no force — containing only commits already CI-validated on GitHub `main`. All three remotes (`github`, `gitlab`, Bitbucket `origin`) now carry identical `main` tips; this follow-up record was committed on `qualify/deps-e1b-integration` and merged into `main` immediately afterward, with the merge pushed to all three remotes.
