@@ -1,8 +1,8 @@
 # Audit Adjudication, E1-B Changelog Publication & L1-C Main Reconciliation (`2026-12-23`)
 
 - **Date:** `2026-12-23`
-- **Code Commit(s):** `6a7f1e9` (E1-B CHANGELOG entry), merge `c09e83e`; `2255067` (docs-workflow CHANGELOG publish), merge `f411fd8`; gen-l1c merges `ae9e99b` + `5161883`; recv-l1c GitLab fast-forward to `315d2c5e`
-- **Branches:** `libgnss-recv-e1b qualify/deps-e1b-integration` @ `2255067`, `main` @ `f411fd8`; `libgnss-gen-l1c main` @ `5161883` (GitHub + GitLab + local); `libgnss-recv-l1c main` @ `315d2c5e` (GitHub + GitLab + Bitbucket + local)
+- **Code Commit(s):** `6a7f1e9` (E1-B CHANGELOG entry), merge `c09e83e`; `2255067` (docs-workflow CHANGELOG publish), merge `f411fd8`; `c94b592` (this audit-adjudication docs entry), merge `29a50e3`; gen-l1c merges `ae9e99b` + `5161883`; recv-l1c GitLab fast-forward to `315d2c5e`
+- **Branches:** `libgnss-recv-e1b qualify/deps-e1b-integration` @ `c94b592` (plus this header update), `main` @ `29a50e3` (plus the follow-on merge of this header update); `libgnss-gen-l1c main` @ `5161883` (GitHub + GitLab + local); `libgnss-recv-l1c main` @ `315d2c5e` (GitHub + GitLab + Bitbucket + local)
 
 ## Summary of Changes
 
@@ -29,6 +29,6 @@ This entry records the disposition of the cross-repo "Architectural & Implementa
 |---|---|---|---|---|---|
 | `libgnss-gen-l1c` | `5161883` | `5161883` | n/a | `5161883` | ✅ (ISCL1CP, docs, `channels@833d0c1`) |
 | `libgnss-recv-l1c` | `315d2c5e` | `315d2c5e` | `315d2c5e` | `315d2c5e` | ✅ (ancestor of `315d2c5e`) |
-| `libgnss-recv-e1b` | `f411fd8` | `f411fd8` | `81661b9a` (untouched) | `f411fd8` (worktree) | ✅ (incl. RAIM FDE changelog entry, published on site) |
+| `libgnss-recv-e1b` | `f411fd8` → `29a50e3` | `f411fd8` → `29a50e3` | `81661b9a` (untouched) | `29a50e3` (worktree) | ✅ (incl. RAIM FDE changelog entry, published on site, this docs entry) |
 
 Remaining known gap (out of scope, pre-existing): `libgnss-recv-e1b` Bitbucket `origin/main` still sits at `81661b9a`, an ancestor of `f411fd8` — untouched per the session's standing rule for that remote.
