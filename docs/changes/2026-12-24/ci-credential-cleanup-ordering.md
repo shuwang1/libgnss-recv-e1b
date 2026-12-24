@@ -97,4 +97,20 @@ cleanup step itself in `libgnss-gen-b1c`, `libgnss-gen-b1i`, `libgnss-gen-g1` an
 `Documentation #111` (`6fbd18d`, 16:44:17Z) — **success**: the job-private ssh config, the private-gitconfig
 shadow and the repo-prefixed aliases carry a real docs build and deploy on this runner.
 
-`CI #121` (`ea45feb`) — dispatched 17:17:22Z, running when this was committed.
+`CI #121` (`51632793369`, `ea45feb`, 17:17:22Z → 17:47:35Z, 1813 s) — **success, 21/21 steps green** with
+`Cleanup Submodule Credentials` now last, immediately after the E2E leg:
+
+| | result |
+|---|---|
+| 9 `Update Submodules` / 10 `Verify … recorded pins` | success — same five submodules + `pffft` and three nested, no `+`/`-` |
+| 17 `Run Unit Tests` | `OK: 28 of 28 registered tests executed, 28 labeled e1b, 0 failed (floor 24)` |
+| 20 `Run E1-B Generator to Receiver E2E Harness` | **success** — `git clone … libgnss-gen-e1b` over the `-F` config (`From github.com:shuwang1/libgnss-gen-e1b`), the generator's own GitLab submodules recursed, `tracked PRNs: [2, 3, 7, 13, 25, 26, 30]`, `CRC-valid words: 123, fixes: 24`, `truth_3d_error_m: 0.5874, truth_gate_pass: True` against the 1.0 m bar, `PASS: generator -> receiver E1-B CLI validation` |
+| 21 `Cleanup Submodule Credentials` | success |
+
+The second pass of the harness prints `no-atmos … truth_3d_error_m: 11.5664, mean position shift: 11.579 m`;
+that is the atmosphere-off demonstration the script expects, not a gate — only the primary pass and the
+zero-flag pass are compared against `max_pos_error`
+(`tests/validation/validate_e1b_gen_to_recv_e2e.py:168-169,235-236`).
+
+`ff01458` plus `ea45feb` are therefore what the port needed in this repository: keep `-F` on the re-export,
+and keep the file alive until every consumer has run.
