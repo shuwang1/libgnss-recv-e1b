@@ -30,19 +30,26 @@ jobs:
       run: |
         git config --local --unset-all http.https://gitlab.com || true
         git config --local --unset-all http.https://github.com/.extraheader || true
-        git config --global --unset-all http.https://github.com/.extraheader || true
+        # The global write is retried rather than trusted: ~/.gitconfig.lock belongs to whoever
+        # else is configuring on this host in the same second, and failing to take it here must not
+        # end the job.
+        for n in 1 2 3; do
+          git config --global --unset-all http.https://github.com/.extraheader && break
+          sleep 2
+        done
 
-        # Remove stale submodule keys and SSH config from previous runs
-        rm -f ~/.ssh/gitlab_submodule_*_key
-        if [ -f ~/.ssh/config ]; then
-          sed -i '/# BEGIN GITLAB SUBMODULES/,/# END GITLAB SUBMODULES/d' ~/.ssh/config || true
-        fi
-        git config --global --unset-all url."git@gitlab-submodule-channels:cloud-gnss/github-submodules/libgnss-channels.git".insteadOf || true
-        git config --global --unset-all url."git@gitlab-submodule-coding:cloud-gnss/github-submodules/libgnss-coding.git".insteadOf || true
-        git config --global --unset-all url."git@gitlab-submodule-codes:cloud-gnss/github-submodules/libgnss-code.git".insteadOf || true
-        git config --global --unset-all url."git@gitlab-submodule-util:cloud-gnss/github-submodules/libgnss-util.git".insteadOf || true
-        git config --global --unset-all url."git@gitlab-submodule-ephemeris:cloud-gnss/github-submodules/libgnss-ephemeris.git".insteadOf || true
-        git config --global --unset-all url."https://github.com/marton78/pffft.git".insteadOf || true
+        # Everything this job needs to authenticate lives under $RUNNER_TEMP, which belongs to the
+        # runner instance executing it and is not a path another workflow writes, and never in
+        # ~/.ssh or ~/.gitconfig. These jobs share one machine, and both of those files are
+        # read-modify-write: a global write loses to ~/.gitconfig.lock held by a concurrent job
+        # ("could not lock config file /home/shu/.gitconfig: File exists"), and
+        # `sed -i ~/.ssh/config` is read-copy plus atomic rename, so it publishes a snapshot taken
+        # before another job's append landed and silently deletes that job's Host stanzas mid-fetch
+        # - which is how the runs dispatched at 04:53Z on 2026-12-23 lost their submodule aliases.
+        # Naming the artifacts per repository does not help, because the collision is on the whole
+        # file. Owning a separate file removes the collision instead. See
+        # libgnss-gen-b1c/docs/changes/2026-12-23/job-scoped-ci-credentials.md.
+        rm -rf "${RUNNER_TEMP:?RUNNER_TEMP is unset}/gnss-ci-creds"
 
         # Wipe cached submodule state
         git submodule deinit -f --all || true
@@ -58,8 +65,24 @@ jobs:
 
     - name: Force Git to use SSH for GitLab and HTTPS for pffft
       run: |
-        git config --global url."git@gitlab.com:".insteadOf "https://gitlab.com/"
-        git config --global url."https://github.com/marton78/pffft.git".insteadOf "git@github.com:marton78/pffft.git"
+        # URL rewrites are job-scoped. tools/ci/git_alias.sh turns each one into a
+        # GIT_CONFIG_* record appended to $GITHUB_ENV, which git 2.31+ reads as an extra,
+        # highest-precedence config source for this job's processes only. Writing ~/.gitconfig
+        # instead takes a lock another concurrent job is holding, and the matching --unset-all
+        # in a cleanup step strips the rewrite out from under a different repository that is
+        # still fetching - including this account-wide gitlab.com rewrite, which is exactly what
+        # broke the sibling job's fetch on 2026-12-23.
+        . tools/ci/git_alias.sh
+        ci_alias_init
+        ci_alias 'git@gitlab.com:' 'https://gitlab.com/'
+        # lib/pffft is pinned as git@github.com:marton78/pffft.git. The project is public,
+        # so route it over HTTPS and the fetch needs no SSH identity of its own.
+        ci_alias 'https://github.com/marton78/pffft.git' 'git@github.com:marton78/pffft.git'
+        # libgnss-codes nests tests/GNSS-matlab as a git@github.com: submodule, which needs a
+        # GitHub SSH key on the machine doing the recursion. The self-hosted runner has one, the
+        # GitHub-hosted fallback does not, and the repository is public - so HTTPS again.
+        ci_alias 'https://github.com/shuwang1/GNSS-matlab.git' 'git@github.com:shuwang1/GNSS-matlab.git'
+        ci_alias_flush
 
     - name: Resolve GitLab SSH keys
       id: gitlabkey
@@ -71,8 +94,8 @@ jobs:
         KEY_EPHEMERIS: ${{ secrets.GITLAB_SUBMODULE_EPHEMERIS_KEY }}
         LEGACY_KEY: ${{ secrets.GITLAB_CLOUD_GNSS_SUBMODULES_SSH_KEY || secrets.GITLAB_SHUWANG1_LIBGNSS_CODING_SSH_KEY }}
       run: |
-        if [ -n "${KEY_CHANNELS:-}" ] || [ -n "${KEY_CODING:-}" ] || [ -n "${KEY_CODES:-}" ] || \
-           [ -n "${KEY_UTIL:-}" ] || [ -n "${KEY_EPHEMERIS:-}" ] || [ -n "${LEGACY_KEY:-}" ]; then
+        if [ -n "${KEY_CHANNELS:-}" ] || [ -n "${KEY_CODING:-}" ] || [ -n "${KEY_CODES:-}" ] \
+           || [ -n "${KEY_UTIL:-}" ] || [ -n "${KEY_EPHEMERIS:-}" ] || [ -n "${LEGACY_KEY:-}" ]; then
           echo 'present=true' >> "$GITHUB_OUTPUT"
           echo "GitLab submodule keys are configured in secrets."
         else
@@ -100,21 +123,36 @@ jobs:
         KEY_CODES: ${{ secrets.GITLAB_SUBMODULE_CODES_KEY }}
         KEY_UTIL: ${{ secrets.GITLAB_SUBMODULE_UTIL_KEY }}
         KEY_EPHEMERIS: ${{ secrets.GITLAB_SUBMODULE_EPHEMERIS_KEY }}
+        LEGACY_KEY: ${{ secrets.GITLAB_CLOUD_GNSS_SUBMODULES_SSH_KEY || secrets.GITLAB_SHUWANG1_LIBGNSS_CODING_SSH_KEY }}
       run: |
-        mkdir -p ~/.ssh
-        chmod 700 ~/.ssh
+        REPO="${GITHUB_REPOSITORY##*/}"
+        CI_HOME="${RUNNER_TEMP:?RUNNER_TEMP is unset}/gnss-ci-creds"
+        SSH_CFG="$CI_HOME/ssh_config"
+        KNOWNS="$CI_HOME/known_hosts"
+        mkdir -p "$CI_HOME"
+        chmod 700 "$CI_HOME"
 
-        if [ -f ~/.ssh/config ]; then
-          sed -i '/# BEGIN GITLAB SUBMODULES/,/# END GITLAB SUBMODULES/d' ~/.ssh/config || true
-        fi
+        # ssh reads only this file for the rest of the job, via GIT_SSH_COMMAND below, so no other
+        # workflow can rewrite or delete these stanzas while a fetch is in flight. The defaults
+        # stanza comes first because ssh takes the first value it finds for each option; the
+        # submodule stanzas added below still set their own IdentityFile and IdentitiesOnly.
+        printf 'Host *\n    UserKnownHostsFile %s\n    StrictHostKeyChecking accept-new\n\n' "$KNOWNS" > "$SSH_CFG"
+        chmod 600 "$SSH_CFG"
+        echo "GIT_SSH_COMMAND=ssh -F $SSH_CFG" >> "$GITHUB_ENV"
 
-        echo "# BEGIN GITLAB SUBMODULES" >> ~/.ssh/config
+        . tools/ci/git_alias.sh
+        ci_alias_init
 
         setup_submodule() {
           local name="$1"
           local key="$2"
           local repo="$3"
-          local key_file="$HOME/.ssh/gitlab_submodule_${name}_key"
+          local key_file="$CI_HOME/${name}_key"
+
+          # Fall back to the legacy / shared key if the individual key is unset.
+          if [ -z "$key" ] && [ -n "${LEGACY_KEY:-}" ]; then
+            key="$LEGACY_KEY"
+          fi
 
           if [ -n "$key" ]; then
             printf '%s\n' "$key" > "$key_file"
@@ -123,29 +161,36 @@ jobs:
             fp=$(ssh-keygen -l -f "$key_file" 2>/dev/null || echo "INVALID KEY FORMAT")
             echo "::notice::Submodule '$name' key fingerprint: $fp"
 
-            printf '\nHost gitlab-submodule-%s\n    HostName gitlab.com\n    User git\n    IdentityFile %s\n    IdentitiesOnly yes\n    StrictHostKeyChecking accept-new\n' "$name" "$key_file" >> ~/.ssh/config
+            printf 'Host gitlab-submodule-%s-%s\n    HostName gitlab.com\n    User git\n    IdentityFile %s\n    IdentitiesOnly yes\n' "$REPO" "$name" "$key_file" >> "$SSH_CFG"
 
-            git config --global --replace-all url."git@gitlab-submodule-${name}:${repo}".insteadOf "git@gitlab.com:${repo}"
-            git config --global --add url."git@gitlab-submodule-${name}:${repo}".insteadOf "https://gitlab.com/${repo}"
+            ci_alias "git@gitlab-submodule-${REPO}-${name}:${repo}" "git@gitlab.com:${repo}"
+            ci_alias "git@gitlab-submodule-${REPO}-${name}:${repo}" "https://gitlab.com/${repo}"
           else
             echo "::warning::Submodule '$name': secret is empty or unset!"
           fi
         }
 
-        setup_submodule "channels"  "$KEY_CHANNELS"  "cloud-gnss/github-submodules/libgnss-channels.git"
-        setup_submodule "coding"    "$KEY_CODING"    "cloud-gnss/github-submodules/libgnss-coding.git"
-        setup_submodule "codes"     "$KEY_CODES"     "cloud-gnss/github-submodules/libgnss-code.git"
-        git config --global --add url."git@gitlab-submodule-codes:cloud-gnss/github-submodules/libgnss-code.git".insteadOf "git@gitlab.com:cloud-gnss/github-submodules/libgnss-codes.git" || true
-        git config --global --add url."git@gitlab-submodule-codes:cloud-gnss/github-submodules/libgnss-code.git".insteadOf "https://gitlab.com/cloud-gnss/github-submodules/libgnss-codes.git" || true
-        setup_submodule "util"      "$KEY_UTIL"      "cloud-gnss/github-submodules/libgnss-util.git"
-        setup_submodule "ephemeris" "$KEY_EPHEMERIS" "cloud-gnss/github-submodules/libgnss-ephemeris.git"
+        setup_submodule "channels" "$KEY_CHANNELS"   "cloud-gnss/github-submodules/libgnss-channels.git"
+        setup_submodule "coding"  "$KEY_CODING"     "cloud-gnss/github-submodules/libgnss-coding.git"
+        setup_submodule "codes"   "$KEY_CODES"      "cloud-gnss/github-submodules/libgnss-code.git"
+        setup_submodule "util"    "$KEY_UTIL"       "cloud-gnss/github-submodules/libgnss-util.git"
+        setup_submodule "ephemeris" "$KEY_EPHEMERIS"  "cloud-gnss/github-submodules/libgnss-ephemeris.git"
 
-        echo "# END GITLAB SUBMODULES" >> ~/.ssh/config
+        # libgnss-codes is pinned under two spellings of the GitLab project path, so both must
+        # resolve through the same key.
+        ci_alias "git@gitlab-submodule-${REPO}-codes:cloud-gnss/github-submodules/libgnss-code.git" "git@gitlab.com:cloud-gnss/github-submodules/libgnss-codes.git"
+        ci_alias "git@gitlab-submodule-${REPO}-codes:cloud-gnss/github-submodules/libgnss-code.git" "https://gitlab.com/cloud-gnss/github-submodules/libgnss-codes.git"
+        ci_alias_flush
 
     - name: Add GitLab to Known Hosts
       run: |
-        mkdir -p ~/.ssh
-        ssh-keyscan gitlab.com >> ~/.ssh/known_hosts
+        # A per-job known_hosts, pointed at by the Host * stanza the routing step wrote, so this
+        # append cannot contend with another job's ssh. accept-new makes a missing entry harmless.
+        CI_HOME="${RUNNER_TEMP:?RUNNER_TEMP is unset}/gnss-ci-creds"
+        mkdir -p "$CI_HOME"
+        chmod 700 "$CI_HOME"
+        ssh-keyscan gitlab.com >> "$CI_HOME/known_hosts" 2>/dev/null || true
+        ssh-keyscan github.com >> "$CI_HOME/known_hosts" 2>/dev/null || true
 
     - name: Update Submodules
       run: |
@@ -164,16 +209,11 @@ jobs:
     - name: Cleanup Submodule Credentials
       if: always()
       run: |
-        rm -f ~/.ssh/gitlab_submodule_*_key
-        if [ -f ~/.ssh/config ]; then
-          sed -i '/# BEGIN GITLAB SUBMODULES/,/# END GITLAB SUBMODULES/d' ~/.ssh/config || true
-        fi
-        git config --global --unset-all url."git@gitlab-submodule-channels:cloud-gnss/github-submodules/libgnss-channels.git".insteadOf || true
-        git config --global --unset-all url."git@gitlab-submodule-coding:cloud-gnss/github-submodules/libgnss-coding.git".insteadOf || true
-        git config --global --unset-all url."git@gitlab-submodule-codes:cloud-gnss/github-submodules/libgnss-code.git".insteadOf || true
-        git config --global --unset-all url."git@gitlab-submodule-util:cloud-gnss/github-submodules/libgnss-util.git".insteadOf || true
-        git config --global --unset-all url."git@gitlab-submodule-ephemeris:cloud-gnss/github-submodules/libgnss-ephemeris.git".insteadOf || true
-        git config --global --unset-all url."https://github.com/marton78/pffft.git".insteadOf || true
+        # Delete only this job's directory. The URL rewrites and GIT_SSH_COMMAND lived only in
+        # this job's environment, and $RUNNER_TEMP is not a path another runner instance writes,
+        # so there is nothing shared left to unwind - and no way for this step to reach into a
+        # concurrent job's credentials, which is what stripped the aliases on 2026-12-23.
+        rm -rf "${RUNNER_TEMP:?RUNNER_TEMP is unset}/gnss-ci-creds"
 
     - name: Ensure Doxygen is available
       run: |
