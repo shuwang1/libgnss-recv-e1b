@@ -220,15 +220,6 @@ jobs:
         fi
         git submodule status --recursive
 
-    - name: Cleanup Submodule Credentials
-      if: always()
-      run: |
-        # Delete only this job's directory. The URL rewrites and GIT_SSH_COMMAND lived only in
-        # this job's environment, and $RUNNER_TEMP is not a path another runner instance writes,
-        # so there is nothing shared left to unwind - and no way for this step to reach into a
-        # concurrent job's credentials, which is what stripped the aliases on 2026-12-23.
-        rm -rf "${RUNNER_TEMP:?RUNNER_TEMP is unset}/gnss-ci-creds"
-
     - name: Install dependencies (Linux)
       if: runner.os == 'Linux'
       run: |
@@ -394,3 +385,20 @@ jobs:
         cmake --build build-e2e --parallel "$(nproc)"
         python3 tests/validation/validate_e1b_gen_to_recv_e2e.py \
           --recv "$PWD/build-e2e/libgnss-recv-e1b-cli"
+
+    - name: Cleanup Submodule Credentials
+      if: always()
+      # Declared last, deliberately: this step deletes the only file the E2E step's `ssh -F`
+      # points at. Ordered ahead of the build instead - gen-b1c's shape, where nothing after it
+      # needed credentials - CI #120 ended `Run E1-B Generator to Receiver E2E Harness` with
+      # "Can't open user config file …/_temp/gnss-ci-creds/ssh_confi: No such file or directory"
+      # and exit 128, because ssh treats a missing -F file as fatal. That name reads one
+      # character short because OpenSSH prints it through `%.100s` and the path is 101 characters.
+      # `if: always()` still runs it after the remaining steps are skipped, so a failed job does
+      # not leave the keys behind.
+      run: |
+        # Delete only this job's directory. The URL rewrites and GIT_SSH_COMMAND lived only in
+        # this job's environment, and $RUNNER_TEMP is not a path another runner instance writes,
+        # so there is nothing shared left to unwind - and no way for this step to reach into a
+        # concurrent job's credentials, which is what stripped the aliases on 2026-12-23.
+        rm -rf "${RUNNER_TEMP:?RUNNER_TEMP is unset}/gnss-ci-creds"
