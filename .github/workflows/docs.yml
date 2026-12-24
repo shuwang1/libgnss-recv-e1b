@@ -279,6 +279,8 @@ jobs:
 
   deploy-pages:
     needs: build-and-deploy
+    # The github-pages environment only allows deploys from main (branch policy).
+    if: github.ref == 'refs/heads/main'
     runs-on: self-hosted
     environment:
       name: github-pages
