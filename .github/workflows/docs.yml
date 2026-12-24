@@ -8,7 +8,13 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.repository }}
+  # Scoped to this workflow. ci.yml and docs.yml used the same
+  # `ci-${{ github.repository }}` group, so the two workflows competed for one queue slot -
+  # and a *queued* run in a group is cancelled when a newer run enters it even with
+  # cancel-in-progress: false (observed 2026-12-23 on libgnss-gen-e1b and libgnss-gen-l1,
+  # where dispatched Documentation runs ended with zero jobs executed). One runner instance
+  # still runs a single job at a time, so the shared checkout stays serialised either way.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
