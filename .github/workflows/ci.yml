@@ -138,6 +138,11 @@ jobs:
         printf 'Host *\n    UserKnownHostsFile %s\n    StrictHostKeyChecking accept-new\n\n' "$KNOWNS" > "$SSH_CFG"
         chmod 600 "$SSH_CFG"
         echo "GIT_SSH_COMMAND=ssh -F $SSH_CFG" >> "$GITHUB_ENV"
+        # Also shadow the host's ~/.gitconfig for the rest of the job. git merges every
+        # url.*.insteadOf value it can see and rewrites with the longest match, so a sibling
+        # workflow that still writes global rewrites can outrank this job's env records and
+        # send a fetch to a host this job never configured.
+        echo "GIT_CONFIG_GLOBAL=/dev/null" >> "$GITHUB_ENV"
 
         . tools/ci/git_alias.sh
         ci_alias_init
@@ -357,7 +362,11 @@ jobs:
       run: |
         set -euo pipefail
         unset SSH_AUTH_SOCK || true
-        export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new"
+        # Keep the job-private ssh config on the command line. Dropping it here sent ssh to DNS for
+        # the gitlab-submodule-<repo>-<name> hosts, which only exist in this file. github.com stays
+        # reachable because the Host * stanza sets only UserKnownHostsFile and StrictHostKeyChecking,
+        # so the default identity files still apply, and this job's known_hosts has github.com.
+        export GIT_SSH_COMMAND="ssh -F ${RUNNER_TEMP:?RUNNER_TEMP is unset}/gnss-ci-creds/ssh_config -o StrictHostKeyChecking=accept-new"
         GEN_PARENT="$(cd .. && pwd)"
         GEN_SIB="$GEN_PARENT/libgnss-gen-e1b"
         if [ -d "$GEN_SIB/.git" ]; then

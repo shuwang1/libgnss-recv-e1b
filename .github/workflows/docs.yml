@@ -139,6 +139,11 @@ jobs:
         printf 'Host *\n    UserKnownHostsFile %s\n    StrictHostKeyChecking accept-new\n\n' "$KNOWNS" > "$SSH_CFG"
         chmod 600 "$SSH_CFG"
         echo "GIT_SSH_COMMAND=ssh -F $SSH_CFG" >> "$GITHUB_ENV"
+        # Also shadow the host's ~/.gitconfig for the rest of the job. git merges every
+        # url.*.insteadOf value it can see and rewrites with the longest match, so a sibling
+        # workflow that still writes global rewrites can outrank this job's env records and
+        # send a fetch to a host this job never configured.
+        echo "GIT_CONFIG_GLOBAL=/dev/null" >> "$GITHUB_ENV"
 
         . tools/ci/git_alias.sh
         ci_alias_init
