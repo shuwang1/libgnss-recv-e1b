@@ -142,7 +142,12 @@ jobs:
         # url.*.insteadOf value it can see and rewrites with the longest match, so a sibling
         # workflow that still writes global rewrites can outrank this job's env records and
         # send a fetch to a host this job never configured.
-        echo "GIT_CONFIG_GLOBAL=/dev/null" >> "$GITHUB_ENV"
+        # Not /dev/null: gen-b1c CI #154 showed a third-party post step running
+        # `git config --global --add safe.directory`, which cannot write /dev/null.
+        GITCFG="${RUNNER_TEMP:?RUNNER_TEMP is unset}/gnss-ci-gitconfig"
+        : > "$GITCFG"
+        chmod 600 "$GITCFG"
+        echo "GIT_CONFIG_GLOBAL=$GITCFG" >> "$GITHUB_ENV"
 
         . tools/ci/git_alias.sh
         ci_alias_init
