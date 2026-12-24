@@ -61,5 +61,8 @@ numbering instead of erasing it. The cleanup step deletes only its own directory
   resolves over HTTPS and returned refs — the SSH-pinned URL no longer needs a GitHub key.
   `~/.gitconfig` and `~/.ssh/config` were untouched by the harness.
 
-A re-dispatch of CI and Documentation on `qualify/deps-e1b-integration` is still needed for a live
-result.
+~~A re-dispatch of CI and Documentation on `qualify/deps-e1b-integration` is still needed for a live
+result.~~ Dispatched 2026-12-24: `Documentation #111` is green, and `CI #120` got all credential steps
+green but died in the end-to-end leg for a reason this port introduced — the credential cleanup step is
+ordered before the one step that still reads the file it deletes. See
+`../2026-12-24/ci-credential-cleanup-ordering.md`.
