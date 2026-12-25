@@ -264,6 +264,13 @@ jobs:
         [ -f INSTALL.md ] && cp -f INSTALL.md docs/INSTALL.md || true
         [ -f SECURITY.md ] && cp -f SECURITY.md docs/SECURITY.md || true
         [ -f CHANGELOG.md ] && cp -f CHANGELOG.md docs/CHANGELOG.md || true
+        # The home page links to HACKRF.md, which lives at the repo root; without this copy that
+        # link is unresolvable inside docs_dir and mkdocs warns about it on every build.
+        [ -f HACKRF.md ] && cp -f HACKRF.md docs/HACKRF.md || true
+        # CHANGELOG.md links back into README.md by anchor. README.md is not a page in docs_dir -
+        # the home page is its rewritten copy index.md - so point the generated copy there instead
+        # of shipping an unresolvable link. Anchors survive the (docs/ rewrite above unchanged.
+        [ -f docs/CHANGELOG.md ] && sed -i -e 's|](README.md|](index.md|g' docs/CHANGELOG.md || true
 
     # This repo's Pages site is build_type=workflow: GitHub serves the site
     # only from deploy-pages artifacts, so the old `mkdocs gh-deploy --force`
