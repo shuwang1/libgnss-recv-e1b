@@ -16,6 +16,7 @@
 #   ci_alias '<replacement-url>' '<url-to-rewrite>'
 #   ci_alias_flush
 ci_alias_init() {
+    _ci_alias_ready=1
     _ci_alias_n="${GIT_CONFIG_COUNT:-}"
     case "$_ci_alias_n" in
         ''|*[!0-9]*) _ci_alias_n=0 ;;
@@ -23,7 +24,25 @@ ci_alias_init() {
 }
 
 # ci_alias <replacement> <original>: git rewrites <original> to <replacement> on fetch.
+# The two arguments become raw $GITHUB_ENV lines, so they must be single-line and
+# URL-shaped: a CR or LF would inject a record for a different key into the runner
+# environment, and anything outside this class is not valid in a git URL anyway.
+# Requiring ci_alias_init first keeps a mis-ordered call from clobbering the
+# GIT_CONFIG_COUNT that an earlier step of the same job published.
 ci_alias() {
+    if [ -z "${_ci_alias_ready:-}" ]; then
+        echo "ci_alias: ci_alias_init was not called" >&2
+        return 1
+    fi
+    if [ -z "$1" ] || [ -z "$2" ]; then
+        echo "ci_alias: refusing empty argument" >&2
+        return 1
+    fi
+    case "$1$2" in
+        *[!A-Za-z0-9_.:@/~%+=-]*)
+            echo "ci_alias: refusing argument with a non-URL character: '$1' '$2'" >&2
+            return 1 ;;
+    esac
     printf 'GIT_CONFIG_KEY_%s=url.%s.insteadOf\n' "$_ci_alias_n" "$1" >> "$GITHUB_ENV"
     printf 'GIT_CONFIG_VALUE_%s=%s\n' "$_ci_alias_n" "$2" >> "$GITHUB_ENV"
     _ci_alias_n=$((_ci_alias_n + 1))
