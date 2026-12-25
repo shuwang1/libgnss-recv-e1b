@@ -216,15 +216,6 @@ jobs:
         fi
         git submodule status --recursive
 
-    - name: Cleanup Submodule Credentials
-      if: always()
-      run: |
-        # Delete only this job's directory. The URL rewrites and GIT_SSH_COMMAND lived only in
-        # this job's environment, and $RUNNER_TEMP is not a path another runner instance writes,
-        # so there is nothing shared left to unwind - and no way for this step to reach into a
-        # concurrent job's credentials, which is what stripped the aliases on 2026-12-23.
-        rm -rf "${RUNNER_TEMP:?RUNNER_TEMP is unset}/gnss-ci-creds"
-
     - name: Ensure Doxygen is available
       run: |
         echo "$HOME/.local/bin" >> "$GITHUB_PATH"
@@ -283,6 +274,21 @@ jobs:
       uses: actions/upload-pages-artifact@v3
       with:
         path: site
+
+    - name: Cleanup Submodule Credentials
+      # Declared last deliberately, mirroring libgnss-recv-e1b ea45feb: a step sequenced
+      # after this one that needs the job-private creds (GIT_SSH_COMMAND="ssh -F
+      # $RUNNER_TEMP/gnss-ci-creds/ssh_config") would die with a fatal "Can't open user
+      # config file" once the directory is gone (recv-e1b CI #120). `if: always()` keeps
+      # running this step on failure so the keys are not left behind.
+      if: always()
+      run: |
+        # Delete only this job's directory. The URL rewrites and GIT_SSH_COMMAND lived only in
+        # this job's environment, and $RUNNER_TEMP is not a path another runner instance writes,
+        # so there is nothing shared left to unwind - and no way for this step to reach into a
+        # concurrent job's credentials, which is what stripped the aliases on 2026-12-23.
+        rm -rf "${RUNNER_TEMP:?RUNNER_TEMP is unset}/gnss-ci-creds"
+
 
   deploy-pages:
     needs: build-and-deploy
