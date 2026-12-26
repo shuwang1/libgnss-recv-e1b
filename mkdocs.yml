@@ -18,6 +18,30 @@ nav:
     - I/NAV Consolidation: inav_consolidation_plan.md
     - Security Policy: SECURITY.md
     - Changelog: CHANGELOG.md
+    - HackRF Notes: HACKRF.md
+  # Paths under docs_dir (docs/) are relative to it. Every tracked page under docs/ is listed,
+  # otherwise mkdocs logs "exist in the docs directory, but are not included in the nav
+  # configuration" and the page is unreachable from the navigation. Grouped by date, as in
+  # libgnss-gen-g1. Untracked working-tree files are deliberately not listed: CI checks out the
+  # commit, where they do not exist, and a nav entry for a missing page warns on its own.
+  - Hardware Validation:
+    - Live RTL-SDR HIL Validation: LIVE_RTLSDR_VALIDATION.md
+    - HackRF One Live HIL Validation: HACKRF1_LIVE_VALIDATION.md
+  - Change Log:
+    - 2026-11-21:
+      - E1-B code wrap, Hatch clock and BGD fix: changes/2026-11-21/fix-code-wrap-hatch-clock-bgd.md
+      - Live RTL-SDR Blog V4 validation: changes/2026-11-21/live-rtlsdr-validation.md
+      - P0 integrity, UBSan and SIMD: changes/2026-11-21/p0-integrity-ubsan-simd.md
+      - Shared Hatch carrier noise: changes/2026-11-21/shared-hatch-carrier-noise.md
+    - 2026-11-27:
+      - C integration campaign and S3 verification: changes/2026-11-27/c-integration-campaign-and-s3-verification.md
+    - 2026-12-23:
+      - Audit adjudication and L1-C reconciliation: changes/2026-12-23/audit-adjudication-and-l1c-reconciliation.md
+      - CI concurrency group scope: changes/2026-12-23/ci-concurrency-group-scope.md
+      - E2E harness and Pages deploy: changes/2026-12-23/ci-e2e-harness-and-pages-deploy.md
+      - Job-scoped CI credentials: changes/2026-12-23/job-scoped-ci-credentials.md
+    - 2026-12-24:
+      - CI credential cleanup ordering: changes/2026-12-24/ci-credential-cleanup-ordering.md
 
 markdown_extensions:
   - pymdownx.highlight:
