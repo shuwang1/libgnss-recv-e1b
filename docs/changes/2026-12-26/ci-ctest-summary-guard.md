@@ -1,7 +1,8 @@
 # A green suite can read as `unparsable count`: the ctest summary clause is not portable
 
-Changed 2026-12-26. One workflow fix (`.github/workflows/ci.yml`, commit `575dca1`, pushed to `main`
-as `c2a373b..575dca1`) and one change record. No source, test or submodule change.
+Changed 2026-12-26. Two workflow fixes — `575dca1` (`.github/workflows/ci.yml`, summary clause) and
+`daa5500` (`ci.yml` + `docs.yml`, concurrency group scope, §below) — plus one change record. No source,
+test or submodule change.
 
 ## The bug
 
@@ -101,15 +102,78 @@ the OOM is gone. If the kill recurs it needs the runner's memory profile, not `c
 
 ## Live result — CI #124
 
-`575dca1` triggered **CI #124** (`52047989726`), which was **still in progress when this record was
-committed**; the concurrency group is `cancel-in-progress: false`, so pushing this docs commit queues
-another run rather than cancelling it. Append its outcome here (gate line, step, timings) when it lands
-rather than predicting it: a green run exercises the clause path that already worked, so what it proves is
-"no regression", and only a run under the load that killed #123 says anything about that.
+**CI #124** (`52047989726`, `575dca1`) came back **success**, all 25 steps, 03:02:40Z → 03:40:38Z. Step 18
+`Run Unit Tests` reported through the fixed gate:
+
+```
+100% tests passed, 0 tests failed out of 28
+OK: 28 of 28 registered tests executed, 28 labeled e1b, 0 failed (floor 24)
+```
+
+`labeled == registered` still holds at 28, and the end-to-end leg ran and passed, so the exit-137 kill of
+#123 did not recur. Read this as **no regression**, nothing more: a green suite exercises the clause path
+that already worked before the fix, so it cannot demonstrate the new branch. The three repos whose gates
+were drilled against a stubbed ctest (above) are where the clause-less behaviour was actually exercised.
+
+## The shared concurrency group here is a real defect — and it corrected a claim in this record
+
+An earlier draft of this section asserted that because the group is `cancel-in-progress: false`, pushing
+this record merely queues another run. **That is wrong**, and the timestamps prove it.
+
+`cancel-in-progress: false` protects *in-progress* runs. Pending runs in the same group are still cancelled
+when a newer run arrives. And until `daa5500` CI and Documentation shared one group — `ci.yml:11` and
+`docs.yml:11` both declared `group: ci-${{ github.repository }}` as of `575dca1` and `7291210` — so the two
+workflows queue against each other instead of running independently:
+
+| run | created | updated | result |
+| --- | --- | --- | --- |
+| CI #124 (`575dca1`) | 03:02:40 | 03:40:38 | success |
+| Documentation #113 (`575dca1`) | 03:02:40 | **03:30:48** | **cancelled** after 28 min queued |
+| CI #126 (this record) | 03:30:47 | pending | waiting behind #125 |
+| Documentation #114 (this record) | 03:30:47 | **03:30:48** | **cancelled, zero jobs created** |
+
+Both pushes produced a CI run and a Documentation run in the same group, and in both cases the Documentation
+run lost: #113 sat pending until the next push removed it, #114 died one second after creation with no job
+at all. That zero-jobs-immediately shape is the fingerprint of a group cancellation, not of a mkdocs build
+error — which is the distinction worth remembering, since a cancelled `Documentation` run on this repository
+tells you nothing about the docs it was supposed to build. It also explains why the only recent green
+Documentation runs here, #111 and #112, are both `workflow_dispatch`: a dispatched run arrives with the
+group free.
+
+The fix is to scope the group per workflow and ref — `ci-${{ github.workflow }}-${{ github.ref }}` — which
+is exactly what `libgnss-gen-b1i` and `libgnss-gen-g1` recorded on 2026-12-23 under
+`docs/changes/2026-12-23/ci-concurrency-group-scope.md`.
+
+## That group fix is now on `main` too, as a second commit
+
+`libgnss-recv-e1b` already had that change: commit `26eaaf1` (2026-12-23) on `fix/ci-cleanup-order-20261224`,
+carrying the same record path as the siblings. It was pushed to that branch but never merged, so `main` —
+the branch that the `push:` trigger actually runs — kept the shared group, and every push to `main` since
+continued to cancel its own Documentation run. Hence two commits rather than one: `575dca1` is the summary
+clause, `daa5500` cherry-picks `26eaaf1` onto `main` unchanged (both workflow blocks plus its record), kept
+separate because it is a different defect and the branch commit's message and provenance are worth preserving
+verbatim.
+
+Verified mechanically rather than by eye: both files re-parse with PyYAML and report
+`{'group': 'ci-${{ github.workflow }}-${{ github.ref }}', 'cancel-in-progress': False}`, the diff against
+`7291210` is +54/−2 over three files, and the clause guard inserted by `575dca1` survives the shift — it
+moves from `ci.yml:257` to `:263` because the concurrency comment adds six lines above it, which is the
+second reason to cite commits instead of line numbers in this repository.
+
+One consequence is worth separating from the cancellation claim above. Whether *this* push displaces the
+queued CI #126 is a question about group **identity**, not about the mechanism: #126 was queued under
+`ci-${github.repository}` by `7291210`, whose workflow file still had the old string, whereas runs of
+`daa5500` compute `ci-CI-refs/heads/main` and `ci-Documentation-refs/heads/main`. Different ids, so the
+expectation is that #126 is not cancelled by this push and runs once #125 releases the runner, while the new
+Documentation run survives alongside its own CI run instead of being discarded by it. Check the run list
+rather than trusting that sentence; whatever happened to #126 belongs appended to §Live result when it lands,
+and if it does survive it also means the fix is validated by a Documentation run reaching a green verdict
+after a same-branch CI push — the shape #113 and #114 could never reach.
 
 ## Scope
 
-Only summary parsing changed. The credential-cleanup ordering, the end-to-end leg and the `ctest -L e1b`
-label scheme this step probes are all untouched. `mkdocs.yml` in this repository lists no `changes/` pages
-in its `nav`, so there is no nav entry to add here — unlike `libgnss-recv-b1i`, `libgnss-gen-b1i` and
-`libgnss-gen-g1`, which enumerate each record and did need one.
+Both commits touch workflow metadata only: summary parsing in `575dca1`, the concurrency group id in
+`daa5500`. The credential-cleanup ordering, the end-to-end leg and the `ctest -L e1b` label scheme this step
+probes are all untouched, as is every build and test command. `mkdocs.yml` in this repository has `nav:` at
+line 11 but no `changes/` entry in it, so there is no nav update to make here — unlike `libgnss-recv-b1i`,
+`libgnss-gen-b1i` and `libgnss-gen-g1`, which enumerate each record and did need one.
