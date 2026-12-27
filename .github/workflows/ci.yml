@@ -247,6 +247,16 @@ jobs:
 
         ran=$(printf '%s' "$summary" | sed -n 's/^.*out of \([0-9][0-9]*\).*$/\1/p')
         failed=$(printf '%s' "$summary" | sed -n 's/^.*\([0-9][0-9]*\) tests\? failed.*$/\1/p')
+        # The "N tests failed" clause is not emitted by every ctest: this runner prints
+        # "100% tests passed, 0 tests failed out of N", the GitHub-hosted image prints
+        # "100% tests passed out of N". Only the second form leaves $failed empty, and the
+        # fail-closed numeric check below then rejects a fully green suite as unparsable -
+        # what broke libgnss-recv-l1ca CI #439. Match the clause-less form exactly, so an
+        # unrecognised phrasing still reaches the guard instead of defaulting to a
+        # permissive 0. Ported from ../libgnss-gen-b1c/tools/ci/ctest_gate.sh.
+        if printf '%s\n' "$summary" | grep -Eq '^100% tests? passed out of [0-9]+$'; then
+          failed=0
+        fi
         registered=$(ctest -N $CTEST_ARGS 2>&1 | sed -n 's/^Total Tests: *\([0-9][0-9]*\).*$/\1/p')
         labeled=$(ctest -N -L e1b $CTEST_ARGS 2>&1 | sed -n 's/^Total Tests: *\([0-9][0-9]*\).*$/\1/p')
 
