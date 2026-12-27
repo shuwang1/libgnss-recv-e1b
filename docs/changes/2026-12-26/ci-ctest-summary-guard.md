@@ -289,3 +289,49 @@ removes that line, and the site deployed at `https://shuwang1.github.io/libgnss-
 As with #127/#115, the demonstration is coexistence: #128 and #116 entered the same second under `e0fe744`,
 where the old shared group would have cancelled #116 at creation the way it cancelled #114. Afterwards both
 queued behind each other on the single runner, exactly as the group design predicts.
+
+## Live results — CI #129 and Documentation #118, the pair that tests the nav entry
+
+This record's own push produced the third coexistence pair since the group was scoped, and the first tree
+where `main` carries the nav entry as well as the fixes: CI #129 (`52064794955`) and Documentation #118 (`52064797715`), created two
+seconds apart (05:47:41 / 05:47:43) from `965aa00`.
+
+| run | window | result |
+| --- | --- | --- |
+| CI #129 | ran 05:47:44 → 06:16:48 (29m04s) | success, 25/25 steps, 0 `##[error]` |
+| Documentation #118 | queued 29m, built 06:16:50 → 06:17:44, deployed → 06:17:59 | success, 22/22 and 3/3 steps, 0 `##[error]` |
+
+The order is the reverse of the #128/#116 pair, where the docs build took the runner first: CI #129 started
+three seconds after creation and #118 waited for it. Nothing in the group privileges one workflow — which
+of the two runs first is whichever reaches the single idle runner, and the other simply queues.
+
+CI #129 is the fifth run through this gate and prints the pair unchanged — `100% tests passed, 0 tests failed
+out of 28` then `OK: 28 of 28 registered tests executed, 28 labeled e1b, 0 failed (floor 24)` — with the same
+`truth_3d_error_m: 0.5874, truth_gate_pass: True` as #126, #127 and #128, and the same step order: `Cleanup
+Submodule Credentials` at 21 directly behind the E2E leg at 20. It remains no-regression evidence only, since
+the intervening commits touch a change record and `mkdocs.yml` and no code, workflow command or fixture.
+
+The value here is the A/B on the orphan notice: #116 and #118 are the same runner, the same workflow and the
+same mkdocs version, and this commit's record text plus its two-line `nav:` entry is the whole delta. #116
+printed:
+
+```
+INFO -  The following pages exist in the docs directory, but are not included in the "nav" configuration:
+  - changes/2026-12-26/ci-ctest-summary-guard.md
+```
+
+#118 prints no such line at all while still building the page
+(`./changes/2026-12-26/ci-ctest-summary-guard/index.html`, `Documentation built in 0.58 seconds`). Compared rather
+than eyeballed: the two logs carry six distinct `INFO` shapes in #116 and five in #118, and `diff` reports the
+orphan listing as the *only* difference — the record text this commit also adds raises no new link warning.
+The single `WARNING`, `To disable this warning, set NO_MKDOCS_2_WARNING=1.`, is present in both. That turns
+the sentence above — *the entry added in this commit removes that line* — from an expectation into a
+measurement. The 0.63 s → 0.58 s build time is not a signal.
+
+## Scope, restated after the fourth pair
+
+Three post-fix pairs — #127/#115, #128/#116 and #129/#118 — were created within two seconds of each other and
+none was cancelled; the pre-fix control in the same list is #126/#114, where #114 died one second after
+creation with zero jobs. Across the post-fix runs the ctest gate and the end-to-end verdict are identical on
+every tree: 28 of 28 registered, 28 labeled, floor 24, `truth_3d_error_m` 0.587–0.5874. The commits here
+changed workflow metadata and docs only.
