@@ -335,3 +335,201 @@ none was cancelled; the pre-fix control in the same list is #126/#114, where #11
 creation with zero jobs. Across the post-fix runs the ctest gate and the end-to-end verdict are identical on
 every tree: 28 of 28 registered, 28 labeled, floor 24, `truth_3d_error_m` 0.587–0.5874. The commits here
 changed workflow metadata and docs only.
+
+## A third class at the same step: CI #130 timed out a test while gen-l1 CI #320 shared the machine
+
+`f79989f` produced the fifth pair since the group was scoped — CI #130 (`52071844026`) and Documentation #119
+(`52071843902`), both created at 06:56:46Z.
+
+| run | window | result |
+| --- | --- | --- |
+| CI #130 (`52071844026`) | job picked up 06:58:44; ctest step 06:59:29 → 07:38:51 (39m22s) | **failure at step 17 `Run Unit Tests`**, two `##[error]` lines |
+| Documentation #119 (`52071843902`) | `build-and-deploy` 06:56:50 → 06:57:33, `deploy-pages` 07:38:59 → 07:39:10 | success, 22/22 and 3/3 steps, 0 `##[error]` |
+
+`#119` built in 0.45 s with no orphan-page `INFO`, so the nav entry added in `965aa00` holds on this tree too.
+Its jobs also bracket CI #130 on the one runner instance: docs built at 06:56:50, before the CI job was picked
+up at 06:58:44, and `deploy-pages` ran 8 s after CI #130 released the runner. That is the queueing the scoped
+group predicts, not an exception to it.
+
+CI #130's reportable output:
+
+```
+24/28 Test #24: test_acq_code_phase_sweep ........***Timeout 900.02 sec
+96% tests passed, 1 tests failed out of 28
+Total Test time (real) = 2362.57 sec
+##[error]ctest failed (exit 8)
+##[error]Process completed with exit code 8.
+```
+
+The commit touches one markdown file, and the timed-out test is not marginal: 320.24 s in #128, 336.53 s in
+#129, against the `TIMEOUT 900` set at `CMakeLists.txt:345` — a 2.7× margin it did not have this time. Every
+other long test in the same step inflated too:
+
+| test | #128 | #129 | #130 | #130 ÷ mean(#128,#129) |
+| --- | --- | --- | --- | --- |
+| 22 `test_tracking_kh_dll` | 7.10 | 7.26 | 6.91 | 0.96 |
+| 23 `test_gen_recv` | 19.49 | 19.48 | 18.48 | 0.95 |
+| 24 `test_acq_code_phase_sweep` | 320.24 | 336.53 | **Timeout 900.02** | ≥ 2.74 |
+| 25 `test_acq_capture_phase_sweep` | 184.89 | 180.72 | 218.96 | 1.20 |
+| 26 `test_acq_residual_ghost` | 664.99 | 605.47 | 743.60 | 1.17 |
+| 27 `test_half_rate_guard` | 10.78 | 10.51 | 24.48 | 2.30 |
+| 28 `test_acq_false_lock` | 213.86 | 218.94 | 404.67 | 1.87 |
+| **Total Test time (real)** | 1467.25 | 1424.18 | 2362.57 | 1.63 |
+
+The data-dependent explanation is closed at the source: `tests/validation/test_acq_code_phase_sweep.c:190`
+iterates `for (int shift = 0; shift < code_sp; shift += STEP_SAMPLES)` with `STEP_SAMPLES 250` and
+`TEST_DUR_S 0.6`, spawns no threads and has no convergence or wall-clock loop. Fixed work, so the seconds
+belong to the machine. And the cheap tests show no inflation whatever — #22 and #23 came back *faster*
+(0.96×, 0.95×), and #19 `test_rxcap_e1b` moved 12.48 → 12.61 s. That excludes a uniform host-wide slowdown
+and dates the load to partway through the step rather than to its start.
+
+**A retraction first, then the cause.** The draft reading of this failure, before this section existed, was
+that no other fleet CI had run in the window — a claim checked against every other repository in the fleet.
+It was wrong because the query used the wrong slug: it asked `shuwang1/libgnss-gen-l1`, which does not exist —
+this machine's `gen-l1` runner serves **`shuwang1/libgnss-gen-l1-mirror`**.
+`gh api` answered 404 and that was read as *no runs* instead of *wrong slug*. Enumerating the runner instances under
+`/home/shu/Documents/git-runners/github-shuwang1/` and resolving each through its checkout's own `github`
+remote gives the actual window:
+
+| job | window | result |
+| --- | --- | --- |
+| gen-l1 CI #319 | 06:56:53 → 06:58:41 | failure at step 4 `Force Git to use SSH for GitLab` |
+| gen-l1 Documentation #309 | 06:56:53 → 06:57:20 | failure |
+| gen-l1 CI #320 | **07:00:06 → 08:07:46** | failure at ctest — `45/64 … l1_test_verifier ***Timeout 120.11 sec`, `95% tests passed, 3 tests failed out of 64`, real 3955.33 s |
+| gen-l1 Documentation #310 | 07:00:06 → 07:00:31 | failure |
+
+CI #130's ctest began at 06:59:29. gen-l1 CI #320 reached its own ctest step at 07:01:45 (its last summary line
+is 08:07:40, less the 3955.33 s it reports) and ran to 08:07:40, so **37m06s of the two suites overlapped** —
+every inflated test in #130 sits inside that window. Before 07:01:45 the machine was quiet: CI #130's
+`cmake --build` step took 17 s, the same 17–19 s it took in #128 and #129, because this workflow always reuses
+the runner's `build/` tree.
+
+What that establishes, and what it did not. The concurrency is measured, not inferred: #320's slow tests drive
+the generator, which is OpenMP-parallel (`src/simulator_control.c:897`,
+`#pragma omp parallel if(nactive > 1)`) on an eight-core box, and its own `cmake --build --parallel` compiles
+across all eight. The *channel* was unresolved at draft time and this section guessed wrong about it — it argued
+that time-slicing would inflate the cheap tests too, that #22 and #23 came back faster, and that a working-set
+effect therefore fit better. The re-run below shows that argument was an artifact of one run's ordering, and that
+the channel is ordinary CPU saturation after all.
+
+CI #320 is *not* a second measurement of the same effect. gen-l1's preceding red runs (#317, #318) died at
+step 9 `Update Submodules` and never reached ctest, so that repository has no recent baseline for
+`l1_test_verifier`'s 120 s. #320 appears here as the source of the load, not as evidence that the load
+mattered.
+
+Two host-level checks came back empty, and they are worth recording because they bound the class. `journalctl`
+for 22:50–00:45 local (06:50–08:45Z) contains **no** OOM, kill, throttle or hardware-error events: this is not
+CI #123's class. And a `find /home/shu -newermt` sweep over the same window, excluding the runner trees,
+returns **no files** — no local validation, capture or build wrote anything to the workspace while #130 ran.
+And the host-side version of that check, which does not depend on resolving repository slugs the way the API
+query above did: listing every runner instance's `_diag/Worker_*.log` by mtime for 22:58–00:40 local leaves only
+**`libgnss-gen-l1`** and **`libgnss-recv-e1b`** — no third runner executed a job while #130's suite ran.
+
+## CI #123's logs are retrievable, and its OOM is confirmed
+
+The section above asserts that #123's *logs are expired (`gh run view --log` returns 0 bytes)*. That was an
+artifact of the retrieval path — the same one that returned 0 bytes for gen-b1c CI #165 and #166 — and the
+claim is wrong: `GET /repos/shuwang1/libgnss-recv-e1b/actions/jobs/160764226507/logs` returns **301,162 bytes**
+for that run. Reading them settles two things the old section had to infer.
+
+The step body explains the opacity: ctest's output is captured (`out=$(ctest --output-on-failure 2>&1)`) and
+printed only afterwards (`printf '%s\n' "$out"`), so a `SIGKILL` partway through the run loses the entire test
+log. That is why #123's 301 KB contains zero `Test #` lines and no `ctest failed` annotation: between the step's
+`##[endgroup]` at 19:19:32Z and `##[error]Process completed with exit code 137.` at 19:44:26Z it prints nothing at
+all — 25 minutes of ctest, no output. The earlier reading stands.
+
+The memory-pressure guess does not need to be a guess any more. The host log puts the kill inside a machine-wide
+kernel OOM storm:
+
+```
+Dec 26 11:40:48 pavilion systemd[1598]: github-runner-libgnss-recv-e1b.service: The kernel OOM killer killed some processes in this unit.
+Dec 26 11:40:49 pavilion kernel: HeapHelper invoked oom-killer: gfp_mask=0x140cca(...), order=0, oom_score_adj=0
+Dec 26 11:44:25 pavilion systemd[1598]: github-runner-libgnss-recv-e1b.service: The kernel OOM killer killed some processes in this unit.
+Dec 26 11:44:32 pavilion kernel: Out of memory: Killed process 973034 (python3) total-vm:4384764kB, anon-rss:3529952kB … oom_score_adj:0
+```
+
+11:40:48 and 11:44:25 local are 19:40:48Z and 19:44:25Z — the second wave is one second before the runner
+reported 137. That wave names `github-runner-libgnss-{gen-l1c,recv-l1c,recv-e1c,recv-b1i,recv-g1,recv-b1c,
+gen-e1c,gen-b1i,gen-e1b,gen-g1,gen-b1c,gen-l1,recv-e1b}.service`, plus a `tmux-spawn-*.scope`, an
+`app-org.chromium.Chromium-*.scope` and two `ChatGPT` processes; the largest single victim was a `python3`
+holding 3.5 GB resident. `pavilion` has 15 GB total. So #123 was killed by the kernel, not by ctest, and the
+cause was desktop/interactive memory on a 15 GB box rather than anything in `libgnss-recv-e1b`. Note also that
+`pavilion` logged OOM activity on both Dec 25 (27 unit-level events) and Dec 26 (20), so this is the machine's
+normal state under a desktop session, not a one-off.
+
+Three distinct classes therefore share step 17 `Run Unit Tests`, and they are told apart by the annotation, not
+by the step:
+
+| class | run | signature |
+| --- | --- | --- |
+| unparsable count (the bug this record is about) | recv-l1ca CI #439 | `::error::unparsable count (…)` on a green suite |
+| kernel OOM `SIGKILL` | CI #123 | `##[error]Process completed with exit code 137.`, no `Test #` lines at all |
+| genuine per-test failure | CI #130 | `***Timeout`, `96% tests passed, 1 tests failed out of 28`, `ctest failed (exit 8)` |
+
+## What CI #130 does not say about the clause guard
+
+The step short-circuits before it parses anything:
+
+```
+if [ "$rc" -ne 0 ]; then
+  echo "::error::ctest failed (exit $rc)"
+  exit "$rc"
+fi
+
+summary=$(printf '%s\n' "$out" | grep -E '[0-9]+% tests? passed' | tail -1)
+```
+
+so in CI #130 the `100% tests passed out of N` clause branch, the `unparsable count` guard and the
+`$failed -ne 0` check never executed — `1 of 28 tests failed` is absent from the log for that reason, and only
+the exit-status annotation appears. #130 is therefore evidence about the machine, not about the fix: no branch
+introduced in `575dca1` was exercised by a red suite. The corollary is worth keeping — because `rc -ne 0`
+pre-empts the parse, the clause-less summary can only ever be *reached* on a suite that exits 0, which is
+exactly the green-suite case that broke `recv-l1ca` CI #439 and nothing else.
+
+## Re-run: CI #130 attempt 2 is green, and it settles both the tree and the channel
+
+`gh run rerun 52071844026 --failed` re-ran the same `f79989f`, picked up at 16:40:22Z; job `161223881237`
+completed 17:17:39Z — success, 0 failed steps, 0 `##[error]` lines:
+
+```
+100% tests passed, 0 tests failed out of 28
+OK: 28 of 28 registered tests executed, 28 labeled e1b, 0 failed (floor 24)
+truth_3d_error_m: 0.5874, truth_gate_pass: True
+```
+
+Step order is unchanged — `Run Unit Tests` 17, E2E harness 20, `Cleanup Submodule Credentials` 21 last — and the
+end-to-end verdict is `0.5874` m, the fifth consecutive run at that value after #126, #127, #128 and #129. So
+nothing in `f79989f` was wrong: the markdown CI #130 tested is the markdown attempt 2 shipped.
+
+The re-run also settles the channel, because the machine happened to be busy for the **other** half of the step.
+gen-l1 CI #321 ran 15:48:10 → 16:55:15Z, and listing every runner instance's `_diag/Worker_*.log` by mtime for
+08:25–09:30 local leaves only gen-l1's and this one's. Ratios against the mean of the two green baselines:
+
+| test | mean(#128,#129) | attempt 1 ÷ mean | attempt 2 ÷ mean |
+| --- | --- | --- | --- |
+| 19 `test_rxcap_e1b` | 12.54 | 1.01 | 1.10 |
+| 22 `test_tracking_kh_dll` | 7.18 | 0.96 | **2.80** |
+| 23 `test_gen_recv` | 19.48 | 0.95 | **2.78** |
+| 24 `test_acq_code_phase_sweep` | 328.38 | **2.74+** (Timeout 900.02) | **2.21** (726.91 s) |
+| 25 `test_acq_capture_phase_sweep` | 182.81 | 1.20 | 0.99 |
+| 26 `test_acq_residual_ghost` | 635.23 | 1.17 | 0.97 |
+| 27 `test_half_rate_guard` | 10.64 | 2.30 | 0.99 |
+| 28 `test_acq_false_lock` | 216.40 | 1.87 | 0.96 |
+
+Attempt 1 is cheap-then-slow, breaking at 07:00:06Z when gen-l1 CI #320 arrived; attempt 2 is slow-then-cheap,
+breaking at 16:55:15Z when gen-l1 CI #321 finished. Two runs, boundaries in opposite places, each boundary at the
+neighbour's edge to within one test — and in both runs the neighbour was a `gen-l1` job.
+
+That is why the working-set paragraph above is wrong. A co-resident job does inflate the cheap tests, by 2.8×
+(#22 7.18 → 20.09 s, #23 19.48 → 54.20 s); in attempt 1 they merely finished 20–40 s before #320 arrived, which a
+single log cannot distinguish from immunity. The channel is CPU saturation: these tests are single-threaded, the
+neighbour's are not, so a job arriving or leaving mid-step is a step function on whichever tests are live at the
+time. `sar` keeps no `/var/log/sa` history and there is no atop data, so the host's utilisation itself is still
+unrecorded — but the step function in two independent runs is a stronger measurement than the missing counter
+would have been.
+
+Consequence, deliberately not applied here: the `TIMEOUT 900` at `CMakeLists.txt:345` leaves #24 2.7× of headroom
+on a quiet machine, and a contended window costs 2.2–2.8×, which is why the same test on the same commit timed
+out (attempt 1, ≥900 s), survived at 726.91 s (attempt 2) and normally takes ~328 s. Raising that limit, or making
+the fleet serialise heavy steps on this shared box, are both defensible responses; neither is a documentation
+change, so neither belongs in this record's commit.
