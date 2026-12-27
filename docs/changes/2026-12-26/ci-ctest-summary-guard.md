@@ -1,8 +1,8 @@
 # A green suite can read as `unparsable count`: the ctest summary clause is not portable
 
 Changed 2026-12-26. Two workflow fixes — `575dca1` (`.github/workflows/ci.yml`, summary clause) and
-`daa5500` (`ci.yml` + `docs.yml`, concurrency group scope, §below) — plus one change record. No source,
-test or submodule change.
+`daa5500` (`ci.yml` + `docs.yml`, concurrency group scope, §below) — plus one change record and, after
+PR #6 merged a nav that enumerates every page, its own nav entry. No source, test or submodule change.
 
 ## The bug
 
@@ -129,16 +129,16 @@ workflows queue against each other instead of running independently:
 | --- | --- | --- | --- |
 | CI #124 (`575dca1`) | 03:02:40 | 03:40:38 | success |
 | Documentation #113 (`575dca1`) | 03:02:40 | **03:30:48** | **cancelled** after 28 min queued |
-| CI #126 (this record) | 03:30:47 | pending | waiting behind #125 |
+| CI #126 (this record) | 03:30:47 | 04:41:04 | **success** — survived the `daa5500` push, see below |
 | Documentation #114 (this record) | 03:30:47 | **03:30:48** | **cancelled, zero jobs created** |
 
 Both pushes produced a CI run and a Documentation run in the same group, and in both cases the Documentation
 run lost: #113 sat pending until the next push removed it, #114 died one second after creation with no job
 at all. That zero-jobs-immediately shape is the fingerprint of a group cancellation, not of a mkdocs build
 error — which is the distinction worth remembering, since a cancelled `Documentation` run on this repository
-tells you nothing about the docs it was supposed to build. It also explains why the only recent green
-Documentation runs here, #111 and #112, are both `workflow_dispatch`: a dispatched run arrives with the
-group free.
+tells you nothing about the docs it was supposed to build. It also meant that, until `#115`, the only recent
+green Documentation runs here — `#111` and `#112` — were both `workflow_dispatch`: a dispatched run arrives
+with the group free.
 
 The fix is to scope the group per workflow and ref — `ci-${{ github.workflow }}-${{ github.ref }}` — which
 is exactly what `libgnss-gen-b1i` and `libgnss-gen-g1` recorded on 2026-12-23 under
@@ -160,20 +160,132 @@ Verified mechanically rather than by eye: both files re-parse with PyYAML and re
 moves from `ci.yml:257` to `:263` because the concurrency comment adds six lines above it, which is the
 second reason to cite commits instead of line numbers in this repository.
 
-One consequence is worth separating from the cancellation claim above. Whether *this* push displaces the
-queued CI #126 is a question about group **identity**, not about the mechanism: #126 was queued under
-`ci-${github.repository}` by `7291210`, whose workflow file still had the old string, whereas runs of
-`daa5500` compute `ci-CI-refs/heads/main` and `ci-Documentation-refs/heads/main`. Different ids, so the
-expectation is that #126 is not cancelled by this push and runs once #125 releases the runner, while the new
-Documentation run survives alongside its own CI run instead of being discarded by it. Check the run list
-rather than trusting that sentence; whatever happened to #126 belongs appended to §Live result when it lands,
-and if it does survive it also means the fix is validated by a Documentation run reaching a green verdict
-after a same-branch CI push — the shape #113 and #114 could never reach.
+One consequence is worth separating from the cancellation claim above, and it did not go the way "a push
+cancels what is queued" suggests. Whether this push displaced the queued CI #126 turned on group **identity**
+rather than mechanism: #126 was queued under `ci-${{ github.repository }}` by `7291210`, whose workflow file
+still had the old string, while runs of `daa5500` compute `ci-CI-refs/heads/main` and
+`ci-Documentation-refs/heads/main`. Different ids, so the push did not touch #126 — it ran and passed. That
+generalises usefully: rewriting a group string does not disturb runs already queued under the old id, so
+landing this class of fix can *rescue* a queued run instead of destroying it.
+
+## Live results — CI #126, CI #127 and Documentation #115
+
+All three came back green, and the way they interleave is the actual evidence.
+
+| run | sha | window | result |
+| --- | --- | --- | --- |
+| CI #126 (`52050945746`) | `7291210` | queued 03:30:47, ran 04:12:24 → 04:41:04 (28m39s) | success, 25/25 steps |
+| #115 build-and-deploy | `e20e8bf` | 04:41:11 → 04:41:51 | success, 22/22 steps |
+| CI #127 (`52054627529`) | `e20e8bf` | 04:42:57 → 05:11:32 (28m35s) | success, 25/25 steps |
+| #115 deploy-pages | `e20e8bf` | 05:11:35 → 05:11:45 | success |
+
+CI #126 — the record commit, which does **not** contain `daa5500` — and CI #127 — the same tree plus both
+workflow fixes — printed the same two gate lines:
+
+```
+100% tests passed, 0 tests failed out of 28
+OK: 28 of 28 registered tests executed, 28 labeled e1b, 0 failed (floor 24)
+```
+
+and the same end-to-end verdict: `truth_3d_error_m: 0.5874, truth_gate_pass: True`, matching the 0.587 m that
+`#121` recorded. Three runs on three different trees, identical number to four significant figures, so neither
+`575dca1` nor `daa5500` altered a test outcome or a generated sample. Neither log emits `##[error]` at all —
+the string `::error::unparsable count` does appear twice in each, but only as the echoed body of the gate step,
+which is worth knowing before grepping for it. `The following tests did not run:` is absent and the only
+`skipped` lines are CMake's `Check for working C compiler - skipped`, so 28 is 28 executed, not 28 registered
+with silent skips. Both CIs remain no-regression evidence only — a green suite exercises the clause path, not
+the new branch, which the stubbed drills in §Verification cover.
+
+**The fix is demonstrated by coexistence, not by verdicts.** `#115` was created in the same second as `#127`
+(04:07:01 / 04:07:02) and neither was cancelled, whereas `#114` — created in the same second as `#126` under
+the shared group — died one second later with zero jobs. Afterwards the three runs simply queued behind each
+other on the one runner: the docs build took it first at 04:41:11 for 47 s, CI #127 ran 04:42:57 → 05:11:32,
+and #115's `deploy-pages` job — which cannot precede its own artifact upload — ran in the next ten seconds.
+Nothing ever executed concurrently, which is precisely what `26eaaf1`'s message claimed: the group was only
+ever what made a queued run disposable, and serialisation came from the single runner instance.
+
+Two log-reading notes, since both look worse than they are. `error_count: 10` in the `Deploy to GitHub Pages`
+group is an **input** to `actions/deploy-pages@v4` (its error threshold), not ten errors. And
+`Error stopping the SSH agent, proceeding anyway` in `Post Setup SSH for GitLab` is a benign teardown warning
+that this repository's docs workflow has printed for a while.
 
 ## Scope
 
-Both commits touch workflow metadata only: summary parsing in `575dca1`, the concurrency group id in
-`daa5500`. The credential-cleanup ordering, the end-to-end leg and the `ctest -L e1b` label scheme this step
-probes are all untouched, as is every build and test command. `mkdocs.yml` in this repository has `nav:` at
-line 11 but no `changes/` entry in it, so there is no nav update to make here — unlike `libgnss-recv-b1i`,
-`libgnss-gen-b1i` and `libgnss-gen-g1`, which enumerate each record and did need one.
+The two workflow commits touch workflow metadata only: summary parsing in `575dca1`, the concurrency group id
+in `daa5500`. Every build and test command is unchanged by them.
+
+## `main` moved mid-work, and it changed two claims in this record
+
+While these runs were in flight **PR #6 merged `fix/ci-cleanup-order-20261224` into `main`** (`e0fe744`,
+04:11:46Z) — the same branch `26eaaf1` came from, which also carried the job-scoped credential port, the
+credential-cleanup reorder, `skip deploy-pages on non-main branches` and a `libgnss-util` pin bump. So the
+statement above that the cleanup ordering is untouched means *untouched by these two commits*; it changed on
+`main` an hour later by way of that merge. The merge kept both fixes cleanly, and it moved the clause guard a
+third time: `ci.yml:257` as inserted by `575dca1`, `:263` after the concurrency comment in `daa5500`, `:302`
+on the merged tip. Three line numbers for one three-line guard is the argument for citing commits.
+
+That merge also invalidated this paragraph's first version twice. It originally said there was "no nav update
+to make here" because `mkdocs.yml` had no `changes/` entry — which mistook absence of an entry for absence of
+a requirement, since the `#115` build was already listing this record as an orphan page (quoted exactly, and
+with its real log level, under CI #128 below). Then `03e3767` landed from
+PR #6 and *did* enumerate every `changes/` page under a `Change Log:` tree, grouping by date exactly as
+`libgnss-gen-g1` does. So this repository is in the `libgnss-recv-b1i` / `libgnss-gen-b1i` / `libgnss-gen-g1`
+class after all — a new record needs a nav entry — and this commit adds one for itself:
+
+```yaml
+    - 2026-12-26:
+      - ctest summary clause guard: changes/2026-12-26/ci-ctest-summary-guard.md
+```
+
+Checked rather than assumed: all 16 tracked pages under `docs/` resolve against the parsed `nav` after that
+entry, so nothing else is orphaned. The cherry-picked `2026-12-23/ci-concurrency-group-scope.md` was already
+listed, by `03e3767` rather than by me.
+
+## Live results — CI #128 and Documentation #116, the first pair run from merged `main`
+
+Both were created at 04:11:48Z by the `e0fe744` merge itself — the first CI/Documentation pair where `main`
+carries all three fixes (summary clause, scoped group, job-scoped credentials), so these are the runs that
+validate the merged tree rather than a branch of it.
+
+| run | sha | window | result |
+| --- | --- | --- | --- |
+| CI #128 (`52055118366`) | `e0fe744` | queued 04:11:48, ran 05:12:54 → 05:42:42 (29m48s) | success, 25/25 steps |
+| Documentation #116 (`52055118384`) | `e0fe744` | queued 04:11:48, ran 05:43:49 → 05:44:37 (48s) | success, 22/22 steps |
+
+CI #128 printed the same two gate lines as #126 and #127, and the same verdict:
+
+```
+100% tests passed, 0 tests failed out of 28
+OK: 28 of 28 registered tests executed, 28 labeled e1b, 0 failed (floor 24)
+truth_3d_error_m: 0.5874, truth_gate_pass: True
+```
+
+Fourth run, same four significant figures. The `##[error]` count is 0; the single `unparsable count` hit is
+again the echoed `echo "::error::…"` line from the step body. One number in that step invites misreading: the
+same log prints `truth_3d_error_m: 11.5664` under *no-atmos tracked* — that is the informational
+atmosphere-off comparison block, not the gate, and the enforced gate is the 0.5874 m against the 1.0 m bar.
+
+The credential ordering is now confirmed at runtime rather than only by reading `ci.yml`: the step list puts
+`Cleanup Submodule Credentials` at **21**, immediately after `Run E1-B Generator to Receiver E2E Harness` at
+**20**, with only the action post-hooks (`Post Setup SSH for GitLab` 23, `Post Checkout…` 24) behind it. That
+is the property whose absence cost CI #120 exit 128.
+
+Documentation #116 is the run that closes the nav question raised above, and it shows the gap is logged rather
+than inferred. `e0fe744` carries this record but not its nav entry, so `Build MkDocs Site` printed:
+
+```
+INFO -  The following pages exist in the docs directory, but are not included in the "nav" configuration:
+  - changes/2026-12-26/ci-ctest-summary-guard.md
+```
+
+Two corrections to the earlier draft of this record follow from that. The message is an **INFO**, not a
+WARNING, and it quotes `the "nav" configuration` with the word inside double quotes — grepping for
+`not included in the nav` finds nothing, which is how a real orphan page survives a green run. The only
+`WARNING` line in #116 is `To disable this warning, set NO_MKDOCS_2_WARNING=1.` from the mkdocs-2 notice. So an
+orphaned record cannot redden CI here; it has to be read out of the build log. The entry added in this commit
+removes that line, and the site deployed at `https://shuwang1.github.io/libgnss-recv-e1b/`
+(`Reported success!`) as before.
+
+As with #127/#115, the demonstration is coexistence: #128 and #116 entered the same second under `e0fe744`,
+where the old shared group would have cancelled #116 at creation the way it cancelled #114. Afterwards both
+queued behind each other on the single runner, exactly as the group design predicts.
