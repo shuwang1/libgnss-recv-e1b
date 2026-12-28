@@ -533,6 +533,7 @@ on a quiet machine, and a contended window costs 2.2–2.8×, which is why the s
 out (attempt 1, ≥900 s), survived at 726.91 s (attempt 2) and normally takes ~328 s. Raising that limit, or making
 the fleet serialise heavy steps on this shared box, are both defensible responses; neither is a documentation
 change, so neither belongs in this record's commit.
+
 ## The control pair: CI #131 and Documentation #120, with nothing else on the machine
 
 `4d70b46` produced the fifth post-fix pair. Both runs were created in the same second, 17:37:54Z, from that sha:
@@ -612,3 +613,65 @@ step with `Unable to resolve action. Repository not found: google-labs-code/jule
 has twelve runs — the last two `failure`, the ten before `cancelled` — so a workflow committed to
 `.github/workflows/jules.yml` has never completed, in this repository or the four siblings checked. Nothing in this
 record depends on it; it is simply the first thing the overlap sweep turned up.
+
+## CI #132 and Documentation #121: green on an idle box, and 12% slower than the control pair
+
+`92c7b3f` — the control pair's own commit — produced the sixth post-fix pair, both runs created in the same second,
+03:26:10Z: CI #132 (`52216828783`, job `161473280385`) and Documentation #121 (`52216828837`).
+
+| run | window | result |
+| --- | --- | --- |
+| Documentation #121 | built 03:26:12 → 03:27:20, deployed 04:00:38 → 04:00:51 | success, 22/22 and 3/3 steps, 0 `##[error]` |
+| CI #132 | ran 03:27:22 → 04:00:36 (33m14s) | success, 25/25 steps, 0 failed steps, 0 `##[error]` |
+
+```
+100% tests passed, 0 tests failed out of 28
+Total Test time (real) = 1608.41 sec
+OK: 28 of 28 registered tests executed, 28 labeled e1b, 0 failed (floor 24)
+truth_3d_error_m: 0.5874, truth_gate_pass: True
+```
+
+Seventh consecutive `0.5874`, step order unchanged (unit tests 17, E2E leg 20, credential cleanup 21), and
+the ctest step window accounted: it opens 03:28:30.53 and the next step begins 03:55:23.91, so 26m53s of
+step against 1608.41 s (26m48s) reported by ctest — the 5 s is the captured output being printed plus the
+gate's own parse, which is what the capture-then-print shape of that step costs. And, like every other run
+in this record, a green suite plus the comma-form summary means the clause-less branch is still untouched.
+Documentation #121 is the fourth consecutive build with no orphan-nav `INFO`, `Documentation built in 0.65
+seconds`, same two `unrecognized relative link` lines and the same single `WARNING`. The handoffs are
+tighter than the #131 pair's: CI took the instance 2 s after `build-and-deploy` released it and
+`deploy-pages` 2 s after CI released it, so this push cost 34m41s of wall time on one instance.
+
+The overlap sweep for 03:20 → 04:05Z returns four intervals. Three are this instance's own jobs; the fourth is
+`libgnss-recv-e1c` at 03:58:08 → 04:09:01, which began **2m44s after** the ctest step ended and so touched only the
+E2E leg and the coverage upload. By the method this record established, CI #132 is an uncontended run — and it is
+12.0% slower than the uncontended control, which corrects a sentence above.
+
+The #131 section states that "every test lands at its uncontended time". That phrase has no referent, because *quiet*
+is not a fixed point:
+
+| test | #128 | #129 | #131 | #132 | #132 ÷ mean(#128,#129) |
+| --- | --- | --- | --- | --- | --- |
+| 24 `test_acq_code_phase_sweep` | 320.24 | 336.53 | 313.86 | 324.93 | 0.99 |
+| 25 `test_acq_capture_phase_sweep` | 184.89 | 180.72 | 180.55 | 221.01 | 1.21 |
+| 26 `test_acq_residual_ghost` | 664.99 | 605.47 | 656.62 | 722.37 | 1.14 |
+| 27 `test_half_rate_guard` | 10.78 | 10.51 | 10.60 | 12.19 | 1.15 |
+| 28 `test_acq_false_lock` | 213.86 | 218.94 | 206.57 | 253.93 | 1.17 |
+| suite real time | 1467.25 | 1424.18 | 1436.38 | 1608.41 | 1.11 |
+
+Four sweep-quiet runs put the suite total anywhere in 1424.18 → 1608.41 s, a 1.13× band. Four of the five rows above
+come in 14–21% over their own two-run mean while #24 comes in 1% under it, so the inflation is not even uniform across
+tests within one run.
+
+Consequence: **suite wall time is a weak contention probe at the 1.1× scale**, and the paragraph above must not be read
+as exonerating a slow run merely because the sweep finds no overlap. What the CI #130 diagnosis rests on is the
+*shape*, not the total — cheap tests inflated together (#22 and #23 at 2.80 and 2.78 in #130 attempt 2's early half),
+with the discontinuity landing on a neighbour's arrival or departure minute. A single +12% run with no overlapping
+interval and no step function is ordinary spread on a box carrying 17 runner instances plus a desktop session.
+
+Two figures survive it. #24 never exceeded 336.53 s across the four uncontended runs, so the `TIMEOUT 900`
+headroom on a quiet machine is 2.67× at worst and 2.77× here — the thin-margin argument above is untouched,
+and it still has no defence against a co-resident OpenMP job. And the gate itself has printed those same
+four lines for the seventh consecutive run — #127 through #132 on six distinct trees plus the re-run of
+`f79989f` — which is the point of the guard rather than its proof: the branch that would have caught an
+unparsable summary remains reachable only from a GitHub-hosted runner, which this repository's workflow
+never requests.
