@@ -533,3 +533,82 @@ on a quiet machine, and a contended window costs 2.2–2.8×, which is why the s
 out (attempt 1, ≥900 s), survived at 726.91 s (attempt 2) and normally takes ~328 s. Raising that limit, or making
 the fleet serialise heavy steps on this shared box, are both defensible responses; neither is a documentation
 change, so neither belongs in this record's commit.
+## The control pair: CI #131 and Documentation #120, with nothing else on the machine
+
+`4d70b46` produced the fifth post-fix pair. Both runs were created in the same second, 17:37:54Z, from that sha:
+CI #131 (`52146303405`) and Documentation #120 (`52146303343`).
+
+| run | window | result |
+| --- | --- | --- |
+| Documentation #120 | built 17:37:56 → 17:38:48, deployed 18:09:13 → 18:09:24 | success, 22/22 and 3/3 steps, 0 `##[error]` |
+| CI #131 | queued 2m01s, ran 17:39:55 → 18:09:11 (29m16s) | success, 25/25 steps, 0 `##[error]` |
+
+```
+100% tests passed, 0 tests failed out of 28
+Total Test time (real) = 1436.38 sec
+OK: 28 of 28 registered tests executed, 28 labeled e1b, 0 failed (floor 24)
+truth_3d_error_m: 0.5874, truth_gate_pass: True
+```
+
+The sixth consecutive `0.5874`, the step order unchanged (`Run Unit Tests` 17, E2E leg 20, `Cleanup Submodule
+Credentials` 21), and the ctest step's own window — group opens 17:40:46.98, next step 18:04:43.41 — is 23m56s,
+which is the reported 1436.38 s to the second.
+
+What makes this pair worth recording is that it is the **control** for the contention claim above: no neighbour job
+existed to blame. The check is better than the mtime sweep used for CI #130, because the file name is not arbitrary
+— `Worker_<UTC>-utc.log` is the job's start, and the mtime is its last write, so each log is an interval and
+overlap, not an endpoint, is the test. Sweeping all 265 `*/_diag/Worker_*.log` under
+`/home/shu/Documents/git-runners/` for 17:35 → 18:12Z returns exactly three, all from this repository's own runner
+instance: 17:37:57 → 17:38:48, 17:39:55 → 18:09:11, 18:09:14 → 18:09:25. Nothing else on the box ran a job while
+CI #131 did.
+
+And every test lands at its uncontended time, against the same mean as the two-sided table above:
+
+| test | mean(#128,#129) | #131 | ÷ mean |
+| --- | --- | --- | --- |
+| 19 `test_rxcap_e1b` | 12.54 | 12.30 | 0.98 |
+| 22 `test_tracking_kh_dll` | 7.18 | 6.59 | 0.92 |
+| 23 `test_gen_recv` | 19.48 | 18.04 | 0.93 |
+| 24 `test_acq_code_phase_sweep` | 328.38 | 313.86 | 0.96 |
+| 25 `test_acq_capture_phase_sweep` | 182.81 | 180.55 | 0.99 |
+| 26 `test_acq_residual_ghost` | 635.23 | 656.62 | 1.03 |
+| 27 `test_half_rate_guard` | 10.64 | 10.60 | 1.00 |
+| 28 `test_acq_false_lock` | 216.40 | 206.57 | 0.95 |
+| suite real time | 1445.72 | 1436.38 | 0.99 |
+
+Eight tests, ratios inside 0.92–1.03. Two consequences. #22 and #23, which attempt 2 caught at 2.80 and 2.78,
+return to 0.92 and 0.93 — that inflation was a window, not a drift in the tree, which is the negative case the
+two-sided step function could not supply on its own. And #24 at 313.86 s restores the `TIMEOUT 900` headroom to
+2.87×, so the number the paragraph above calls thin is thin **only** when a co-resident job is live; on a quiet
+box this test has never come close to the limit.
+
+The pair also measures what scoping the concurrency group does *not* buy. All three jobs here are `runs-on:
+self-hosted` — `build-and-deploy`, CI's `build`, and `deploy-pages` — and each runner instance on this box is
+registered to exactly one repository, so bare `self-hosted` still means *this* repository's single instance. The
+whole push therefore cost 31m30s of wall time served one job at a time: docs build 17:37:56 → 17:38:48, CI queued
+those 67 s — while five sibling instances sat idle, which is the proof that they cannot serve this repo — then held
+the box for 29m16s, and deploy-pages picked up **two seconds** after CI released it. Separate groups make the queued
+run undeletable; they do not make the pair concurrent. The API cannot show any of this: it reports `runner=pavilion`
+for all three jobs, and `pavilion` is the configured agent name that every instance under
+`/home/shu/Documents/git-runners/github-shuwang1/` shares, so it identifies nothing. Which instance ran a job is
+readable only from the `_diag` directory it wrote, and the repository each instance serves is readable from
+`<instance>/.runner` — both host-side, both slug-free.
+
+Neither run moves the guard itself. CI #131's suite is green, so it does not reach the parse short-circuit, and the
+self-hosted image still prints the comma form `100% tests passed, 0 tests failed out of 28`, so the clause-less
+branch `575dca1` adds remains unexercised by any run in this record — it is only reachable on a GitHub-hosted
+runner, which this repository's workflow does not request. Documentation #120 is the third consecutive build with no
+orphan-nav `INFO` (after #118 and #119), `Documentation built in 0.68 seconds`, and its remaining shapes are the two
+`unrecognized relative link` `INFO`s (`../galileo-sdr-sim`, `../libgnss-gen-e1b`) plus the
+`NO_MKDOCS_2_WARNING` line.
+
+One gap this sweep exposed, while looking for neighbours: the box also carries **non-`push`** traffic. Re-running the
+overlap test for 03:03 → 03:13Z the next morning finds five runner instances busy — gen-l1, gen-l1c, recv-b1i,
+recv-e1c and this repository's own — all five the same `Invoke Jules Agent` workflow, fired by `schedule` on staggered minutes per repository. Each
+occupied its instance under ten seconds, so this is a latency neighbour rather than a load neighbour: it can delay a job's pickup, and it would not inflate a test's wall time. It is also a live defect worth
+naming, and it is fleet-wide rather than local: this repository's #12 (`52214726193`) fails at `Set up job` with
+`Unable to resolve action \`google-labs-code/jules-invoke\`, not found`, and `libgnss-gen-l1c` #13 fails the same
+step with `Unable to resolve action. Repository not found: google-labs-code/jules-invoke`. Here the weekly schedule
+has twelve runs — the last two `failure`, the ten before `cancelled` — so a workflow committed to
+`.github/workflows/jules.yml` has never completed, in this repository or the four siblings checked. Nothing in this
+record depends on it; it is simply the first thing the overlap sweep turned up.
