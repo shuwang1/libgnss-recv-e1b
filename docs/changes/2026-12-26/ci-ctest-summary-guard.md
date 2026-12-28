@@ -457,7 +457,7 @@ cause was desktop/interactive memory on a 15 GB box rather than anything in `lib
 `pavilion` logged OOM activity on both Dec 25 (27 unit-level events) and Dec 26 (20), so this is the machine's
 normal state under a desktop session, not a one-off.
 
-Three distinct classes therefore share step 17 `Run Unit Tests`, and they are told apart by the annotation, not
+Four distinct classes therefore share step 17 `Run Unit Tests`, and they are told apart by the annotation, not
 by the step:
 
 | class | run | signature |
@@ -465,6 +465,7 @@ by the step:
 | unparsable count (the bug this record is about) | recv-l1ca CI #439 | `::error::unparsable count (…)` on a green suite |
 | kernel OOM `SIGKILL` | CI #123 | `##[error]Process completed with exit code 137.`, no `Test #` lines at all |
 | genuine per-test failure | CI #130 | `***Timeout`, `96% tests passed, 1 tests failed out of 28`, `ctest failed (exit 8)` |
+| kernel OOM of a *test child* + `OOMPolicy=stop` | CI #133 | step 17 `cancelled`, 18–21 `skipped`, no `Test #` lines, journal `Failed with result 'oom-kill'.` |
 
 ## What CI #130 does not say about the clause guard
 
@@ -675,3 +676,96 @@ four lines for the seventh consecutive run — #127 through #132 on six distinct
 `f79989f` — which is the point of the guard rather than its proof: the branch that would have caught an
 unparsable summary remains reachable only from a GitHub-hosted runner, which this repository's workflow
 never requests.
+
+## CI #133: the same OOM, escalated by `OOMPolicy=stop`, so step 17 reads `cancelled` and cleanup never runs
+
+`7c77380` produced the seventh post-fix pair, both runs created 05:08:39Z: CI #133 (`52229240170`) and
+Documentation #122 (`52229240239`). Documentation was its usual green; CI #133 died inside step 17 with **no gate
+output at all**, and it is a fourth *shape* at that step rather than a fourth cause.
+
+| run | window | result |
+| --- | --- | --- |
+| CI #133 | 05:08:42 → 05:24:15 (15m33s) | failure: steps 1–16 `success`, 17 `cancelled`, 18–21 `skipped` |
+| Documentation #122 | build 05:24:28 → 05:25:39, deploy 05:25:42 → 05:25:56 | success: `Documentation built in 1.19 seconds`, zero `##[error]`, no mkdocs `WARNING` |
+
+The step's group closes at `05:10:08.636` — the echoed-environment dump of the previous step — and the runner's next
+line is 13m48.0s later:
+
+```
+2026-12-28T05:23:56.680Z ##[error]The runner has received a shutdown signal. This can happen when the runner service is stopped, or a manually started runner is canceled.
+2026-12-28T05:24:10Z ##[error]The operation was canceled.
+2026-12-28T05:24:10Z Terminate orphan process: pid (1387117) (bash)
+2026-12-28T05:24:10Z Terminate orphan process: pid (1387118) (ctest)
+2026-12-28T05:24:10Z Terminate orphan process: pid (1426333) (test_acq_residual_ghost)
+```
+
+so the retrieved log contains **zero** `Test #` lines: the only `96%`/`100%` in it are build-progress percentages.
+That is capture-then-print biting again — the gate holds ctest's output until the suite exits, so a mid-step kill
+loses all of it — and this time 13m48s of suite progress went with it. Nothing in `7c77380` is judged by #133: no
+`100% tests passed`, no `OK: 28 of 28 registered tests executed`, no `truth_3d_error_m`, and the clause-less branch
+is as untouched as the previous six runs left it.
+
+The host journal says what happened, and one line separates #133 from #123:
+
+```
+2026-12-27T21:23:52 systemd[1598]: github-runner-libgnss-recv-e1b.service: The kernel OOM killer killed some processes in this unit.
+2026-12-27T21:23:53 kernel: containerd invoked oom-killer: gfp_mask=0x140cca(GFP_HIGHUSER_MOVABLE|__GFP_COMP), order=0, oom_score_adj=-999
+2026-12-27T21:23:54 kernel: Out of memory: Killed process 1406634 (test_acq_captur) total-vm:997772kB, anon-rss:992776kB, file-rss:8kB, shmem-rss:0kB, UID:1000 pgtables:2000kB oom_score_adj:500
+2026-12-27T21:23:54 runsvc.sh[973254]: Sending SIGKILL to runner listener
+2026-12-27T21:24:16 systemd[1598]: github-runner-libgnss-recv-e1b.service: Failed with result 'oom-kill'.
+2026-12-27T21:24:21 systemd[1598]: Started github-runner-libgnss-recv-e1b.service
+```
+
+Those timestamps are local (UTC−8), so 21:23:54 is 05:23:54Z — two seconds before the runner's shutdown line above.
+Both #123 and #133 are the same machine-wide kernel OOM on the 8-core / 15 GiB box; what differs is where the kill
+landed. In #123 the *step shell* was the victim, so the runner survived to print `exit code 137`. Here the kernel
+took a **test child** — 969 MB resident, the 15-character `comm` matching
+`test_acq_capture_phase_sweep` (`CMakeLists.txt:369`, ctest #25) — and the unit is configured `OOMPolicy=stop`,
+`Restart=always`, `MemoryMax`/`MemoryHigh=infinity`. I sampled `OOMPolicy=stop` on the `gen-b1c` and `recv-e1c`
+units too, so that is the fleet template rather than a local choice: an OOM inside a job stops systemd's runner
+process, Actions sees the agent vanish, and the step is reported `cancelled` with every later step `skipped`.
+`NRestarts=9` on the unit as of this writing, i.e. this is not the first time the box has done that to this runner.
+The allocation that broke the back was not even the runner's: `containerd` (`oom_score_adj=-999`) tripped the
+killer and the kernel picked the most killable thing it could reach. At the kill, Node 0 held
+`active_anon:9087892kB inactive_anon:5663908kB`, `Node 0 Normal free:74228kB`, and the box has one 512 MB swap file:
+at 08:55Z it is 511.9 MB used with 11.1 GB of 15.7 GB resident, so a 969 MB allocation has nowhere to go on this
+machine at any time of day, let alone with three CI jobs and a GitLab job co-resident.
+
+The overlap sweep explains part of the pressure and, for the first time in this record, is demonstrably incomplete.
+Across 05:08 → 05:24Z it returns seven intervals, three of them foreign: `recv-e1c` 05:08:21 → 05:22:38 and again
+05:22:41 → 05:23:58, and `gen-l1` 05:16:02 → 05:27:52 — an OpenMP-heavy neighbour of exactly the CI #130 class,
+live for the last 8 minutes of the suite. But the journal for that minute also carries a **GitLab CI job running on
+this machine** (`runner_name=libgnss-vita49`,
+`job_url=https://gitlab.com/cloud-gnss/libgnss-gen-l1/-/jobs/19349168428`), and GitLab runners write no
+`_diag/Worker_*.log`. The sweep cannot see it, so "no other job in the window" from the CI #131 section should be
+read as "no other *GitHub Actions* job", and the host-side GitLab checks are two commands:
+
+```
+find /home/shu/Documents/gitlab-runners/*/builds -maxdepth 5 -type d \
+     -newermt '2026-12-27 21:00' ! -newermt '2026-12-27 22:00'      # local time, not UTC
+journalctl --user --since '2026-12-27 21:08' --until '2026-12-27 21:26' \
+     | grep -oE 'job_url=https://[^ ]+'                             # bare times mean *today*
+```
+
+The first hits job workspace directories whose mtimes track the job (21:23 and 21:27 in this window, on the
+`libgnss-vita49` instance); the second names the project and job id directly. Both are shell-only and neither needs
+a GitLab token, which is the point — the API route needs credentials the runner workflow does not have.
+
+Two consequences land on the credential design this record is about:
+
+- **A unit-level kill skips the job's own cleanup.** `Cleanup Submodule Credentials` is step 21 and was `skipped`,
+  so `if: always()` bought nothing: that guard needs a live agent to evaluate it. The private deploy keys,
+  `ssh_config` and `known_hosts` under `$RUNNER_TEMP/gnss-ci-creds/` therefore stayed on disk after #133 died, and
+  what removed them was the *next* job on that instance — Documentation #122 — whose first real step begins with
+  `rm -rf "${RUNNER_TEMP:?}/gnss-ci-creds"` (`ci.yml:51`, `docs.yml:52`). Job-scoping the path is what makes that
+  backstop safe; the ordering invariant protects against a step being declared too early, not against the runner
+  process being stopped under it.
+- **`ssh-agent` processes leak with the unit.** At restart systemd listed **17** left-over agents in one line each —
+  `Found left-over process 1351848 (ssh-agent) in control group while starting unit. Ignoring.` — and at 08:55Z the
+  box held **106** `ssh-agent` processes across **13** runner units (19 for this one, then `recv-b1i` 13, `gen-b1i` 10,
+  `recv-e1c` 9, `gen-b1c` 9, `recv-l1c` 8, `gen-l1` 8, and six more units below that). They are `webfactory/ssh-agent`
+  daemons whose units were stopped or restarted, each still holding an unencrypted key in memory, and nothing reaps
+  them. The same OOM that costs a 15-minute job also degrades the box for the next one.
+
+Attempt 2 of #133 was launched at 08:53:18Z on the same `7c77380`, deliberately as a full re-run rather than
+`--failed`, so it stays comparable with #131 and #132 end to end.
