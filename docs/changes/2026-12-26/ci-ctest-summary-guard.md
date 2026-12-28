@@ -634,9 +634,10 @@ truth_3d_error_m: 0.5874, truth_gate_pass: True
 
 Seventh consecutive `0.5874`, step order unchanged (unit tests 17, E2E leg 20, credential cleanup 21), and
 the ctest step window accounted: it opens 03:28:30.53 and the next step begins 03:55:23.91, so 26m53s of
-step against 1608.41 s (26m48s) reported by ctest — the 5 s is the captured output being printed plus the
-gate's own parse, which is what the capture-then-print shape of that step costs. And, like every other run
-in this record, a green suite plus the comma-form summary means the clause-less branch is still untouched.
+step against 1608.41 s (26m48s) reported by ctest — attributed at the time to the captured output being printed
+plus the gate's own parse, an explanation **retracted below**: CI #133 attempt 2 shows that print takes 24 ms, so
+the 5 s is elsewhere in the step. And, like every other run in this record, a green suite plus the comma-form
+summary means the clause-less branch is still untouched.
 Documentation #121 is the fourth consecutive build with no orphan-nav `INFO`, `Documentation built in 0.65
 seconds`, same two `unrecognized relative link` lines and the same single `WARNING`. The handoffs are
 tighter than the #131 pair's: CI took the instance 2 s after `build-and-deploy` released it and
@@ -769,3 +770,46 @@ Two consequences land on the credential design this record is about:
 
 Attempt 2 of #133 was launched at 08:53:18Z on the same `7c77380`, deliberately as a full re-run rather than
 `--failed`, so it stays comparable with #131 and #132 end to end.
+
+## Re-run: CI #133 attempt 2 is green, on a box that was idle in both kinds of runner
+
+Attempt 2 (job `161613368181`) ran 08:53:23 → 09:22:30Z (29m7s) on the same `7c77380`, as a full re-run rather than
+`--failed` for the reason given above. Steps 1–21 are all `success`, step 21 included, so this job
+removed its own credentials: `$RUNNER_TEMP/gnss-ci-creds` under that instance's `_work/_temp/` does not exist now,
+whereas after attempt 1 it survived until the next job reached its `rm -rf`. The gate block:
+
+```
+100% tests passed, 0 tests failed out of 28
+Total Test time (real) = 1420.02 sec
+OK: 28 of 28 registered tests executed, 28 labeled e1b, 0 failed (floor 24)
+truth_3d_error_m: 0.5874, truth_gate_pass: True
+```
+
+That is the eighth consecutive run printing those four lines, and the eighth consecutive `0.5874`. So attempt 1's
+failure carries no code signal at all: the tree that could not finish a suite at 05:23Z finished it 3h30m later on the
+same commit. The actionable residue is host-side — 511.9 MB of a 512 MB swap file used, `MemoryMax=infinity` on every
+runner unit, 106 stranded `ssh-agent`s — and it did not move during the re-run (`NRestarts` stayed 9 and the agent
+count stayed 106, which is the point: a clean job leaks nothing, only a stopped unit does).
+
+Two measurements come out of this run that attempt 1 could not give.
+
+**The buffering, seen from the working side.** The gate's `ctest --output-on-failure` invocation is echoed at
+`08:54:21.822`, and then the *entire* suite — 28 `Test #` lines plus `Test project …` and the summary — appears between
+`09:18:01.876` and `09:18:01.900`: 24 ms. Nothing streams to the Actions log while ctest runs. That is the mechanism
+behind #133's log ending on an `##[endgroup]` with zero `Test #` lines, and it also corrects the #132 section: those
+0.03 s bracket the reported `1420.02 s` exactly, so the 5 s by which #132's step window exceeded its reported total
+was **not** the captured output being printed.
+
+**An idle-box baseline with no gaps.** The interval sweep over 08:53:23 → 09:22:30Z returns exactly one `Worker_*.log`
+on the box — attempt 2's own instance — and the GitLab checks above come back empty for the same window (no `job_url=`
+lines between 00:50 and 01:25 local, no `builds/` directory touched). Against the mean of #128, #129, #131 and #132,
+the five slow tests land at 1.01 / 0.95 / 0.94 / 0.96 / 0.93 and the suite total at 0.96, in that order for
+#24 / #25 / #26 / #27 / #28, with 1420.02 s under the previous minimum of 1424.18 s. Different denominator from the
+#132 table, which divided by `mean(#128,#129)`; a truly idle box sits near the bottom of the band, not at its middle.
+
+One workflow-side change would make the next OOM diagnosable instead of merely attributable to the journal: let the
+gate stream rather than capture, e.g. `set -o pipefail` with `ctest … 2>&1 | tee "$log"` and parse `$log`. A unit-level
+kill would then leave the per-test lines on disk. Not attempted here: the step's `rc` short-circuit and its summary
+parse both assume the captured variable, the same shape is inline in five repositories (`recv-l1ca`, `recv-b1i`,
+`gen-b1i`, `gen-g1` and this one) plus `gen-b1c`'s `tools/ci/ctest_gate.sh`, and a gate rewrite that changes no test
+result still needs its own commit in each of them, with explicit instruction.
